@@ -51,8 +51,10 @@ account, and a run, session, change, goal or chain stays whole whatever accounts
   row. Only `totals.usage` rows carry `account`, `plan` and `start` (the account week's start, an ISO time; `week` is its UTC
   date) and are dated by that account's own reset week.
 - On an account with no Fable window (Pro), `fable_pct` is null and not counted in `pct_unknown`.
-- **A null account** (gilead plan 3924d6a): rows with no known account (transcripts before CLI 2.1.215) count under
-  account null, an account of its own: a unit's `accounts` may hold null, a `pct_by_account` entry may be
+- **A null account** (gilead plan 1720c05): rows with no credential row of their own count under the original account
+  (the first `credential_org` seen); account null appears only when no transcript has any `credential_org` row (a
+  fresh install, or a log from before CLI 2.1.215 with nothing newer), never in the owner's data, but it is legal,
+  so edward keeps it as a small fallback. Under it: a unit's `accounts` may hold null, a `pct_by_account` entry may be
   `{account: null, …}` and a `totals.usage` row's `account` may be null. `[]` means only a part with no rows at all.
   Edward treats null as one more account: its own column and values, named "No account" (also with a scope), last
   in order, its Fable limit unknown (a null `fable_pct` on it is not estimated). It counts toward "two or more
