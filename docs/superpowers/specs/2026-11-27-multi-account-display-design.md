@@ -129,7 +129,12 @@ account, and a run, session, change, goal or chain stays whole whatever accounts
 | Weeks' By week table, "Est. usage (%)" group | All models, Fable, Not estimated | one group per account ("<label> (%)": All models, Fable), then Not estimated |
 | Weeks' Usage estimates | one row per week | rows by account, its label a row header spanning its weeks (`Lines`), weeks newest first, each account on its own reset week |
 
-- A Pro account's Fable cells and facts show the dash, never a "not estimated" count.
+- **An account whose `fable_limit` is false has no Fable value anywhere** (my call, from the mockups): its group in By
+  week holds All models only, its Home lines All models only, a unit's opened row no Fable fact for it, a header no
+  Fable fact for it, and its rows in Usage estimates one cell spanning the Fable group, "No Fable limit", since a
+  row of dashes there reads as "not borrowed". It is never a "not estimated" count.
+- A unit's Fable facts in an opened row read "Fable, <label> (%)", keeping the unit; a header's per-account facts
+  come grouped by account, all models then Fable.
 - **Borrowed marker** (Weeks' By week): shown for an account's values when that account has a `totals.usage` row with
   the same week date and borrowed rates, as today. An account whose reset week isn't the Sunday week shows no marker
   there; its "From" column in Usage estimates says where its rates came from.
@@ -180,8 +185,13 @@ plain sums by the reporter's rule; the fixture-totals convention gains the per-a
   the one column folds today; at 375 the Weeks tables scroll in their own regions with the edge fade.
 - **Screens**: `/`, `/weeks`, `/work`, `/work?view=runs`, `/work?view=sessions`, a change page, a goal page, a run page
   that spans both accounts (the plan names the fixture keys).
-- **Components**: existing `DataList`, `Num`, `Unknown`, `Pairs`, `Lines`, `GroupHead`, `Panel`, `Chart`,
-  `ReporterMark`; adapted `usageColumn` and `FABLE_FACT` (`RunsTable`), `estimateFacts` and `backdropUsage`
+- **Mockups**: `docs/design/2026-11-27-multi-account/` (Home, Weeks, the Runs view with a row opened, a change page; 1440
+  light and dark, 375 dark), drawn on the throwaway branch `claude/multi-account-mock` with faked values and the
+  label "Lantern", which the real fixtures can't use (a fixture project holds it). This document wins where they
+  differ: they still draw Lantern's Fable as dashes, and they don't draw the Sessions lists or Home's feed.
+- **Components**: existing `DataList`, `Num`, `Unknown`, `Pairs`, `GroupHead`, `Panel`, `Chart`,
+  `ReporterMark`; `Lines` gains a plain-table form beside it for Home's "This week" and Usage estimates, which are
+  plain in-panel tables (`Lines` is shadcn's `TableRow`); adapted `usageColumn` and `FABLE_FACT` (`RunsTable`), `estimateFacts` and `backdropUsage`
   (`ChangePage`), `WorkPage`'s totals, `WeekTiles`, `WeeklyCharts` (a grouped bar helper beside the stacked one),
   `WeeksPage`, `Feed`, `RunPage`'s header; new: none.
 
