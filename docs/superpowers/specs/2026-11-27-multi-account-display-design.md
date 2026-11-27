@@ -94,7 +94,8 @@ account, and a run, session, change, goal or chain stays whole whatever accounts
   `fable_pct` is null on an account whose `fable_limit` isn't false.
 - Every existing caller (a week, a change, a goal, Home's per run) keeps calling it; its result's shape changes.
   Home's "Usage per run" is, per account, that account's known sum over the week's runs with a known value on it.
-- A week's units stay in their Sunday week (`unitWeeks`); a unit's per-account parts fall in the unit's week, as the
+- A week's units stay in their Sunday week (`unitWeeks`), Home's "This week" included, for every account whatever
+  its reset (owner, in the grill: one meaning of week; the live quota is `get_usage`'s); a unit's per-account parts fall in the unit's week, as the
   reporter's `totals.weeks` puts them.
 
 ### Accounts in a response
@@ -118,6 +119,9 @@ account, and a run, session, change, goal or chain stays whole whatever accounts
 - `forbiddenStrings` gains the labels, kind `account label`, so `leaks` and check:real's showing line look for them.
   A label that is a plan name (`plan`, or `plan` followed by a space and a number) is neither masked in text nor
   forbidden: it says nothing personal, and "Pro" inside "project" would fail every response.
+- Labels are masked inside text as whole words, so the owner names accounts with words that aren't everyday ones
+  ("client A", not "work"), or headlines holding the word read "another account" in showing mode (owner, in the
+  grill).
 - Invented fixture labels follow the leak rule already written for hidden names: no part of a response key or of
   other fixture text.
 
