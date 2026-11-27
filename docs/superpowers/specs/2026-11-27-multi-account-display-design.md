@@ -199,7 +199,7 @@ plain sums by the reporter's rule; the fixture-totals convention gains the per-a
 - **Mockups**: `docs/design/2026-11-27-multi-account/` (Home, Weeks, the Runs view with a row opened, a change page; 1440
   light and dark, 375 dark), drawn on the throwaway branch `claude/multi-account-mock` with faked values and the
   label "Lantern", which the real fixtures can't use (a fixture project holds it). This document wins where they
-  differ: they still draw Lantern's Fable as dashes and both accounts in one grouped chart, and they don't draw the Sessions lists or Home's feed.
+  differ: they were redrawn after approval (f051f30) and match it, and they don't draw the Sessions lists or Home's feed.
 - **Components**: existing `DataList`, `Num`, `Unknown`, `Pairs`, `GroupHead`, `Panel`, `Chart`,
   `ReporterMark`; `Lines` gains a plain-table form beside it for Home's "This week" and Usage estimates, which are
   plain in-panel tables (`Lines` is shadcn's `TableRow`); adapted `usageColumn` and `FABLE_FACT` (`RunsTable`), `estimateFacts` and `backdropUsage`
@@ -210,3 +210,5 @@ plain sums by the reporter's rule; the fixture-totals convention gains the per-a
 
 - Field names in the response types, and the label helper's name.
 - Which fixtures carry which invented values, within the rules above.
+- How the chart grid places an odd number of tiles (Weeks gains one tile per account, Home one chart per account),
+  within `DESIGN.md`.
