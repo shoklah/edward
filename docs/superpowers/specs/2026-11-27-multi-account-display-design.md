@@ -81,9 +81,8 @@ account, and a run, session, change, goal or chain stays whole whatever accounts
   migration). The account list a view uses is the last good import's, through one reader beside `activeList`.
 - **Merge** (`mergeKnown`): `accounts` and `pct_by_account` come from the transcript, so a version whose `tool_results`
   isn't null replaces them, null included, with `fable_pct` and `all_pct`.
-- **A unit from an export before this change** has no `pct_by_account`: it reads as one entry of the oldest listed
-  account, with its plain `fable_pct` and `all_pct` (the reporter's own rule for a transcript with no account row is
-  the original account). With no `accounts` list at all (an older reporter), every unit is one unnamed account, and
+- **A unit from an export before this change** has no `pct_by_account`: it reads as one entry of the null account, with
+  its plain `fable_pct` and `all_pct`, as the reporter counts rows whose account it can't know. With no `accounts` list at all (an older reporter), every unit is one unnamed account, and
   the screens look as today.
 
 ### The per-account sum
@@ -170,7 +169,7 @@ plain sums by the reporter's rule; the fixture-totals convention gains the per-a
 ### Conventions this adds to `CLAUDE.md`
 
 - A usage % total adds only one account's parts: `estimateSum` sums per account from units' `pct_by_account` (a unit
-  without one reads as one entry of the oldest listed account), and `notEstimated` follows `pct_unknown`, a missing
+  without one reads as one entry of the null account), and `notEstimated` follows `pct_unknown`, a missing
   Fable % on a `fable_limit: false` account not counted.
 - An account is named only by the one label helper: its stored label, "Unknown account" when unlisted, "Account N"
   with a scope; a response carries the accounts its estimates name.
