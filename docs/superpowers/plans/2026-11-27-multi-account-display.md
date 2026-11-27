@@ -6,6 +6,8 @@
 
 **Architecture:** The reporter's new keys (`accounts`, a unit's `accounts` and `pct_by_account`, `totals.usage`'s `account`/`start`) are declared, stored and merged; `estimateSum` sums per account; each response that shows usage carries the accounts it names and whether labels show; the web app draws one column, fact, line or chart per account. During the change `Estimates` and `RunFacts` keep their single-value fields with the reporter's rule (null when two accounts mix), so every task stays green; the last task removes the ones no screen reads.
 
+**Commands:** tests `pnpm test [paths]` (Vitest, all packages, stories included); types `pnpm typecheck`; build `pnpm build`; e2e checks `pnpm --filter @cwd/web exec playwright test --project checks --project checks-dark`; screens `pnpm test:screens --workers=1 e2e/<page>.screens.ts` (container).
+
 **Tech Stack:** TypeScript, zod, Hono, Drizzle (SQLite), React, TanStack, shadcn/ui, ECharts, Vitest, Storybook, Playwright.
 
 **Spec:** `docs/superpowers/specs/2026-11-27-multi-account-display-design.md` (read it; the mockups are in `docs/design/2026-11-27-multi-account/`).
@@ -41,7 +43,7 @@
 - Modify: `packages/server/src/db/schema.ts:51-61` (imports gains `accounts`), generate a migration with `pnpm --filter @cwd/server db:generate`
 - Modify: `packages/server/src/db/import.ts:128` (insert `accounts`), `packages/server/src/db/read.ts:134` (`lastGoodImport` returns it), `packages/server/src/db/merge.ts:31-37`
 - Modify: `packages/shared/fixtures/report-work.json`, `packages/shared/fixtures/report-full.json`
-- Test: `packages/server/test/import.test.ts`, `packages/server/test/merge.test.ts`, `packages/shared/test/report.test.ts` (or the existing schema test file)
+- Test: `packages/server/test/import.test.ts`, `packages/server/test/merge.test.ts`, `packages/shared/test/load.test.ts`
 
 **Interfaces:**
 - Produces: `ReportAccount = { key: string; label?: string|null; plan?: string|null; fable_limit?: boolean|null; first?: string|null; last?: string|null }` exported from `report.ts`; `PctPart = { account: string|null; fable_pct?: number|null; all_pct?: number|null }`; `RunEntry`/`SessionEntry` gain `accounts?: (string|null)[]|null` and `pct_by_account?: PctPart[]|null`; `UsageWeek` gains `account?: string|null` and `start?: string|null`; WeekSchema gains `pct_by_account`; `lastGoodImport(db)` returns `accounts: ReportAccount[] | null`; `storedAccounts(db: Db): ReportAccount[]` in `db/read.ts` (the last good import's list, `[]` when none).
@@ -50,7 +52,7 @@
   - schema: `parses a report with accounts and per-account parts` — a minimal report with `accounts: [{key:'a1', label:'Kestrel', plan:'Max', fable_limit:true}]` and a run with `accounts: ['a1', null]`, `pct_by_account: [{account:'a1', all_pct:1, fable_pct:0.5}, {account:null, all_pct:2, fable_pct:null}]` keeps both; `points_by_account` is stripped.
   - import: `stores the export's accounts and storedAccounts reads the last good import's` — import `report-work`, expect `storedAccounts(db).map(a => a.label)` to equal `['Kestrel', 'Juniper']`; import `report-v7`, expect `[]`.
   - merge: `a version that read the transcript replaces accounts and pct_by_account, null included` and `a version with null tool_results keeps the stored ones`.
-- [ ] **Step 2: Run them; expect FAIL** — `pnpm --filter @cwd/server test -- import merge` and `pnpm --filter @cwd/shared test`.
+- [ ] **Step 2: Run them; expect FAIL** — `pnpm test packages/server/test/import.test.ts packages/server/test/merge.test.ts packages/shared/test/load.test.ts`.
 - [ ] **Step 3: Implement** the schema fields (`accounts` entries `z.array(z.string().nullable()).nullish()`, `pct_by_account` `account: z.string().nullable()`), the `accounts` json column (`$type<ReportAccount[] | null>()`), the insert, `lastGoodImport`/`storedAccounts`, and `mergeKnown` adding `accounts: next.accounts, pct_by_account: next.pct_by_account` beside `fable_pct`/`all_pct`.
 - [ ] **Step 4: Fixtures.** `report-work.json` gains top-level `accounts` Kestrel (key `4b1d9e0c7a2f5e81`, Max, `fable_limit: true`) and Juniper (key `9c3e6a1f0b7d2c44`, Pro, `fable_limit: false`); every run and session gains `accounts` and `pct_by_account` that agree with its plain `all_pct`/`fable_pct` (one entry where one account; both accounts on the change `6acb252ca65f81f8`'s newest run and on one handoff chain, those units' plain sums null); Juniper entries carry `fable_pct: null`; `totals.weeks` rows gain `pct_by_account` per the reporter's rule, and `pct_unknown` excludes Juniper's null Fable; `totals.usage` rows gain `account` and `start` (Kestrel's on Sunday 07:00 UTC weeks, Juniper's at Tuesday 21:00 UTC, `week` the UTC date of `start`), Juniper's `fable` null. `report-full.json` gains one account (Kestrel) and one-entry lists. `report-v5`, `-v6`, `-v7`, `-shape`, `-later`, `-projects` stay as older exports (no account keys) to cover the fallback.
 - [ ] **Step 5: Run all server and shared tests; expect PASS** — `pnpm test` at the root (the fixture-totals tests in `weeks.test.ts` and `check-real.test.ts` must still pass).
@@ -114,7 +116,7 @@
   - check-real: the showing line stays `showing: pass` with `report-work`.
 - [ ] **Step 2: Run; expect FAIL.**
 - [ ] **Step 3: Implement.** `maskText`'s masks map gains the scope's account labels after goals, before hidden names.
-- [ ] **Step 4: Run** `pnpm --filter @cwd/server test`; expect PASS.
+- [ ] **Step 4: Run** `pnpm test packages/server`; expect PASS.
 - [ ] **Step 5: Commit** — `feat: showing mode masks account labels`.
 
 ### Task 4: Lists show one usage column per account
@@ -136,9 +138,9 @@
 - Produces: `usageColumns<T>(view: AccountsView, get: (row: T) => AccountPct[]): ListColumn<T>[]` (one column per `view.accounts`, header "All models (%)" when `!view.named`, else "<label> (%)"; a row without that account's entry shows `Unknown`'s dash) and `fableFacts<T>(view, get): Fact<T>[]` (term "Fable (%)" when unnamed, else "Fable, <label> (%)"; none for an account with `fableLimit === false`) in `RunsTable.tsx`; `FABLE_FACT` is removed in favour of `fableFacts`.
 
 - [ ] **Step 1: Write the failing stories** — `RunsTable` `TwoAccounts`: headers include "Kestrel (%)" and "Juniper (%)" (`cells` of the header row), a Juniper-only row reads the dash under Kestrel, an opened row's `visibleTerms` include "Fable, Kestrel (%)" and not "Fable, Juniper (%)"; `OneAccount` (existing `Full`) still reads "All models (%)" and "Fable (%)". Same pattern for `SessionsTable` and `ChangesTable`; at the `width` decorator's 375 the account columns fold into the opened row.
-- [ ] **Step 2: Run** `pnpm --filter @cwd/web test`; expect FAIL.
+- [ ] **Step 2: Run** `pnpm test packages/web/src/runs packages/web/src/sessions packages/web/src/work`; expect FAIL.
 - [ ] **Step 3: Implement** the builders and their uses; the row types expose `pcts` (or `estimates.byAccount`).
-- [ ] **Step 4: Run** web tests, typecheck, build, the e2e checks (`pnpm --filter @cwd/web test:e2e` or the project's checks command) and `pnpm test:screens --workers=1 e2e/runs.screens.ts e2e/work.screens.ts`, updating baselines where the two-account fixture changes them; expect PASS.
+- [ ] **Step 4: Run** web tests, typecheck, build, the e2e checks and `pnpm test:screens --workers=1 e2e/runs.screens.ts e2e/work.screens.ts`, updating baselines where the two-account fixture changes them; expect PASS.
 - [ ] **Step 5: Commit** — `feat: lists show usage per account`.
 
 ### Task 5: Headers, Work's goal sections and Home's feed show usage per account
@@ -161,7 +163,7 @@
 - [ ] **Step 1: Write the failing stories** — ChangePage `TwoAccounts`: header terms `["Kestrel, all models", "Kestrel, Fable", "Juniper, all models", "Not estimated"]` in that order; `Full` unchanged. WorkPage `TwoAccounts`: each goal section's totals row has a Kestrel and a Juniper pair, aligned across sections. RunPage `TwoAccounts`: header terms include both accounts' all-models facts. Feed `TwoAccounts`: a finished run's pairs read "Kestrel" and "Juniper".
 - [ ] **Step 2: Run; expect FAIL.**
 - [ ] **Step 3: Implement.**
-- [ ] **Step 4: Run** web tests, typecheck, build, e2e checks and `pnpm test:screens --workers=1 e2e/work.screens.ts e2e/home.screens.ts` plus the run page; expect PASS.
+- [ ] **Step 4: Run** `pnpm test`, `pnpm typecheck`, `pnpm build`, the e2e checks and `pnpm test:screens --workers=1 e2e/work.screens.ts e2e/home.screens.ts` plus the run page; expect PASS.
 - [ ] **Step 5: Commit** — `feat: headers and feed show usage per account`.
 
 ### Task 6: Home's This week and usage chart per account
@@ -185,7 +187,7 @@
 - [ ] **Step 1: Write the failing tests** — home view: `perRun sums each account over the week's runs with a known value on it` (report-work, a week holding both accounts). Stories: WeekTiles `TwoAccounts` — the usage table has row groups "Kestrel" (All models, Fable) and "Juniper" (All models only) and one "Not estimated" row; `FullWeek` unchanged. WeeklyCharts `TwoAccounts` — two charts named "Kestrel, all-models usage by week (%)" and "Juniper, all-models usage by week (%)" (`role="img"` aria-labels); `Full` keeps one. Num `PlainLines`.
 - [ ] **Step 2: Run; expect FAIL.**
 - [ ] **Step 3: Implement**; the grid places an odd tile count within `DESIGN.md` (the builder's call, one line in the report).
-- [ ] **Step 4: Run** server and web tests, typecheck, build, e2e (`e2e/home.spec.ts`'s legend check still applies to the findings chart) and `pnpm test:screens --workers=1 e2e/home.screens.ts`; expect PASS.
+- [ ] **Step 4: Run** `pnpm test`, `pnpm typecheck`, `pnpm build`, the e2e checks (`e2e/home.spec.ts`'s legend check still applies to the findings chart) and `pnpm test:screens --workers=1 e2e/home.screens.ts`; expect PASS.
 - [ ] **Step 5: Commit** — `feat: Home shows usage per account`.
 
 ### Task 7: Weeks per account, without weekly points
@@ -208,7 +210,7 @@
 - [ ] **Step 1: Write the failing tests** — weeks view: `usage rows follow the Period by their start` (a Juniper row whose `start` is a Tuesday inside the span is listed, one before it isn't); `WeekRow has no points`. Stories: `TwoAccounts` — By week headers hold groups "Kestrel (%)" (All models, Fable) and "Juniper (%)" (All models), then "Not estimated"; a Kestrel week borrowed shows the History marker, Juniper's never in By week; Usage estimates rows grouped under "Kestrel" then "Juniper", weeks newest first, Juniper's Fable group one cell "No Fable limit"; two usage charts. `Full` unchanged.
 - [ ] **Step 2: Run; expect FAIL.**
 - [ ] **Step 3: Implement.** The borrowed lookup becomes `usage.find(u => u.account === key && u.week === w.week)`, unnamed: the row with no other account.
-- [ ] **Step 4: Run** all tests, typecheck, build, e2e and `pnpm test:screens --workers=1 e2e/weeks.screens.ts`; expect PASS.
+- [ ] **Step 4: Run** `pnpm test`, `pnpm typecheck`, `pnpm build`, the e2e checks and `pnpm test:screens --workers=1 e2e/weeks.screens.ts`; expect PASS.
 - [ ] **Step 5: Commit** — `feat: Weeks shows usage per account`.
 
 ### Task 8: check:real per account, drop the single values, record conventions
