@@ -125,7 +125,7 @@ account, and a run, session, change, goal or chain stays whole whatever accounts
 | Change page, goal page, run page headers | "All-models usage", "Fable usage" | "<label>, all models" and "<label>, Fable" per account |
 | Home's feed, a finished run | "All models" pair | one pair per account it used |
 | Home's "This week" usage tables | rows All models, Fable | per account, its label as a row header over its All models and Fable lines (`Lines`); "Not estimated" stays one row |
-| Home's and Weeks' "All-models usage by week (%)" chart | one bar series | one bar series per account, side by side, never stacked (a stack reads as a sum); legend by label; table view one column per account |
+| Home's and Weeks' "All-models usage by week (%)" chart | one chart | one chart per account, each on its own axis, titled "<label>, all-models usage by week (%)" (owner: bars of two quotas on one axis invite a false comparison); each its own table view |
 | Weeks' By week table, "Est. usage (%)" group | All models, Fable, Not estimated | one group per account ("<label> (%)": All models, Fable), then Not estimated |
 | Weeks' Usage estimates | one row per week | rows by account, its label a row header spanning its weeks (`Lines`), weeks newest first, each account on its own reset week |
 
@@ -188,15 +188,14 @@ plain sums by the reporter's rule; the fixture-totals convention gains the per-a
 - **Mockups**: `docs/design/2026-11-27-multi-account/` (Home, Weeks, the Runs view with a row opened, a change page; 1440
   light and dark, 375 dark), drawn on the throwaway branch `claude/multi-account-mock` with faked values and the
   label "Lantern", which the real fixtures can't use (a fixture project holds it). This document wins where they
-  differ: they still draw Lantern's Fable as dashes, and they don't draw the Sessions lists or Home's feed.
+  differ: they still draw Lantern's Fable as dashes and both accounts in one grouped chart, and they don't draw the Sessions lists or Home's feed.
 - **Components**: existing `DataList`, `Num`, `Unknown`, `Pairs`, `GroupHead`, `Panel`, `Chart`,
   `ReporterMark`; `Lines` gains a plain-table form beside it for Home's "This week" and Usage estimates, which are
   plain in-panel tables (`Lines` is shadcn's `TableRow`); adapted `usageColumn` and `FABLE_FACT` (`RunsTable`), `estimateFacts` and `backdropUsage`
-  (`ChangePage`), `WorkPage`'s totals, `WeekTiles`, `WeeklyCharts` (a grouped bar helper beside the stacked one),
+  (`ChangePage`), `WorkPage`'s totals, `WeekTiles`, `WeeklyCharts` (the usage chart drawn once per account),
   `WeeksPage`, `Feed`, `RunPage`'s header; new: none.
 
 ## Left to the builder
 
 - Field names in the response types, and the label helper's name.
-- Whether the grouped bars reuse the stacked helper with a flag.
 - Which fixtures carry which invented values, within the rules above.
