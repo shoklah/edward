@@ -43,15 +43,15 @@
 - Modify: `packages/server/src/db/schema.ts:51-61` (imports gains `accounts`), generate a migration with `pnpm --filter @cwd/server db:generate`
 - Modify: `packages/server/src/db/import.ts:128` (insert `accounts`), `packages/server/src/db/read.ts:134` (`lastGoodImport` returns it), `packages/server/src/db/merge.ts:31-37`
 - Modify: `packages/shared/fixtures/report-work.json`, `packages/shared/fixtures/report-full.json`
-- Test: `packages/server/test/import.test.ts`, `packages/server/test/merge.test.ts`, `packages/shared/test/load.test.ts`
+- Test: `packages/server/test/import.test.ts`, `packages/server/test/merge.test.ts` (existing tests), `packages/shared/test/load.test.ts`
 
 **Interfaces:**
 - Produces: `ReportAccount = { key: string; label?: string|null; plan?: string|null; fable_limit?: boolean|null; first?: string|null; last?: string|null }` exported from `report.ts`; `PctPart = { account: string|null; fable_pct?: number|null; all_pct?: number|null }`; `RunEntry`/`SessionEntry` gain `accounts?: (string|null)[]|null` and `pct_by_account?: PctPart[]|null`; `UsageWeek` gains `account?: string|null` and `start?: string|null`; WeekSchema gains `pct_by_account`; `lastGoodImport(db)` returns `accounts: ReportAccount[] | null`; `storedAccounts(db: Db): ReportAccount[]` in `db/read.ts` (the last good import's list, `[]` when none).
 
 - [ ] **Step 1: Write the failing tests**
-  - schema: `parses a report with accounts and per-account parts` — a minimal report with `accounts: [{key:'a1', label:'Kestrel', plan:'Max', fable_limit:true}]` and a run with `accounts: ['a1', null]`, `pct_by_account: [{account:'a1', all_pct:1, fable_pct:0.5}, {account:null, all_pct:2, fable_pct:null}]` keeps both; `points_by_account` is stripped.
+  - schema: `parses a report with accounts and per-account parts` — a minimal report with `accounts: [{key:'a1', label:'Kestrel', plan:'Max', fable_limit:true}]` and a run with `accounts: ['a1', null]`, `pct_by_account: [{account:'a1', all_pct:1, fable_pct:0.5}, {account:null, all_pct:2, fable_pct:null}]` keeps both.
   - import: `stores the export's accounts and storedAccounts reads the last good import's` — import `report-work`, expect `storedAccounts(db).map(a => a.label)` to equal `['Kestrel', 'Juniper']`; import `report-v7`, expect `[]`.
-  - merge: `a version that read the transcript replaces accounts and pct_by_account, null included` and `a version with null tool_results keeps the stored ones`.
+  - merge: extend "a read transcript's usage estimates replace the stored ones, null included" (`merge.test.ts:99`) and "an unread transcript keeps the stored usage estimates" (`:108`) with `accounts` and `pct_by_account`.
 - [ ] **Step 2: Run them; expect FAIL** — `pnpm test packages/server/test/import.test.ts packages/server/test/merge.test.ts packages/shared/test/load.test.ts`.
 - [ ] **Step 3: Implement** the schema fields (`accounts` entries `z.array(z.string().nullable()).nullish()`, `pct_by_account` `account: z.string().nullable()`), the `accounts` json column (`$type<ReportAccount[] | null>()`), the insert, `lastGoodImport`/`storedAccounts`, and `mergeKnown` adding `accounts: next.accounts, pct_by_account: next.pct_by_account` beside `fable_pct`/`all_pct`.
 - [ ] **Step 4: Fixtures.** `report-work.json` gains top-level `accounts` Kestrel (key `4b1d9e0c7a2f5e81`, Max, `fable_limit: true`) and Juniper (key `9c3e6a1f0b7d2c44`, Pro, `fable_limit: false`); every run and session gains `accounts` and `pct_by_account` that agree with its plain `all_pct`/`fable_pct` (one entry where one account; both accounts on the change `6acb252ca65f81f8`'s newest run and on one handoff chain, those units' plain sums null); Juniper entries carry `fable_pct: null`; `totals.weeks` rows gain `pct_by_account` per the reporter's rule, and `pct_unknown` excludes Juniper's null Fable; `totals.usage` rows gain `account` and `start` (Kestrel's on Sunday 07:00 UTC weeks, Juniper's at Tuesday 21:00 UTC, `week` the UTC date of `start`), Juniper's `fable` null. `report-full.json` gains one account (Kestrel) and one-entry lists. `report-v5`, `-v6`, `-v7`, `-shape`, `-later`, `-projects` stay as older exports (no account keys) to cover the fallback.
@@ -65,9 +65,8 @@
 **Files:**
 - Modify: `packages/shared/src/facts.ts:78-89` (Estimates, estimateSum), `:17-18`, `:150-152` (RunFacts gains `pcts`)
 - Modify: `packages/shared/src/projects.ts` (account names beside `projectNames`)
-- Create: `packages/server/src/views/accounts.ts` (a response's accounts)
-- Modify: every `estimateSum` caller to pass the stored accounts: `views/home.ts:70,114,249`, `views/work.ts:139,528,586`, `views/weeks.ts`; `views/sessions.ts:138-139` (`sessionRow` gains `pcts`); `routes.ts` blocks for `/api/home`, `/api/weeks`, `/api/work*`, `/api/runs*`, `/api/sessions` pass `accounts: storedAccounts(db)` to their views
-- Test: `packages/shared/test/facts.test.ts`, `packages/shared/test/projects.test.ts`, `packages/server/test/accounts.test.ts`
+- Modify: every `estimateSum` caller to pass the stored accounts: `views/home.ts:70,114,249`, `views/work.ts:139,528,586`; `views/sessions.ts:138-139` (`sessionRow` gains `pcts`); `routes.ts` blocks for `/api/home`, `/api/weeks`, `/api/work*`, `/api/runs*`, `/api/sessions` pass `accounts: storedAccounts(db)` to their views
+- Test: `packages/shared/test/facts.test.ts`, `packages/shared/test/projects.test.ts`, `packages/server/test/runs.test.ts`
 
 **Interfaces:**
 - Consumes: `ReportAccount`, `PctPart`, `storedAccounts` (Task 1).
@@ -78,7 +77,7 @@
   - `estimateSum(units, accounts: ReportAccount[]): Estimates`
   - `RunFacts` and `SessionRow` gain `pcts: AccountPct[]`.
   - `AccountName = { key: string|null; label: string; fableLimit: boolean|null }` and `accountNames(listed: ReportAccount[], keys: Iterable<string|null>, masked: boolean): AccountName[]` in `projects.ts`, ordered by `listed`, unlisted keys after, null last.
-  - `AccountsView = { accounts: AccountName[]; named: boolean }` in `packages/shared/src/api/accounts.ts`; `accountsView(listed: ReportAccount[], storedKeys: Iterable<string|null>, shownKeys: Iterable<string|null>, scope: Scope|null): AccountsView` in `views/accounts.ts` (`named`: two or more distinct keys among `listed` and the stored units' keys; `accounts`: `accountNames(listed, shownKeys, scope !== null)`).
+  - `AccountsView = { accounts: AccountName[]; named: boolean }` beside `accountNames` in `projects.ts`; `accountsView(listed: ReportAccount[], storedKeys: Iterable<string|null>, shownKeys: Iterable<string|null>, scope: Scope|null): AccountsView` in `views/runs.ts`, beside `storedFacts` (`named`: two or more distinct keys among `listed` and the stored units' keys; `accounts`: `accountNames(listed, shownKeys, scope !== null)`).
   - Each response type carrying `Estimates` or unit `pcts` (`HomeResponse`, `WeeksResponse`, `WorkResponse`, change and goal responses, runs and sessions list responses, the run page) gains `AccountsView`'s two fields.
 
 - [ ] **Step 1: Write the failing tests**
@@ -90,7 +89,7 @@
   - `accountNames` — labels in list order, unlisted key "Unknown account", null "No account" last, `masked` gives "Account 1", "Account 2" and still "No account".
   - `accountsView is named only with two or more accounts` — one listed account and no null key: `named` false; two listed: true; one listed plus a stored unit with key null: true.
 - [ ] **Step 2: Run; expect FAIL.**
-- [ ] **Step 3: Implement** the shared functions and `views/accounts.ts`; thread `accounts` through the callers and routes; existing callers keep reading `all`/`fable`, so no screen changes yet. Each view's response adds `...accountsView(...)` with the stored units' keys (`unit.merged.accounts`) and the keys its own estimates or rows name.
+- [ ] **Step 3: Implement** the shared functions and `accountsView`; thread `accounts` through the callers and routes; existing callers keep reading `all`/`fable`, so no screen changes yet. Each view's response adds `...accountsView(...)` with the stored units' keys (`unit.merged.accounts`) and the keys its own estimates or rows name.
 - [ ] **Step 4: Run** `pnpm test` and `pnpm typecheck` at the root; expect PASS (the old `estimateSum` test is updated to the new rule: a unit whose Fable is null on an unlisted account still counts).
 - [ ] **Step 5: Commit** — `feat: sum usage estimates per account`.
 
@@ -102,7 +101,7 @@
 **Files:**
 - Modify: `packages/server/src/views/scope.ts` (`Scope` gains `accounts: string[]`; `scopeOf` and `forbiddenStrings` take the labels; `maskText` masks them "another account")
 - Modify: `packages/server/src/routes.ts:137` (`scopeFor` passes `storedAccounts(db)`), `packages/server/src/check-real.ts:406` (passes the export's `accounts`)
-- Test: `packages/server/test/showing.test.ts`, `packages/server/test/check-real.test.ts`
+- Test: `packages/server/test/showing.test.ts`, `packages/server/test/work.test.ts`
 
 **Interfaces:**
 - Consumes: `storedAccounts`, `ReportAccount` (Task 1).
@@ -112,8 +111,7 @@
   - `maskText writes an account label "another account"` — scope with Kestrel: "Hand off to kestrel" → "Hand off to another account".
   - `a plan-name label is neither masked nor forbidden` — account `{label:'Pro 2', plan:'Pro'}`: `maskText` leaves "project Pro 2" as is; `forbiddenStrings(...).forbidden` lacks it.
   - `forbiddenStrings names account labels` — `kinds.get('Kestrel')` is `['account label']`.
-  - showing-mode route test: `/api/work?view=runs` with showing on and `report-work` imported has no leak of Kestrel or Juniper (`leaks`) and its `accounts` labels are `Account 1`, `Account 2`.
-  - check-real: the showing line stays `showing: pass` with `report-work`.
+  - extend the showing test at `packages/server/test/work.test.ts:384` (it builds `forbiddenStrings` over `report-work` and runs `leaks`): pass the accounts, expect no leak, and the runs view's `accounts` labels `Account 1`, `Account 2`.
 - [ ] **Step 2: Run; expect FAIL.**
 - [ ] **Step 3: Implement.** `maskText`'s masks map gains the scope's account labels after goals, before hidden names.
 - [ ] **Step 4: Run** `pnpm test packages/server`; expect PASS.
@@ -129,7 +127,6 @@
 **Files:**
 - Modify: `packages/web/src/runs/RunsTable.tsx:56-73` (`usageColumn`, `fableFact`, `FABLE_FACT` become per-account builders), `RunsTable.tsx:46,84,93`
 - Modify: `packages/web/src/sessions/SessionsTable.tsx:110,138`, `packages/web/src/work/SessionsByWork.tsx:38,47-49`, `packages/web/src/work/ChangesTable.tsx:60-65`
-- Modify: the server rows the lists read where they lack `pcts`/`byAccount` (change rows in `views/work.ts`)
 - Modify: story fixtures `packages/web/src/test/runs.ts`, `sessions.ts`, `work.ts` (a two-account variant beside each full one)
 - Test: `RunsTable.stories.tsx`, `SessionsTable.stories.tsx`, `ChangesTable.stories.tsx` (new `TwoAccounts` stories with interaction tests)
 
@@ -152,7 +149,7 @@
 
 **Files:**
 - Modify: `packages/web/src/work/ChangePage.tsx:24-30` (`estimateFacts`, `backdropUsage`), `GoalPage.tsx:13,26`, `WorkPage.tsx:29-73` (`GoalUsage`, totals columns), `packages/web/src/runs/RunPage.tsx:288-289`, `packages/web/src/home/Feed.tsx:62`
-- Modify: the server views feeding them (`views/run.ts` header facts, `views/home.ts` feed items gain `pcts`)
+- Modify: `views/home.ts`' feed items gain `pcts` (`FeedItem` copies `facts.allPct` today)
 - Modify: story fixtures `src/test/work.ts`, `runs.ts`, `home.ts`
 - Test: `ChangePage.stories.tsx`, `GoalPage.stories.tsx`, `WorkPage.stories.tsx`, `RunPage.stories.tsx`, `Feed.stories.tsx` (`TwoAccounts` stories)
 
@@ -182,7 +179,7 @@
 
 **Interfaces:**
 - Consumes: Task 2's types.
-- Produces: `PlainLines({name, lines, line, none, span})` in `Num.tsx`, rows of a plain `<table>`: its first row's `<th scope="rowgroup" rowSpan>` names the item, each line a `<th scope="row">` and its cells; `UsageCharts({weeks, estimates, view})` in `WeeklyCharts.tsx`: one `Chart` per `view.accounts` (or one unnamed when `!view.named`), titled "All-models usage by week (%)" unnamed, else "<label>, all-models usage by week (%)", each through `singleBars`, each with its own table view (`ChartsTable` columns per account). Task 7 uses `UsageCharts` and `PlainLines`.
+- Produces: `PlainLines({name, lines, line, none, span})` in `Num.tsx`, rows of a plain `<table>`: its first row's `<th scope="rowgroup" rowSpan>` names the item, each line a `<th scope="row">` and its cells; `WeeklyCharts` draws today's usage `Chart` once per `view.accounts` (one unnamed when `!view.named`), titled "All-models usage by week (%)" unnamed, else "<label>, all-models usage by week (%)", each through `singleBars`; `ChartsTable` gains one column per account. Task 7 uses `PlainLines`.
 
 - [ ] **Step 1: Write the failing tests** — home view: `perRun sums each account over the week's runs with a known value on it` (report-work, a week holding both accounts). Stories: WeekTiles `TwoAccounts` — the usage table has row groups "Kestrel" (All models, Fable) and "Juniper" (All models only) and one "Not estimated" row; `FullWeek` unchanged. WeeklyCharts `TwoAccounts` — two charts named "Kestrel, all-models usage by week (%)" and "Juniper, all-models usage by week (%)" (`role="img"` aria-labels); `Full` keeps one. Num `PlainLines`.
 - [ ] **Step 2: Run; expect FAIL.**
@@ -197,14 +194,14 @@
 **Screens:** /weeks
 
 **Files:**
-- Modify: `packages/web/src/weeks/WeeksPage.tsx:25-170` (SUBS, SmallMultiples' usage chart → `UsageCharts`, WeeksTable's "Est. usage (%)" groups, `Estimate`'s borrowed lookup, UsageEstimates)
+- Modify: `packages/web/src/weeks/WeeksPage.tsx:25-170` (SUBS, SmallMultiples' one usage entry → one entry per account, titled as on Home, its table view staying the By week table, WeeksTable's "Est. usage (%)" groups, `Estimate`'s borrowed lookup, UsageEstimates)
 - Modify: `packages/server/src/views/home.ts:62-100` (`weekSums` drops `fablePoints`/`allPoints`), `packages/shared/src/api/weeks.ts:14-15`, `packages/server/src/views/weeks.ts` (usage rows in the Period by `parseTime(start)`), `packages/server/src/check-real.ts:121-134` (weeks line drops points)
 - Modify: story fixture `src/test/weeks.ts`; `packages/server/test/weeks.test.ts:77-97`
 - Modify: `packages/web/e2e/weeks.screens.ts` (its chart count)
 - Test: `WeeksPage.stories.tsx` (`TwoAccounts`), `packages/server/test/weeks.test.ts`, `check-real.test.ts`
 
 **Interfaces:**
-- Consumes: `UsageCharts`, `PlainLines` (Task 6); Task 2's types.
+- Consumes: `PlainLines` (Task 6); Task 2's types.
 - Produces: `WeekRow` without `fablePoints`/`allPoints`; Weeks' `usage` rows each with `account` and `start`.
 
 - [ ] **Step 1: Write the failing tests** — weeks view: `usage rows follow the Period by their start` (a Juniper row whose `start` is a Tuesday inside the span is listed, one before it isn't); `WeekRow has no points`. Stories: `TwoAccounts` — By week headers hold groups "Kestrel (%)" (All models, Fable) and "Juniper (%)" (All models), then "Not estimated"; a Kestrel week borrowed shows the History marker, Juniper's never in By week; Usage estimates rows grouped under "Kestrel" then "Juniper", weeks newest first, Juniper's Fable group one cell "No Fable limit"; two usage charts. `Full` unchanged.
