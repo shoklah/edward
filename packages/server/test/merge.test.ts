@@ -116,11 +116,19 @@ describe('mergeKnown', () => {
     expect(merged.pct_by_account).toBeNull();
   });
 
+  test("a read transcript's version without account parts drops the stored ones", () => {
+    const merged = mergeKnown(
+      { all_pct: 3, pct_by_account: [{ account: 'a1', all_pct: 3, fable_pct: 1 }], tool_results: toolResults },
+      { all_pct: 4, tool_results: zero },
+    ) as Record<string, unknown>;
+    expect(merged.pct_by_account).toBeUndefined();
+  });
+
   test('an unread transcript keeps the stored usage estimates', () => {
     const parts = [{ account: 'a1', all_pct: 3, fable_pct: 1 }];
     const merged = mergeKnown(
       { all_pct: 3, fable_pct: 1, accounts: ['a1'], pct_by_account: parts, tool_results: toolResults },
-      { accounts: null, pct_by_account: null, tool_results: null },
+      { all_pct: null, accounts: null, pct_by_account: [], tool_results: null },
     ) as Record<string, unknown>;
     expect(merged.all_pct).toBe(3);
     expect(merged.fable_pct).toBe(1);
