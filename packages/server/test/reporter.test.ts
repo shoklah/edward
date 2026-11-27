@@ -140,7 +140,12 @@ describe('importOnce', () => {
   test('imports the report', async () => {
     const { db, config } = setup(['sh', '-c', 'cat "$0"', fixturePath('report-full')]);
     await importOnce(db, config, () => AT);
-    expect(lastGoodImport(db)).toEqual({ at: AT, totals: fixture('report-full').totals, categories: null });
+    expect(lastGoodImport(db)).toEqual({
+      at: AT,
+      totals: fixture('report-full').totals,
+      categories: null,
+      accounts: null,
+    });
     expect(listUnits(db, 'run')).toHaveLength(5);
   });
 

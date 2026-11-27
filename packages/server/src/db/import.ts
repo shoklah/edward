@@ -125,7 +125,15 @@ export function importReport(
     }
     if (report.cursor) setCursor(tx, report.cursor);
     else clearCursor(tx);
-    tx.insert(imports).values({ at, ok: true, totals: rawUnits.totals, categories: report.categories ?? null }).run();
+    tx.insert(imports)
+      .values({
+        at,
+        ok: true,
+        totals: rawUnits.totals,
+        categories: report.categories ?? null,
+        accounts: report.accounts ?? null,
+      })
+      .run();
     if (first) setSeenAt(tx, at);
   });
 }

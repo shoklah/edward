@@ -148,6 +148,33 @@ describe('loadReport', () => {
     expect(result.report.runs[0].phases).toBeNull();
   });
 
+  test('parses a report with accounts and per-account parts', () => {
+    const raw = fixture('report-work');
+    const parts = [
+      { account: 'a1', all_pct: 1, fable_pct: 0.5 },
+      { account: null, all_pct: 2, fable_pct: null },
+    ];
+    raw.accounts = [{ key: 'a1', label: 'Kestrel', plan: 'Max', fable_limit: true }];
+    raw.runs[0].accounts = ['a1', null];
+    raw.runs[0].pct_by_account = parts;
+    raw.sessions[0].accounts = ['a1'];
+    raw.sessions[0].pct_by_account = parts.slice(0, 1);
+    raw.totals.weeks[0].pct_by_account = parts;
+    raw.totals.usage[0].account = 'a1';
+    raw.totals.usage[0].start = '2026-11-08T07:00:00Z';
+    const result = loadReport(raw);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const { report } = result;
+    expect(report.accounts).toEqual([{ key: 'a1', label: 'Kestrel', plan: 'Max', fable_limit: true }]);
+    expect(report.runs[0].accounts).toEqual(['a1', null]);
+    expect(report.runs[0].pct_by_account).toEqual(parts);
+    expect(report.sessions[0].accounts).toEqual(['a1']);
+    expect(report.sessions[0].pct_by_account).toEqual(parts.slice(0, 1));
+    expect(report.totals.weeks?.[0].pct_by_account).toEqual(parts);
+    expect(report.totals.usage?.[0]).toMatchObject({ account: 'a1', start: '2026-11-08T07:00:00Z' });
+  });
+
   test('ignores unknown keys', () => {
     const raw = fixture('report-full');
     raw.runs[0].extra = 'x';

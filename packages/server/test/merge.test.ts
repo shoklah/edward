@@ -98,20 +98,34 @@ describe('mergeKnown', () => {
 
   test("a read transcript's usage estimates replace the stored ones, null included", () => {
     const merged = mergeKnown(
-      { all_pct: 3, fable_pct: 1, tool_results: toolResults },
-      { all_pct: null, fable_pct: 2, tool_results: zero },
+      {
+        all_pct: 3,
+        fable_pct: 1,
+        accounts: ['a1', 'a2'],
+        pct_by_account: [
+          { account: 'a1', all_pct: 1, fable_pct: 1 },
+          { account: 'a2', all_pct: 2, fable_pct: null },
+        ],
+        tool_results: toolResults,
+      },
+      { all_pct: null, fable_pct: 2, accounts: null, pct_by_account: null, tool_results: zero },
     ) as Record<string, unknown>;
     expect(merged.all_pct).toBeNull();
     expect(merged.fable_pct).toBe(2);
+    expect(merged.accounts).toBeNull();
+    expect(merged.pct_by_account).toBeNull();
   });
 
   test('an unread transcript keeps the stored usage estimates', () => {
-    const merged = mergeKnown({ all_pct: 3, fable_pct: 1, tool_results: toolResults }, { tool_results: null }) as Record<
-      string,
-      unknown
-    >;
+    const parts = [{ account: 'a1', all_pct: 3, fable_pct: 1 }];
+    const merged = mergeKnown(
+      { all_pct: 3, fable_pct: 1, accounts: ['a1'], pct_by_account: parts, tool_results: toolResults },
+      { accounts: null, pct_by_account: null, tool_results: null },
+    ) as Record<string, unknown>;
     expect(merged.all_pct).toBe(3);
     expect(merged.fable_pct).toBe(1);
+    expect(merged.accounts).toEqual(['a1']);
+    expect(merged.pct_by_account).toEqual(parts);
   });
 
   test('an unread transcript keeps the stored goal and spec', () => {

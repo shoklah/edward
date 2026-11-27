@@ -150,6 +150,15 @@ const DispatchSchema = z.object({
 
 const SpecRefSchema = z.object({ project: z.string(), path: z.string() });
 
+// A unit's or week's part of the weekly limits per account, by the account's key (null: no account known).
+const PctPartSchema = z.object({ account: z.string().nullable(), fable_pct: num, all_pct: num });
+const pctByAccount = z.array(PctPartSchema).nullish();
+// The keys of the accounts a unit's rows belong to, in order of first row.
+const accountKeys = z.array(z.string().nullable()).nullish();
+
+// A Claude account the reporter saw; fable_limit is false for a plan with no Fable window, null with no reading.
+const AccountSchema = z.object({ key: z.string(), label: str, plan: str, fable_limit: bool, first: str, last: str });
+
 export const RunEntrySchema = z.object({
   record: RunRecordSchema.nullish(),
   schema: num,
@@ -167,6 +176,8 @@ export const RunEntrySchema = z.object({
   // The reporter's estimates of the run's share of the weekly Fable and all-models limits, in percent (CR17).
   fable_pct: num,
   all_pct: num,
+  accounts: accountKeys,
+  pct_by_account: pctByAccount,
   minutes: num,
   window: z.object({ transcript: str, start: str, end: str }).nullish(),
   warns: strings,
@@ -211,6 +222,8 @@ export const SessionEntrySchema = z.object({
   // The session's own part of the weekly Fable and all-models limits, in percent, as a run's.
   fable_pct: num,
   all_pct: num,
+  accounts: accountKeys,
+  pct_by_account: pctByAccount,
   phases: PhasesSchema,
   efforts: EffortsSchema,
   advisor: UnitAdvisorSchema.nullish(),
@@ -245,13 +258,17 @@ const WeekSchema = z.object({
   fable_pct: num,
   all_pct: num,
   pct_unknown: num,
+  pct_by_account: pctByAccount,
   minutes_per_run: num,
   later_fixes: num,
 });
 
 // A week's calibration of points to dollars, per limit; borrowed_from names the week whose rates it used.
+// An account's usage rows are dated by its own reset week: start is that week's start, week its UTC date.
 const UsageWeekSchema = z.object({
   week: str,
+  account: str,
+  start: str,
   readings: num,
   pairs: num,
   fable: z.object({ points: num, cost: num, rate: num, chunks: num, error: num, borrowed_from: str }).nullish(),
@@ -348,6 +365,7 @@ export const ReportSchema = z.object({
   generated: str,
   since: str,
   now: str,
+  accounts: z.array(AccountSchema).nullish(),
   categories: CategoryListSchema.nullish(),
   runs: z.array(RunEntrySchema),
   sessions: z.array(SessionEntrySchema),
@@ -366,6 +384,8 @@ export type SessionEntry = z.infer<typeof SessionEntrySchema>;
 export type Totals = z.infer<typeof TotalsSchema>;
 export type UsageWeek = z.infer<typeof UsageWeekSchema>;
 export type SpecRef = z.infer<typeof SpecRefSchema>;
+export type ReportAccount = z.infer<typeof AccountSchema>;
+export type PctPart = z.infer<typeof PctPartSchema>;
 export type Warning = z.infer<typeof WarningSchema>;
 export type CategoryList = z.infer<typeof CategoryListSchema>;
 export type StepKind = (typeof STEP_KINDS)[number];
