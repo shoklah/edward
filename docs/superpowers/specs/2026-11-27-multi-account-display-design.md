@@ -48,9 +48,9 @@ account, and a run, session, change, goal or chain stays whole whatever accounts
 - `totals.weeks` (and the context and advisor weeks) stay on Sunday 07:00 UTC weeks, with `pct_by_account` inside each
   row. Only `totals.usage` rows carry `account` and are dated by that account's own reset week.
 - On an account with no Fable window (Pro), `fable_pct` is null and not counted in `pct_unknown`.
-- **Pending from gilead** (asked): how edward tells such an account apart (proposed: a field on each `accounts` entry
-  saying whether it has a Fable limit), and the exact keys of a `pct_by_account` entry. This spec assumes a boolean
-  `fable` on each `accounts` entry, `false` when its readings have no Fable window.
+- Each `accounts` entry carries `fable_limit`: true when its newest reading has a Fable window, false when it has
+  none (Pro), null with no reading. A null `fable_pct` on a `fable_limit: false` account is no limit, not unknown; any
+  other null `fable_pct` is unknown. `pct_by_account` entries are `{account, fable_pct, all_pct}`.
 
 ## Approaches
 
@@ -66,8 +66,8 @@ account, and a run, session, change, goal or chain stays whole whatever accounts
 
 ### Data
 
-- **Schema** (`packages/shared/src/report.ts`): `ReportSchema` gains `accounts: [{key, label, plan, first, last,
-  fable}]` (every field nullish but `key`). Run and session entries gain `accounts` (strings) and `pct_by_account`
+- **Schema** (`packages/shared/src/report.ts`): `ReportSchema` gains `accounts: [{key, label, plan, fable_limit,
+  first, last}]` (every field nullish but `key`). Run and session entries gain `accounts` (strings) and `pct_by_account`
   (`[{account, fable_pct, all_pct}]`, `account` required). `WeekSchema` gains `pct_by_account` (read only by
   check:real). `UsageWeekSchema` gains `account`. Nothing else is declared.
 - **Stored**: the import row stores the export's `accounts` beside its `categories` (a new `json` column, a generated
@@ -85,7 +85,7 @@ account, and a run, session, change, goal or chain stays whole whatever accounts
   all, fable}], notEstimated}`. Each account's `all` and `fable` add that account's known entries through `addKnown`
   (null when none is known), accounts in the stored list's order (an unlisted key last). `notEstimated` counts the
   units the reporter's `pct_unknown` rule counts: a unit with `[]`, or with an entry whose `all_pct` is null, or whose
-  `fable_pct` is null on an account with a Fable limit.
+  `fable_pct` is null on an account whose `fable_limit` isn't false.
 - Every existing caller (a week, a change, a goal, Home's per run) keeps calling it; its result's shape changes.
   Home's "Usage per run" is, per account, that account's known sum over the week's runs with a known value on it.
 - A week's units stay in their Sunday week (`unitWeeks`); a unit's per-account parts fall in the unit's week, as the
@@ -150,7 +150,7 @@ plain sums by the reporter's rule; the fixture-totals convention gains the per-a
 
 - A usage % total adds only one account's parts: `estimateSum` sums per account from units' `pct_by_account` (a unit
   without one reads as one entry of the oldest listed account), and `notEstimated` follows `pct_unknown`, a missing
-  Fable % on an account without a Fable limit not counted.
+  Fable % on a `fable_limit: false` account not counted.
 - An account is named only by the one label helper: its stored label, "Unknown account" when unlisted, "Account N"
   with a scope; a response carries the accounts its estimates name.
 - Showing mode masks account labels (`maskText`'s "another account") and forbids them (`account label`), plan names
