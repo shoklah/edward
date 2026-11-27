@@ -49,6 +49,12 @@ account, and a run, session, change, goal or chain stays whole whatever accounts
   row. Only `totals.usage` rows carry `account`, `plan` and `start` (the account week's start, an ISO time; `week` is its UTC
   date) and are dated by that account's own reset week.
 - On an account with no Fable window (Pro), `fable_pct` is null and not counted in `pct_unknown`.
+- **A null account** (gilead plan 3924d6a): rows with no known account (transcripts before CLI 2.1.215) count under
+  account null, an account of its own: a unit's `accounts` may hold null, a `pct_by_account` entry may be
+  `{account: null, …}` and a `totals.usage` row's `account` may be null. `[]` means only a part with no rows at all.
+  Edward treats null as one more account: its own column and values, named "No account" (also with a scope), last
+  in order, its Fable limit unknown (a null `fable_pct` on it is not estimated). It counts toward "two or more
+  stored accounts" only when it appears in a stored unit's `accounts`.
 - Each `accounts` entry carries `fable_limit`: true when its newest reading has a Fable window, false when it has
   none (Pro), null with no reading. A null `fable_pct` on a `fable_limit: false` account is no limit, not unknown; any
   other null `fable_pct` is unknown. `pct_by_account` entries are `{account, fable_pct, all_pct}`.
@@ -85,7 +91,7 @@ account, and a run, session, change, goal or chain stays whole whatever accounts
 - `estimateSum` in `packages/shared/src/facts.ts` becomes a sum per account: `Estimates` is `{byAccount: [{account,
   all, fable}], notEstimated}`. Each account's `all` and `fable` add that account's known entries through `addKnown`
   (null when none is known), accounts in the stored list's order (an unlisted key last). `notEstimated` counts the
-  units the reporter's `pct_unknown` rule counts: a unit with `[]`, or with an entry whose `all_pct` is null, or whose
+  units the reporter's `pct_unknown` rule counts: a unit with `[]` (no rows, so no estimate), or with an entry whose `all_pct` is null, or whose
   `fable_pct` is null on an account whose `fable_limit` isn't false.
 - Every existing caller (a week, a change, a goal, Home's per run) keeps calling it; its result's shape changes.
   Home's "Usage per run" is, per account, that account's known sum over the week's runs with a known value on it.
