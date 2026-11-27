@@ -2,6 +2,8 @@
 
 Goal: dashboard-ui
 
+Approved by the owner on 2026-11-27.
+
 The reporter's contract is gilead's `docs/superpowers/specs/2026-11-27-multi-account-design.md` (branch
 `claude/multi-account-design`), approved 2026-11-27.
 
