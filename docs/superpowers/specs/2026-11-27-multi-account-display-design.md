@@ -2,8 +2,8 @@
 
 Goal: dashboard-ui
 
-Status: draft. The reporter's contract is gilead's `docs/superpowers/specs/2026-11-27-multi-account-design.md`
-(branch `claude/multi-account-design`), not yet approved; this spec is not offered for approval before it is.
+The reporter's contract is gilead's `docs/superpowers/specs/2026-11-27-multi-account-design.md` (branch
+`claude/multi-account-design`), approved 2026-11-27.
 
 ## Intent
 
@@ -46,7 +46,8 @@ account, and a run, session, change, goal or chain stays whole whatever accounts
   as the sum), `[]` when no account is known. A unit's is `pct_by_account: [{account, fable_pct, all_pct}]`. When the
   unit spans two accounts, its plain `fable_pct` and `all_pct` are null.
 - `totals.weeks` (and the context and advisor weeks) stay on Sunday 07:00 UTC weeks, with `pct_by_account` inside each
-  row. Only `totals.usage` rows carry `account` and are dated by that account's own reset week.
+  row. Only `totals.usage` rows carry `account`, `plan` and `start` (the account week's start, an ISO time; `week` is its UTC
+  date) and are dated by that account's own reset week.
 - On an account with no Fable window (Pro), `fable_pct` is null and not counted in `pct_unknown`.
 - Each `accounts` entry carries `fable_limit`: true when its newest reading has a Fable window, false when it has
   none (Pro), null with no reading. A null `fable_pct` on a `fable_limit: false` account is no limit, not unknown; any
@@ -69,7 +70,7 @@ account, and a run, session, change, goal or chain stays whole whatever accounts
 - **Schema** (`packages/shared/src/report.ts`): `ReportSchema` gains `accounts: [{key, label, plan, fable_limit,
   first, last}]` (every field nullish but `key`). Run and session entries gain `accounts` (strings) and `pct_by_account`
   (`[{account, fable_pct, all_pct}]`, `account` required). `WeekSchema` gains `pct_by_account` (read only by
-  check:real). `UsageWeekSchema` gains `account`. Nothing else is declared.
+  check:real). `UsageWeekSchema` gains `account` and `start`. Nothing else is declared.
 - **Stored**: the import row stores the export's `accounts` beside its `categories` (a new `json` column, a generated
   migration). The account list a view uses is the last good import's, through one reader beside `activeList`.
 - **Merge** (`mergeKnown`): `accounts` and `pct_by_account` come from the transcript, so a version whose `tool_results`
@@ -132,7 +133,7 @@ account, and a run, session, change, goal or chain stays whole whatever accounts
 - **Borrowed marker** (Weeks' By week): shown for an account's values when that account has a `totals.usage` row with
   the same week date and borrowed rates, as today. An account whose reset week isn't the Sunday week shows no marker
   there; its "From" column in Usage estimates says where its rates came from.
-- **Usage estimates** lists an account's rows whose week starts inside the Period's span.
+- **Usage estimates** lists an account's rows whose `start` (read through `parseTime`) falls inside the Period's span.
 - Spend, Steps, Models, Context, the run page's phases and agents: unchanged.
 
 ### Weekly points
