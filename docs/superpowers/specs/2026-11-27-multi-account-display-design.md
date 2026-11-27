@@ -98,8 +98,11 @@ account, and a run, session, change, goal or chain stays whole whatever accounts
 - An account's label is made in one place (beside `projectNames`): the stored label; an unlisted key reads
   "Unknown account". **With a scope, every label reads "Account N"**, N its position in the stored list (from 1),
   so the same account has the same name on every page.
-- The screens show "All models (%)" and "Fable" as today when a response lists at most one account; with two or more,
-  each account's values are named by its label.
+- Whether values are named by label follows the **stored** list, not the response: with at most one stored account
+  the screens show "All models (%)" and "Fable" as today; with two or more, every usage value is named by its
+  account's label, even on a screen whose units all used one account, so the reader always knows whose quota it is.
+  A response therefore also carries `named` (the stored list holds two or more accounts). Columns still follow the
+  response's `accounts` (my call, from the builder check).
 
 ### Showing mode and the leak check
 
@@ -132,6 +135,12 @@ account, and a run, session, change, goal or chain stays whole whatever accounts
 - **Usage estimates** lists an account's rows whose week starts inside the Period's span.
 - Spend, Steps, Models, Context, the run page's phases and agents: unchanged.
 
+### Weekly points
+
+`weekSums`' `fablePoints` and `allPoints` and check:real's `weeks:` comparison of them go: no screen shows them since
+the usage % change, and the reporter now nulls a week's points that span accounts, which edward would have to copy
+(my call, from the builder check: simplest first). The `weekSums` convention loses "Fable and all points".
+
 ### check:real
 
 - `usage:` compares, per week and account, `weekSums`' runs-only per-account estimates with that row's
@@ -155,6 +164,8 @@ plain sums by the reporter's rule; the fixture-totals convention gains the per-a
   with a scope; a response carries the accounts its estimates name.
 - Showing mode masks account labels (`maskText`'s "another account") and forbids them (`account label`), plan names
   aside; it never hides an account's work.
+- The weekly sums convention drops "Fable and all points"; whether a usage value is named by label follows the
+  stored account list.
 - The `mergeKnown` line gains `accounts` and `pct_by_account`; the stored facts' import row gains `accounts`.
 
 ### Spec points (ui kit)
