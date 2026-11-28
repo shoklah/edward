@@ -12,15 +12,17 @@ import { RunLink } from '../components/RunLink.tsx';
 import { WarningText } from '../components/WarningText.tsx';
 import { Time } from '../layout/StatusBanner.tsx';
 import { formatMinutes, formatUsagePercent, pathLabel } from '../lib/format.ts';
-import { isNamed } from '../runs/RunsTable.tsx';
+import { isNamed, listedAccounts, pctOn } from '../runs/RunsTable.tsx';
 
 /** An item (docs/design/2026-11-18-feed-items): a small muted caption, its status a swatch beside the word (the
  * warning orange or the finished green) and its time; then its message in medium weight, a warning's text or a finished
  * run's title opening the run; then its context, small and muted: a warning's run (its link, else its branch) or
  * session, then the project and path; then a run's facts as small labelled pairs on one wrapping row, its usage one
- * pair per account it used ("All models" while accounts aren't named, else the account's label). */
+ * pair per account it used, in the response's order ("All models" while accounts aren't named, else the account's
+ * label), one unnamed "All models" pair when it used none known. */
 function Item({ item, accounts }: { item: FeedItem; accounts: AccountsView }) {
-  const named = isNamed(accounts);
+  // The accounts the run used, in the response's order; none known gives one unnamed pair with the dash.
+  const used = { ...accounts, accounts: accounts.accounts.filter((account) => pctOn(item.pcts, account.key)) };
   const warning = item.type === 'warning';
   const path = pathLabel(item.path);
   // A finished run's message, a warning's context.
@@ -63,9 +65,9 @@ function Item({ item, accounts }: { item: FeedItem; accounts: AccountsView }) {
             ['Acted on', <Num value={item.findings?.actedOn} />],
             ['Open', <Num value={item.findings?.open} />],
             ['Time', <Num value={item.minutes} format={formatMinutes} />],
-            ...item.pcts.map((part): [string, ReactNode] => [
-              named ? (accounts.accounts.find((account) => account.key === part.account)?.label ?? '') : 'All models',
-              <Num value={part.all} format={formatUsagePercent} />,
+            ...listedAccounts(used).map((account): [string, ReactNode] => [
+              isNamed(used) ? account.label : 'All models',
+              <Num value={pctOn(item.pcts, account.key)?.all ?? null} format={formatUsagePercent} />,
             ]),
           ]}
         />

@@ -186,6 +186,26 @@ export const Unknowns: Story = {
   },
 };
 
+/** A finished run with no known account (an empty estimates list): one unnamed "All models" pair, the dash read out as
+ * not known, as before accounts. */
+export const NoAccount: Story = {
+  args: { items: [{ ...fullHome.feed[0], pcts: [] }] },
+  play: async ({ canvas }) => {
+    await expect(facts(canvas.getByRole('listitem')).slice(4)).toEqual([['All models', '–not known']]);
+  },
+};
+
+/** Two accounts, the item's estimates listed out of the stored order: its pairs still follow the response's accounts. */
+export const AccountOrder: Story = {
+  args: {
+    items: [{ ...homeTwoAccounts.feed[0], pcts: [...homeTwoAccounts.feed[0].pcts].reverse() }],
+    accounts: homeTwoAccounts,
+  },
+  play: async ({ canvas }) => {
+    await expect(facts(canvas.getByRole('listitem')).slice(4).map(([term]) => term)).toEqual(['Kestrel', 'Juniper']);
+  },
+};
+
 // The server's answers for MarkAllSeen; the home answer turns empty once the POST lands, as the server's would.
 const routes: Record<string, object | number> = {};
 
