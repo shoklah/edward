@@ -68,6 +68,59 @@ A hosted edward serves several accounts, each signing in with GitHub (invite-onl
 
 The `/data` volume (`data/` on the server) holds the accounts database and every account's file, and is their only copy: put it in the server's backups.
 
+### Updates
+
+Once step 4 has started edward, a systemd timer can keep it on `main`: every 5 minutes it runs `deploy/update.sh`, which deploys a new commit on `main` once its GitHub Actions checks pass:
+
+1. it builds the commit, keeping the running image as `edward-hosted:previous`;
+2. stops edward and copies `data/` to `backups/<time>-<old commit>`;
+3. starts the new version;
+4. checks that `/signin` answers within 60 tries, asked from inside the container;
+5. and if it doesn't, puts back the copy of `data/` and the old version, and refuses the commit.
+
+A run with nothing to do (no new commit, CI still running, a refused commit) logs nothing.
+
+It needs `git`, `jq` and `curl` on the server (without `jq` every run logs `GitHub API error`), and the deploying user in the `docker` group. Install it once, from `deploy/`, with your public hostname:
+```sh
+host=<host>
+for f in edward-deploy.service edward-deploy.timer; do
+  sed -e "s|<user>|$USER|" -e "s|<checkout>|${PWD%/deploy}|" -e "s|<host>|$host|" "$f" | sudo tee "/etc/systemd/system/$f" > /dev/null
+done
+sudo systemctl daemon-reload && sudo systemctl enable --now edward-deploy.timer
+```
+
+Read the runs with `journalctl -u edward-deploy` (`docker compose`'s build, start and prune output lands there too), and the last one with `systemctl status edward-deploy`. A run logs:
+- `new commit`, `building`, `backed up data to`, `started` and `deployed`: a deploy going well.
+- `CI failed on`, `build failed for`, `checkout failed for`, `state write failed for`, `backup failed, <old> restarted` and `rolled back <new> to <old>`: the commit is refused and the old version runs. A refused commit waits for the next one on `main`; `rm deploy/state/refused` retries it.
+- `backup failed, restart of <old> failed, will retry`, `build failed for <new>, checkout reset failed, will retry` and `restart of <old> failed, will retry`: the commit is refused but the old version couldn't be put back, so edward may be down; the next run tries again. Look at `docker compose logs edward`.
+- `rollback to <old> failed its health check too`: the old version runs on the restored data but doesn't answer; look at `docker compose logs edward`.
+- `resuming`, `resuming the rollback of` and `abandoned <new> after an interrupted run`: a killed run is picked up where it stopped.
+- `fetch failed`, `GitHub API error` and `tag failed for` (no `edward-hosted` image to keep, so step 4 hasn't run): nothing changed, and the next run tries again.
+- `local changes in the checkout, not deploying` and `not a fast-forward of <old>, not deploying`: the checkout differs from `main`; put it back on a commit of `main` with no changes (`git status`).
+- `unreadable deploy state, not deploying`: `deploy/state/deploying` is damaged; check which version runs, then remove it.
+- `restore failed: data copy in backups/<copy>`: the rollback couldn't put `data/` back, and every later run logs `halted: …` and does nothing. Restore the copy and the old version (the commit the copy's name ends in), from `deploy/`, then remove the halt (with the proxy override, add `-f compose.proxy.local.yml` after `-f compose.example.yml` to both `docker compose` commands, or `up` takes edward off the proxy's network):
+  ```sh
+  docker compose -f compose.example.yml stop edward
+  docker run --rm -u 0 -v "$PWD/data:/data" -v "$PWD/backups:/backups" edward-hosted:previous find /data -mindepth 1 -delete
+  docker run --rm -u 0 -v "$PWD/data:/data" -v "$PWD/backups:/backups" edward-hosted:previous cp -a /backups/<copy>/. /data/
+  git reset --hard <old commit>
+  docker tag edward-hosted:previous edward-hosted
+  docker compose -f compose.example.yml up -d --no-build edward
+  rm state/halted
+  ```
+
+`backups/` keeps the three newest copies. They guard a deploy only, and are no replacement for the server's backups.
+
+Never run `update.sh` by hand while the timer is active: it reads the live run's state. To deploy by hand (as for a change to `update.sh` that the running script would roll back, such as moving its health check):
+1. Stop the timer: `sudo systemctl stop edward-deploy.timer`. A run already going keeps going, so wait until `systemctl is-active edward-deploy.service` prints `inactive`.
+2. Check that neither `deploy/state/deploying` nor `deploy/state/halted` exists. If `deploying` does, a killed run hasn't finished: start the timer again, wait for its next run to finish it, and start over. Deploying over it would let that run put back the old version or an older copy of `data/`.
+3. From `deploy/`, update the checkout and run step 4's command (with the proxy override's `-f compose.proxy.local.yml` too, if you use it), then start the timer again:
+   ```sh
+   git pull --ff-only
+   docker compose -f compose.example.yml up -d --build
+   sudo systemctl start edward-deploy.timer
+   ```
+
 ### Moving a local history into an account
 
 A local edward's `dashboard.sqlite` (its imports, finding labels, cursor and showing mode) can become an account's data, once that account has signed in and while it holds none:
@@ -109,7 +162,7 @@ On Linux, an install from before Linux had its own data folder kept it in `~/Lib
 pnpm --filter @cwd/server check:real
 ```
 
-runs the reporter once and says whether the dashboard reads its output: the JSON version, the fields it can't read (`fields: none` when all is well), the run key counts, the reporter's unit keys compared with the app's (`reporter keys: N compared, M differ`, or `not in the export` before CR6; a non-zero M means the key recipes drifted, so an incremental export's removed units would never be marked), and where the pages' sums over every run and session differ from the reporter's totals: the weeks (every field, cost to the cent), the Full run time groups, the step kinds and the rules (`failing_test`, `fix_round_cap`, `stop_rule`, `offers`) by name, the units' sums (`dispatch_guard`, `startup` and the `advisor`'s facts, cost to the cent and share to 0.01 points) by name, the weekly context (calls, tokens, largest tokens, units over the cap, tool results by class and sweeps by kind; a week in only one of them differs) by week, and the skills (loads, last load and missing count, a skill required but never loaded included) and models by count only, since a project can name a skill or agent. Its `usage: N compared, M differ` line compares each week's all-models and Fable estimates, per Claude account, and its not-estimated count with the reporter's week rows (to 0.01 points), naming the differing weeks, and its `work:` line compares the units' all-models sums, per Claude account, with the changes' and the goals', naming only `changes` or `goals`. Its `phases: N compared, M differ` line compares each run's and session's phases with its own models cost and advisor (calls, and cost to the cent), a count only, since a unit can name a project. A total the export lacks (the old reporter's) shows as `not in the export`, and so does the units' line when the export's units predate the dispatch guard, startup and advisor facts. It then imports the output into a fresh database in a temp folder (never the dashboard's own), turns showing mode on for the first project, and checks every API response, the Weeks, Steps and rules, Skills, Models, Compliance, Sessions, Context and Spend pages' included, for a hidden project's path, name or branch, a hidden goal's name, a Claude account's label and session IDs: `showing: pass`, or `showing: <n> leaks (<m> inside words)` followed by a `showing leak:` line for each route and kind of hidden string, saying whether it is in a key or a value, never the string itself. It prints no value from the data but the differing weeks' dates.
+runs the reporter once and says whether the dashboard reads its output: the JSON version, the fields it can't read (`fields: none` when all is well), the run key counts, the reporter's unit keys compared with the app's (`reporter keys: N compared, M differ`, or `not in the export` before CR6; a non-zero M means the key recipes drifted, so an incremental export's removed units would never be marked), and where the pages' sums over every run and session differ from the reporter's totals: the weeks (every field, cost to the cent), the Full run time groups, the step kinds and the rules (`failing_test`, `fix_round_cap`, `stop_rule`, `offers`) by name, the units' sums (`dispatch_guard`, `startup` and the `advisor`'s facts, cost to the cent and share to 0.01 points) by name, the weekly context (calls, tokens, largest tokens, units over the cap, tool results by class and sweeps by kind; a week in only one of them differs) by week, and the skills (loads, last load and missing count, a skill required but never loaded included) and models by count only, since a project can name a skill or agent. Its `usage: N compared, M differ` line compares each week's all-models and Fable estimates, per Claude account, and its not-estimated count with the reporter's week rows (to 0.01 points), naming the differing weeks, and its `work:` line compares the units' all-models sums, per Claude account, with the changes' and the goals', naming only `changes` or `goals`. Its `phases: N compared, M differ` line compares each run's and session's phases with its own models cost and advisor (calls, and cost to the cent), a count only, since a unit can name a project. Its `kits: N compared, M differ` line compares the kit reviews that ran and their dispatches' cost, summed over kits plus those in no kit, with the scoreboard's `kit_review` row, a count only, since a project can name a kit. A total the export lacks (the old reporter's) shows as `not in the export`, and so does the units' line when the export's units predate the dispatch guard, startup and advisor facts. It then imports the output into a fresh database in a temp folder (never the dashboard's own), turns showing mode on for the first project, and checks every API response, the Weeks, Steps and rules, Skills, Models, Kits, Compliance, Sessions, Context and Spend pages' included, for a hidden project's path, name or branch, a hidden goal's name, a Claude account's label and session IDs: `showing: pass`, or `showing: <n> leaks (<m> inside words)` followed by a `showing leak:` line for each route and kind of hidden string, saying whether it is in a key or a value, never the string itself. It prints no value from the data but the differing weeks' dates.
 
 ## Development
 

@@ -2,7 +2,8 @@ import { useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties }
 import { CircleAlert } from 'lucide-react';
 import { cn } from 'cn';
 import { Time } from '../layout/StatusBanner.tsx';
-import { STEP_LABELS, WARNING_BORDER, WARNING_INK, formatWhole, outcomeLabel, outcomeWarns, plural, reviewerLabel, roundsLabel } from '../lib/format.ts';
+import { STEP_LABELS, WARNING_BORDER, WARNING_INK, formatWhole, plural, roundsLabel } from '../lib/format.ts';
+import { flow, useDraw } from '../motion/index.ts';
 import { layout, stuck, type Anchor, type Edge, type Placed, type Shape, type Stage, type Unit } from './flow.ts';
 
 type Pick = { selected: string | null; onSelect: (id: string | null) => void };
@@ -102,26 +103,22 @@ function LoopLabel({ arc }: { arc: Of<'arc'> }) {
 /** A graph box's look, the session graph's too: a rectangle at its place, its lines stacked and centred. */
 export const BOX = 'absolute flex flex-col justify-center rounded-lg border bg-secondary px-2.5 text-left leading-tight';
 
-/** A box: its name, its reviewer and what it found; pressing it selects it, pressing it again clears it. */
+/** A box: its two lines and what it found; pressing it selects it, pressing it again clears it. */
 function Box({ box, selected, onSelect }: { box: Of<'unit'> } & Pick) {
   const { unit } = box;
   const on = selected === unit.id;
   const found = unit.findings.length;
+  const [name, under] = unit.lines;
   return (
     <button
       type="button"
       aria-pressed={on}
       onClick={() => onSelect(on ? null : unit.id)}
-      className={cn(
-        BOX,
-        'hover:bg-accent',
-        stuck(unit) && WARNING_BORDER,
-        on && 'outline-2 outline-offset-2 outline-ring',
-      )}
+      className={cn(BOX, 'hover:bg-accent', stuck(unit) && WARNING_BORDER)}
       style={at(box)}
     >
-      <span className="truncate text-sm font-semibold">{unit.name}</span>
-      <span className="truncate text-xs text-muted-foreground">{reviewerLabel(unit.review)}</span>
+      <span className="truncate text-sm font-semibold">{name}</span>
+      <span className="truncate text-xs text-muted-foreground">{under}</span>
       <span className="text-xs">
         Found <span className={cn('font-semibold tabular-nums', found === 0 && 'text-muted-foreground')}>{formatWhole(found)}</span>
       </span>
@@ -129,24 +126,26 @@ function Box({ box, selected, onSelect }: { box: Of<'unit'> } & Pick) {
   );
 }
 
-/** A chip for what a step left with one outcome: Open and No outcome in the warning ink, the others muted. */
+/** A chip for a kit's check that did not pass or what a step left with one outcome: one that warns in the warning ink,
+ * the others muted. */
 function Chip({ chip }: { chip: Of<'chip'> }) {
-  const text = `${outcomeLabel(chip.outcome)} ${formatWhole(chip.count)}`;
   return (
     <span
-      title={text}
-      className={cn('absolute truncate rounded-control border border-dashed px-1 py-px text-xs', outcomeWarns(chip.outcome) ? WARNING_INK : 'text-muted-foreground')}
+      title={chip.text}
+      className={cn('absolute truncate rounded-control border border-dashed px-1 py-px text-xs', chip.warns ? WARNING_INK : 'text-muted-foreground')}
       style={at(chip)}
     >
-      {text}
+      {chip.text}
     </span>
   );
 }
 
 /** The run as a graph, laid out by `layout` for the width it is given: edges as SVG paths, hidden from assistive
- * tech, and everything with text as HTML at its rectangle, in reading order (a box, its loop's label, its chips). */
+ * tech, and everything with text as HTML at its rectangle, in reading order (a box, its loop's label, its chips), then
+ * one ring at the selected box, which flows to the next one selected. */
 export function RunFlow({ stages, ...pick }: { stages: Stage[] } & Pick) {
   const frame = useRef<HTMLDivElement>(null);
+  const ring = useRef<HTMLDivElement>(null);
   const [avail, setAvail] = useState<number | null>(null);
   useLayoutEffect(() => {
     const el = frame.current!;
@@ -156,9 +155,18 @@ export function RunFlow({ stages, ...pick }: { stages: Stage[] } & Pick) {
     observer.observe(el);
     return () => observer.disconnect();
   }, []);
+  useDraw(frame, avail !== null);
   const id = useId();
   const { shape, width, height, placed, edges } = useMemo(() => layout(stages, avail), [stages, avail]);
   const boxes = placed.filter((p): p is Of<'unit'> => p.kind === 'unit');
+  const selected = boxes.find((box) => box.unit.id === pick.selected);
+  const last = useRef<Of<'unit'> | undefined>(undefined);
+  useLayoutEffect(() => {
+    const was = last.current;
+    last.current = selected;
+    if (!was || !selected || was.unit.id === selected.unit.id) return;
+    flow(ring.current!, { x: was.x - selected.x, y: was.y - selected.y });
+  }, [selected]);
   const chipsOf = (unit: Unit) => placed.filter((p): p is Of<'chip'> => p.kind === 'chip' && p.unit === unit);
   const arrow = (tone: string) => `url(#${id}-${tone})`;
   return (
@@ -244,6 +252,15 @@ export function RunFlow({ stages, ...pick }: { stages: Stage[] } & Pick) {
               return <Chip key={i} chip={p} />;
           }
         })}
+        {selected && (
+          <div
+            ref={ring}
+            data-ring
+            aria-hidden
+            className="pointer-events-none absolute rounded-lg outline-2 outline-offset-2 outline-ring"
+            style={at(selected)}
+          />
+        )}
       </div>
     </div>
   );

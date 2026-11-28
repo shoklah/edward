@@ -1,13 +1,29 @@
-import type { FindingRow, Outcome, StrengthRow, TimelineGroup, TimelineStep } from '@cwd/shared';
-import { STEP_LABELS, outcomeLabel, reviewerLabel } from '../lib/format.ts';
+import {
+  OUTCOME_GROUPS,
+  addKnown,
+  isKitStep,
+  type FindingRow,
+  type Outcome,
+  type RunPageResponse,
+  type StrengthRow,
+  type TimelineGroup,
+  type TimelineStep,
+} from '@cwd/shared';
+import { KIT_CHECK_CHIPS, STEP_LABELS, formatWhole, outcomeLabel, outcomeWarns, reviewerLabel } from '../lib/format.ts';
 
-/** One review with its fix rounds: a box of the graph. */
+/** A kit on a box: its version, its last check result on the box's task, and on a kit's own box its steps' cost. */
+export type UnitKit = { name: string | null; version: string | null; result: string | null; cost: number | null };
+
+/** One review with its fix rounds, and their steps' places in the run: a box of the graph. */
 export type Unit = {
   id: string;
   name: string;
+  /** Its box's two lines: its name over its reviewer, or a plan pair's step's kind over its plan. */
+  lines: [string, string];
   task: number | null;
-  wave: string | null;
   kit: boolean;
+  kits: UnitKit[];
+  steps: number[];
   review: TimelineStep | null;
   rounds: TimelineStep[];
   findings: FindingRow[];
@@ -15,55 +31,89 @@ export type Unit = {
 export type Stage = { kind: TimelineGroup['kind']; at: string | null; parallel: Unit[]; then: Unit[]; conflicts: number };
 
 const isRound = (s: TimelineStep) => s.step === 'fix_check' || s.step === 'final_fix_check';
-/** A unit of no task or wave, not a kit's. */
-const NOWHERE = { task: null, wave: null, kit: false };
-/** A kit's own step, as the server's `timeline` tells them apart. */
-const isKit = (s: TimelineStep) => s.step === 'kit_review' || s.kit != null;
+/** A unit of no task, not a kit's. */
+const NOWHERE = { task: null, kit: false, kits: [] };
 
-function unitOf(id: string, name: string, steps: TimelineStep[], where: Pick<Unit, 'task' | 'wave' | 'kit'>): Unit {
+function unitOf(id: string, name: string, steps: TimelineStep[], where: Pick<Unit, 'task' | 'kit' | 'kits'>): Unit {
+  const review = steps.find((s) => !isRound(s)) ?? null;
   return {
     id,
     name,
+    lines: [name, reviewerLabel(review)],
     ...where,
-    review: steps.find((s) => !isRound(s)) ?? null,
+    steps: steps.map((s) => s.index),
+    review,
     rounds: steps.filter(isRound),
     findings: steps.flatMap((s) => s.findings),
   };
 }
 
-/** A task's units: its review, and beside it its kit's review when it has one. */
-function taskUnits({ task, steps }: { task: number; steps: TimelineStep[] }, wave: string | null): Unit[] {
-  const kit = steps.filter(isKit);
+type RunKits = Pick<RunPageResponse, 'kits' | 'kitChecks'>;
+
+/** A run's kit on a box of `task`, or of no task. */
+function unitKit(run: RunKits, name: string | null, task: number | null, cost: number | null): UnitKit {
+  return {
+    name,
+    version: run.kits.find((k) => k.name === name)?.version ?? null,
+    result: run.kitChecks.findLast((c) => c.kit === name && c.task === task)?.result ?? null,
+    cost,
+  };
+}
+
+/** A kit's own box's kits: its steps', each with its steps' cost. */
+function ownKits(run: RunKits, steps: TimelineStep[], task: number | null): UnitKit[] {
+  const costs = new Map<string | null, number | null>();
+  for (const s of steps) costs.set(s.kit, addKnown(costs.get(s.kit) ?? null, s.cost));
+  return [...costs].map(([name, cost]) => unitKit(run, name, task, cost));
+}
+
+/** A task's units: its review, with the kits it carries, and beside it its kit's review when it has one. */
+function taskUnits(run: RunKits, { task, steps }: { task: number; steps: TimelineStep[] }): Unit[] {
+  const kit = steps.filter(isKitStep);
+  const kits = run.kits.filter((k) => k.tasks.includes(task)).map((k) => unitKit(run, k.name, task, null));
   return [
-    unitOf(`t${task}`, `Task ${task}`, steps.filter((s) => !isKit(s)), { task, wave, kit: false }),
-    ...(kit.length ? [unitOf(`k${task}`, `Task ${task} kit review`, kit, { task, wave, kit: true })] : []),
+    unitOf(`t${task}`, `Task ${task}`, steps.filter((s) => !isKitStep(s)), { task, kit: false, kits }),
+    ...(kit.length ? [unitOf(`k${task}`, `Task ${task} kit review`, kit, { task, kit: true, kits: ownKits(run, kit, task) })] : []),
   ];
 }
 
+/** A plan step's unit, among its run's plan steps: a plan pair's named by its kind and its plan, any other by its kind,
+ * numbered when its run repeats the kind with no plan to name. */
+function planUnit(step: TimelineStep, steps: TimelineStep[]): Unit {
+  const label = STEP_LABELS[step.step];
+  const unit = (name: string) => unitOf(`p${step.index}`, name, [step], NOWHERE);
+  if (step.planEffort) {
+    const plan = `${step.planEffort} plan`;
+    return { ...unit(`${label}, ${plan}`), lines: [label, plan] };
+  }
+  const same = steps.filter((s) => s.step === step.step && !s.planEffort);
+  return unit(same.length > 1 ? `${label} ${same.indexOf(step) + 1}` : label);
+}
+
 /** The timeline's groups as stages of units: a wave's tasks (a kit-reviewed task's two boxes together) side by side,
- * then its check; a task with a kit review, or the final review with a task-less one, side by side. */
-export function stagesOf(timeline: TimelineGroup[]): Stage[] {
+ * then its check; a task with a kit review, or the final review with a task-less one, side by side. A box's kits come from the run's. */
+export function stagesOf(timeline: TimelineGroup[], run: RunKits = { kits: [], kitChecks: [] }): Stage[] {
   return timeline.map((g) => {
     const stage = (parallel: Unit[], then: Unit[]): Stage => ({ kind: g.kind, at: g.at, parallel, then, conflicts: g.conflicts ?? 0 });
     const side = (units: Unit[]) => (units.length > 1 ? stage(units, []) : stage([], units));
     switch (g.kind) {
       case 'wave': {
         const wave = g.label.replace(/^Wave /, '');
-        const check = g.steps.length ? [unitOf(`w${wave}`, `${g.label} check`, g.steps, { task: null, wave, kit: false })] : [];
-        return stage(g.tasks.flatMap((t) => taskUnits(t, wave)), check);
+        const check = g.steps.length ? [unitOf(`w${wave}`, `${g.label} check`, g.steps, NOWHERE)] : [];
+        return stage(g.tasks.flatMap((t) => taskUnits(run, t)), check);
       }
       case 'task':
-        return side(g.tasks.flatMap((t) => taskUnits(t, null)));
+        return side(g.tasks.flatMap((t) => taskUnits(run, t)));
       case 'plan':
-        return stage([], g.steps.map((s) => unitOf(s.step, STEP_LABELS[s.step], [s], NOWHERE)));
+        return stage([], g.steps.map((s) => planUnit(s, g.steps)));
       case 'simplify':
         return stage([], g.steps.length ? [unitOf('simplify', STEP_LABELS.simplify, g.steps, NOWHERE)] : []);
       case 'final': {
-        const main = g.steps.filter((s) => !isKit(s));
-        const kit = g.steps.filter(isKit);
+        const main = g.steps.filter((s) => !isKitStep(s));
+        const kit = g.steps.filter(isKitStep);
         return side([
           ...(main.length ? [unitOf('final', 'Final review', main, NOWHERE)] : []),
-          ...(kit.length ? [unitOf('kit', 'Kit review', kit, { ...NOWHERE, kit: true })] : []),
+          ...(kit.length ? [unitOf('kit', 'Kit review', kit, { ...NOWHERE, kit: true, kits: ownKits(run, kit, null) })] : []),
         ]);
       }
       default:
@@ -77,14 +127,26 @@ export function unitsOf(stages: Stage[]): Unit[] {
   return stages.flatMap((s) => [...s.parallel, ...s.then]);
 }
 
-const LEFT = ['deferred', 'to_owner', 'open', 'declined', 'ruled', 'none'] as const;
+const LEFT = (Object.keys(OUTCOME_GROUPS) as (Outcome | 'none')[]).filter((outcome) => OUTCOME_GROUPS[outcome] !== 'acted_on');
 
-/** A unit's findings that were not fixed or applied, by outcome (`none`: no outcome), the non-zero counts only. */
+/** A unit's findings outside the acted-on group, by outcome (`none`: no outcome), the non-zero counts only. */
 export function leftOf(unit: Unit): [Outcome | 'none', number][] {
   return LEFT.flatMap((key) => {
     const n = unit.findings.filter((f) => (f.outcome ?? 'none') === key).length;
     return n ? [[key, n] as [Outcome | 'none', number]] : [];
   });
+}
+
+export type Chip = { text: string; warns: boolean };
+
+/** A box's chips: its kit checks' (each wording once), then what it left (`leftOf`). */
+export function chipsOf(unit: Unit): Chip[] {
+  // A task's check is its own box's, not its kit review's.
+  const checks = unit.kit && unit.task !== null ? [] : unit.kits.flatMap((k) => KIT_CHECK_CHIPS[k.result ?? ''] ?? []);
+  return [
+    ...[...new Set(checks)].map((text) => ({ text, warns: true })),
+    ...leftOf(unit).map(([outcome, count]) => ({ text: `${outcomeLabel(outcome)} ${formatWhole(count)}`, warns: outcomeWarns(outcome) })),
+  ];
 }
 
 /** Its last round left a finding open or "fixed, not proportionate", which the workflow counts as open. */
@@ -93,14 +155,9 @@ export function stuck(unit: Unit): boolean {
   return !!last && ((last.counts.open ?? 0) > 0 || (last.counts.not_proportionate ?? 0) > 0);
 }
 
-/** A unit's strengths: its review's kind, task and wave (a task's by its task, a wave check's by its wave); a kit
- * review has none. */
-export function strengthsOf<S extends StrengthRow>(unit: Unit, strengths: S[]): S[] {
-  const review = unit.review;
-  if (!review || unit.kit) return [];
-  return strengths.filter(
-    (s) => s.step === review.step && (unit.task != null ? s.task === unit.task : s.task == null && s.wave === unit.wave),
-  );
+/** A unit's strengths: those of its own steps. */
+export function strengthsOf<S extends Pick<StrengthRow, 'stepIndex'>>(unit: Unit, strengths: S[]): S[] {
+  return strengths.filter((s) => unit.steps.includes(s.stepIndex));
 }
 
 export type Shape = 'flat' | 'wrapped' | 'upright';
@@ -110,7 +167,7 @@ export type Placed = Rect &
     | { kind: 'unit'; unit: Unit }
     | { kind: 'pill'; end: 'start' | 'end'; at: string | null }
     | { kind: 'conflicts'; count: number }
-    | { kind: 'chip'; unit: Unit; outcome: Outcome | 'none'; count: number }
+    | ({ kind: 'chip'; unit: Unit } & Chip)
     // The loop's label, over its box.
     | { kind: 'arc'; unit: Unit }
   );
@@ -181,16 +238,16 @@ function ranksOf(stages: Stage[]): Rank[] {
 const joined = (layers: Layer[]): Edge[] =>
   layers.slice(1).flatMap((layer, i) => layers[i].outs.flatMap((from) => layer.ins.map(({ at, head }) => ({ from, to: at, head }))));
 
-const chipWidth = (outcome: Outcome | 'none', count: number) => `${outcomeLabel(outcome)} ${count}`.length * CHAR + CHIP_PAD;
+const chipWidth = (chip: Chip) => chip.text.length * CHAR + CHIP_PAD;
 
-/** The narrowest a box can be with its name, its reviewer and its exit chips whole, by the text estimate. */
+/** The narrowest a box can be with its two lines and its exit chips whole, by the text estimate. */
 export function boxNeed(unit: Unit): number {
-  const text = [unit.name, reviewerLabel(unit.review)].map((t) => t.length * CHAR + BOX_PAD);
-  const chips = leftOf(unit).map(([outcome, count]) => chipWidth(outcome, count) + CHIP_IN + SIDE_IN + 4);
+  const text = unit.lines.map((t) => t.length * CHAR + BOX_PAD);
+  const chips = chipsOf(unit).map((chip) => chipWidth(chip) + CHIP_IN + SIDE_IN + 4);
   return Math.max(...text, ...chips);
 }
 
-const blockHeight = (u: Unit) => LOOP + H + leftOf(u).length * EXIT;
+const blockHeight = (u: Unit) => LOOP + H + chipsOf(u).length * EXIT;
 const rankHeight = (r: Rank) =>
   r.merge ? MERGE_H : r.pill ? PILL_H : r.units.reduce((sum, u) => sum + blockHeight(u), 0) + (r.units.length - 1) * GY;
 const rankWidth = (r: Rank, w = W, p = PILL) => (r.merge ? MERGE : r.pill ? p : w);
@@ -220,14 +277,13 @@ function block(unit: Unit, x: number, top: number, w: number, row: number): Plac
   return [
     { kind: 'unit', unit, x, y: top, w, h: H, row },
     ...(unit.rounds.length ? [{ kind: 'arc', unit, x: x + ARC_IN, y: top - LOOP, w: w - ARC_IN, h: LOOP, row } as const] : []),
-    ...leftOf(unit).map(([outcome, count], i): Placed => ({
+    ...chipsOf(unit).map((chip, i): Placed => ({
       kind: 'chip',
       unit,
-      outcome,
-      count,
+      ...chip,
       x: x + CHIP_IN,
       y: top + H + i * EXIT + 4,
-      w: Math.min(chipWidth(outcome, count), w - CHIP_IN - SIDE_IN - 4),
+      w: Math.min(chipWidth(chip), w - CHIP_IN - SIDE_IN - 4),
       h: EXIT - 4,
       row,
     })),
@@ -392,7 +448,7 @@ function upright(ranks: Rank[], avail: number): Layout {
       for (const u of line) {
         const top = y + LOOP;
         placed.push(...block(u, x, top, w, 0));
-        const exits = leftOf(u).length > 0;
+        const exits = chipsOf(u).length > 0;
         ins.push({ at: { x: u.rounds.length ? x + SIDE_IN : x + w / 2, y: top, lead: LOOP }, head: true });
         outs.push({ x: exits ? x + w - SIDE_IN : x + w / 2, y: top + H, lead: bottom - top - H });
         x += w + GH;

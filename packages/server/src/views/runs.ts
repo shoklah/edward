@@ -1,6 +1,8 @@
 import {
   accountNames,
   contextFacts,
+  isKitStep,
+  modelsCost,
   parseTime,
   projectNames,
   projectRoot,
@@ -34,9 +36,9 @@ import { goalOptions, inGoal, levels, listedGoal, runChange } from './work.ts';
 
 const WEEK = 7 * 24 * 60 * 60 * 1000;
 
-// A logged step whose kind the reporter gave; it always gives one.
-type KnownStep = Step & { step: StepKind };
-
+// A logged step, by its place in the exported steps, whose kind the reporter gave; it always gives one. `cost` is its
+// tied dispatch's, on a kit's own step only.
+type KnownStep = Step & { index: number; cost: number | null; step: StepKind };
 
 // A finding's label fields: the workflow's it carries, and the app's.
 type LabelOf = (
@@ -133,6 +135,11 @@ export function currentWarnings(
   return warnings.filter((w) => warns[w.kind].get(w.key)?.includes(w.text) ?? false);
 }
 
+/** Whether what was first seen then is new since the owner last looked, at `seenAt`. */
+export function newSince(seenAt: Date | null): (firstSeenAt: Date) => boolean {
+  return (firstSeenAt) => seenAt === null || firstSeenAt > seenAt;
+}
+
 /** Whether a stored session's warning is listed under `scope`: showSession of the session's project, by its key. */
 export function sessionWarningShown(scope: Scope | null, sessions: StoredUnit<SessionEntry>[]): (key: string) => boolean {
   const projects = new Map(sessions.map((unit) => [unit.key, unit.merged.project]));
@@ -208,6 +215,11 @@ export function periodStoredUnits(
   };
 }
 
+/** A run's finish time, for ordering; a stored run always has one. */
+export function finishTime({ finishedAt }: Pick<RunFacts, 'finishedAt'>): number {
+  return parseTime(finishedAt ?? '').getTime();
+}
+
 /** The stored runs in the query's period (periodStoredUnits), as their merged entries, and its weeks. */
 export function periodRuns(
   runs: StoredUnit<RunEntry>[],
@@ -263,7 +275,6 @@ export function runsList(
   const inPeriod = period(query, now, scope).matches;
   const inWeeks = period({ weeks: query.weeks }, now, null).matches;
   const warned = new Set(currentWarnings(runs, [], warnings).map((w) => w.key));
-  const finished = (row: { finishedAt: string | null }) => parseTime(row.finishedAt ?? '').getTime();
   const matches = (row: RunFacts) =>
     inPeriod(row) && (!query.warnings || warned.has(row.key)) && inGoal(work, scope, row.key, query.goal);
   const shown = rows.filter(matches);
@@ -275,7 +286,7 @@ export function runsList(
       scope,
     ),
     runs: shown
-      .sort((a, b) => finished(b) - finished(a))
+      .sort((a, b) => finishTime(b) - finishTime(a))
       .map((row) => ({ ...row, change: runChange(work, scope, row.key), goal: listedGoal(work, scope, row.key) })),
     projects: [...new Map(rows.filter((row) => row.project).map((row) => [row.projectKey, row.project]))]
       .map(([key, name]) => ({ key, name }))
@@ -289,6 +300,7 @@ function findingRows(step: KnownStep, labelOf: LabelOf): FindingRow[] {
   return (step.findings ?? []).map((f) => ({
     id: f.id ?? null,
     step: step.step,
+    kit: step.kit ?? null,
     task: step.task ?? null,
     wave: step.wave ?? null,
     round: step.round ?? null,
@@ -299,18 +311,22 @@ function findingRows(step: KnownStep, labelOf: LabelOf): FindingRow[] {
     outcome: f.outcome ?? null,
     reason: f.reason ?? null,
     verdicts: f.verdicts ?? [],
+    label: f.label ?? null,
     ...labelOf(f),
   }));
 }
 
 function timelineSteps(steps: KnownStep[], labelOf: LabelOf): TimelineStep[] {
   return steps.map((step) => ({
+    index: step.index,
     step: step.step,
     round: step.round ?? null,
     agent: step.agent ?? null,
     model: step.model ?? null,
     effort: step.effort ?? null,
     kit: step.kit ?? null,
+    planEffort: step.plan_effort ?? null,
+    cost: step.cost,
     counts: step.counts ?? {},
     findings: findingRows(step, labelOf),
   }));
@@ -378,7 +394,7 @@ function timeline(run: RunEntry, steps: KnownStep[], facts: RunFacts, labelOf: L
         (s) =>
           s.step === 'final_review' ||
           s.step === 'final_fix_check' ||
-          ((s.step === 'kit_review' || s.kit != null) && s.task == null && s.wave == null),
+          (isKitStep(s) && s.task == null && s.wave == null),
       ),
     ),
     end,
@@ -389,9 +405,9 @@ function timeline(run: RunEntry, steps: KnownStep[], facts: RunFacts, labelOf: L
  * (currentLabels), its review steps' strengths, its skills, models, advisor notes and context, its current warnings, and the
  * display labels of `list`'s (the active list's) categories; its project's name from `names`, every stored run's
  * (storedNames), so it agrees with the Runs list. With a scope, null for a hidden project's run, else its project
- * named by the scope and its findings' texts, label reasons, strengths' summaries, steps' agents, models, efforts and
- * kits, loaded skills' names and models' ids masked (maskText). A step's model and effort are its tied dispatch's (the one whose `step` is its index), else
- * its own, field by field. */
+ * named by the scope and its findings' texts, checklist lines, label reasons, strengths' summaries, steps' agents, models, efforts,
+ * plans' efforts and kits, loaded skills' names and models' ids masked (maskText). A step's model and effort are its tied dispatch's (the one whose `step` is its index), else
+ * its own, field by field; a kit's own step's cost is its tied dispatch's (modelsCost), any other's null. */
 export function runView(
   run: StoredUnit<RunEntry>,
   warnings: StoredWarning[],
@@ -406,18 +422,22 @@ export function runView(
   const dispatches = entry.dispatches ?? [];
   // A step's dispatch is read before the filter, since its `step` is an index into the exported steps.
   const steps = (entry.steps ?? [])
-    .map((s, i): Step => {
+    .map((s, i): Step & { index: number; cost: number | null } => {
       const dispatch = dispatches.find((d) => d.step === i);
       return {
         ...s,
+        index: i,
+        cost: isKitStep(s) ? modelsCost(dispatch?.models) : null,
         agent: maskText(scope, s.agent),
         model: maskText(scope, dispatch?.model ?? s.model),
         effort: maskText(scope, dispatch?.effort ?? s.effort),
+        plan_effort: maskText(scope, s.plan_effort),
         kit: maskText(scope, s.kit),
         findings: s.findings?.map((f) => ({
           ...f,
           kind: maskText(scope, f.kind),
           summary: maskText(scope, f.summary),
+          label: maskText(scope, f.label),
           reason: maskText(scope, f.reason),
           verdicts: f.verdicts?.map((v) => maskText(scope, v)),
         })),
@@ -449,6 +469,7 @@ export function runView(
     strengths: steps.flatMap((s) =>
       (s.strengths ?? []).map((strength) => ({
         step: s.step,
+        stepIndex: s.index,
         task: s.task ?? null,
         wave: s.wave ?? null,
         round: s.round ?? null,

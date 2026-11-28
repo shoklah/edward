@@ -82,6 +82,15 @@ test('/account: a token created shows once and adds a row, and revoking it remov
   await expect(dialog.getByText(/^EDWARD_TOKEN=ed_[\w-]{43}$/)).toBeVisible();
   const dialogAxe = await new AxeBuilder({ page }).include('[role="dialog"]').analyze();
   expect(dialogAxe.violations).toEqual([]);
+
+  await page.evaluate(() => {
+    navigator.clipboard.writeText = () => Promise.reject(new DOMException('', 'NotAllowedError'));
+  });
+  await dialog.getByRole('button', { name: 'Copy' }).click();
+  await expect(dialog.getByText("Couldn't copy it. Try again.")).toBeVisible();
+  await settled(dialog);
+  expect((await new AxeBuilder({ page }).include('[role="dialog"]').analyze()).violations).toEqual([]);
+
   await dialog.getByRole('button', { name: 'Done' }).click();
   await expect(dialog).toHaveCount(0);
   await expect(revoke).toHaveCount(1);
@@ -160,7 +169,7 @@ test("switching to mika-ito's dashboard shows only her kept project, read-only, 
   const switcher = rail.getByRole('combobox', { name: 'Dashboard' });
   const tidepoolRows = page.getByRole('row').filter({ hasText: /tidepool-api|fix\/retry-backoff/ });
   await expect(switcher).toHaveValue('');
-  await expect(tidepoolRows).toHaveCount(2);
+  await expect(tidepoolRows).toHaveCount(4);
 
   await switcher.selectOption('mika-ito');
   await expect(rail.getByText("mika-ito's projects: lantern-notes")).toBeVisible();
@@ -184,7 +193,7 @@ test("switching to mika-ito's dashboard shows only her kept project, read-only, 
   await switcher.selectOption('Yours');
   await expect(rail.getByRole('switch', { name: 'Showing mode' })).toBeVisible();
   await expect(rail.getByText('Read-only')).toHaveCount(0);
-  await expect(tidepoolRows).toHaveCount(2);
+  await expect(tidepoolRows).toHaveCount(4);
 });
 
 test('at 375 px the switcher and the read-only bar sit in the top row, and the page fits', async ({ page }) => {

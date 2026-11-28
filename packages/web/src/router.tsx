@@ -7,6 +7,7 @@ import { ContextPage } from './context/ContextPage.tsx';
 import { FindingsPage } from './findings/FindingsPage.tsx';
 import { HomePage } from './home/HomePage.tsx';
 import { SignInPage } from './hosted/SignInPage.tsx';
+import { KitsPage } from './kits/KitsPage.tsx';
 import { ErrorPage, NotFoundPage } from './layout/ErrorPages.tsx';
 import { Shell } from './layout/Shell.tsx';
 import { ModelsPage } from './models/ModelsPage.tsx';
@@ -76,7 +77,9 @@ const runRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/runs/$key',
   component: function Run() {
-    return <RunPage runKey={runRoute.useParams().key} />;
+    const { key } = runRoute.useParams();
+    // Keyed by its key, as a goal's and a change's pages are, so the page never draws another run's data.
+    return <RunPage key={key} runKey={key} />;
   },
 });
 
@@ -123,6 +126,12 @@ const skillsRoute = createRoute({
   component: SkillsPage,
 });
 
+const kitsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/kits',
+  component: KitsPage,
+});
+
 const modelsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/models',
@@ -158,7 +167,8 @@ const goalRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/work/goals/$key',
   component: function Goal() {
-    return <GoalPage goalKey={goalRoute.useParams().key} />;
+    const { key } = goalRoute.useParams();
+    return <GoalPage key={key} goalKey={key} />;
   },
 });
 
@@ -166,7 +176,8 @@ const changeRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/work/changes/$key',
   component: function Change() {
-    return <ChangePage changeKey={changeRoute.useParams().key} />;
+    const { key } = changeRoute.useParams();
+    return <ChangePage key={key} changeKey={key} />;
   },
 });
 
@@ -184,6 +195,7 @@ export const router = createRouter({
     complianceRoute,
     stepsRoute,
     skillsRoute,
+    kitsRoute,
     modelsRoute,
     spendRoute,
     weeksRoute,

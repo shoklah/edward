@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ArrowRight, ThumbsUp, TriangleAlert } from 'lucide-react';
 import { Link } from '@tanstack/react-router';
 import { cn } from 'cn';
@@ -14,6 +14,7 @@ import { SessionLink } from '../components/SessionLink.tsx';
 import { TableCell } from '../components/ui/table.tsx';
 import { WarningText } from '../components/WarningText.tsx';
 import { Time } from '../layout/StatusBanner.tsx';
+import { condense } from '../motion/index.ts';
 import { FindingsTable } from './FindingsTable.tsx';
 import { LaterFixesTerm, LeftForLater } from './LeftForLater.tsx';
 import { stagesOf, strengthsOf, unitsOf } from './flow.ts';
@@ -231,7 +232,8 @@ function Chain({ run }: { run: RunPageResponse }) {
       {session && (
         <Under>
           {`in session ${sessionName(session.title)} `}
-          {session.sessionId && <SessionChip id={session.sessionId} />}
+          {/* A failed copy's line wraps inside the box: a wider box could drop to the chain's next row. */}
+          {session.sessionId && <SessionChip id={session.sessionId} failureClassName="block w-0 min-w-full" />}
         </Under>
       )}
     </ChainBox>,
@@ -308,12 +310,14 @@ function Header({ run }: { run: RunPageResponse }) {
  */
 export function RunPage({ runKey }: { runKey: string }) {
   const run = useLiveQuery<RunPageResponse>(`/api/runs/${encodeURIComponent(runKey)}`);
-  // The selection holds its run's key: unit ids repeat across runs, and the route keeps this page when only the key changes.
-  const [selection, setSelection] = useState<{ runKey: string; unit: string } | null>(null);
-  const selected = selection?.runKey === runKey ? selection.unit : null;
-  const select = (unit: string | null) => setSelection(unit === null ? null : { runKey, unit });
-  const timeline = run.data?.timeline;
-  const stages = useMemo(() => stagesOf(timeline ?? []), [timeline]);
+  // Unit ids repeat across runs: the route keys this page by its run, so a selection is this run's.
+  const [selected, select] = useState<string | null>(null);
+  const detail = useRef<HTMLDivElement>(null);
+  // When the reader selects a step, not when showing mode or another account draws its detail again.
+  useLayoutEffect(() => {
+    if (selected !== null) condense(detail.current!.firstElementChild!);
+  }, [selected]);
+  const stages = useMemo(() => stagesOf(run.data?.timeline ?? [], run.data), [run.data]);
   const units = useMemo(() => unitsOf(stages), [stages]);
   if (run.isPending) return <State>Loading the run…</State>;
   if (run.error instanceof ApiError && run.error.status === 404) {
@@ -329,9 +333,18 @@ export function RunPage({ runKey }: { runKey: string }) {
   if (run.isError) return <State error>Couldn't load this run.</State>;
   const { facts, findings, strengths, warnings, categoryLabels } = run.data;
   const unit = units.find((u) => u.id === selected);
+  // A plan step's kind can repeat, so its rows read its box's title instead.
+  const planned = unitsOf(stages.filter((s) => s.kind === 'plan'));
   // The run's strengths are numbered in order, so a strength keeps its number when a step filters them.
-  const numbered = strengths.map((strength, i) => ({ ...strength, id: `S${i + 1}` }));
-  const problems = unit ? unit.findings : findings;
+  const numbered = strengths.map((strength, i) => ({
+    ...strength,
+    id: `S${i + 1}`,
+    stepName: planned.find((u) => strengthsOf(u, [strength]).length > 0)?.name,
+  }));
+  const problems = (unit ? unit.findings : findings).map((finding) => ({
+    ...finding,
+    stepName: finding.id === null ? undefined : planned.find((u) => u.findings.some((f) => f.id === finding.id))?.name,
+  }));
   const praised = unit ? strengthsOf(unit, numbered) : numbered;
   const where = unit ? ` in ${unit.name}` : '';
   // Before steps the counts aren't known, as the header's Findings dash says, so the titles carry none.
@@ -352,7 +365,7 @@ export function RunPage({ runKey }: { runKey: string }) {
           ) : (
             <>
               <RunFlow stages={stages} selected={selected} onSelect={select} />
-              <div className="border-t pt-3 text-sm">
+              <div ref={detail} className="border-t pt-3 text-sm">
                 {unit ? (
                   <StepDetail unit={unit} onClose={() => select(null)} />
                 ) : (
@@ -364,8 +377,8 @@ export function RunPage({ runKey }: { runKey: string }) {
         </Panel>
         {problems.length > 0 ? (
           <FindingsTable
-            // Keyed by the run and the selection, so a filter set on one step or run resets with it.
-            key={`${runKey}:${unit?.id ?? 'run'}`}
+            // Keyed by the selection, so a filter set on one step resets with it.
+            key={unit?.id ?? 'run'}
             findings={problems}
             categoryLabels={categoryLabels}
             heading={problemsTitle}

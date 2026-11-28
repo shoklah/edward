@@ -38,6 +38,24 @@ test("the Full run's page has no sideways scroll at 375 px", async ({ page }) =>
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
 });
 
+for (const width of [375, 768]) {
+  test(`at ${width} px a failed copy of the session's ID says so without moving its button, fits the page and passes axe`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 812 });
+    await openFullRun(page);
+    await page.evaluate(() => {
+      navigator.clipboard.writeText = () => Promise.reject(new DOMException('', 'NotAllowedError'));
+    });
+    const copy = page.getByRole('button', { name: 'Copy session ID' }).first();
+    await copy.scrollIntoViewIfNeeded();
+    const before = await copy.boundingBox();
+    await copy.click();
+    await expect(page.getByText("Couldn't copy it. Try again.")).toBeVisible();
+    expect(await copy.boundingBox()).toEqual(before);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  });
+}
+
 test('an unknown run key says so at once', async ({ page }) => {
   await page.goto('/runs/0000000000000000');
   // A 404 isn't retried, so the message shows within the default timeout.
@@ -164,5 +182,19 @@ test('the schema 5 run page lists its strengths in the Strengths table', async (
   await expect(strengths.locator('tbody tr')).toHaveCount(2);
   await expect(strengths.getByText('Each retry delay has its own test')).toBeVisible();
   await expect(strengths.getByText('The signing secret never reaches a log')).toBeVisible();
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+});
+
+// report-kits' Full run on feature/sync-log: its tasks carry the ui kit, whose checks passed, failed and couldn't run.
+test("a kit run's page marks its checks, shows a box's kit, and passes axe", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/runs/6bc423e6814243f9');
+  const flow = page.getByRole('group', { name: "The run's flow" });
+  await expect(flow.getByText('Checks failed')).toHaveCount(1);
+  await expect(flow.getByText('Not verified')).toHaveCount(1);
+  await flow.getByRole('button', { name: /^Task 1 kit review/ }).click();
+  const detail = page.getByRole('region', { name: 'Task 1 kit review', exact: true });
+  await expect(detail.getByRole('term')).toHaveText(['Kit', 'Version', 'Kit checks', 'Est. cost']);
+  await expect(detail.getByRole('definition')).toHaveText(['ui', '0.2.0', 'Passed', '$1.00']);
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 });

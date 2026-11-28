@@ -1,8 +1,11 @@
+import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, fn, within } from 'storybook/test';
+import { expect, fn, waitFor, within } from 'storybook/test';
 import { parseTime } from '@cwd/shared';
+import { Panel } from '../components/Panel.tsx';
 import { WARNING_INK, formatDayTime } from '../lib/format.ts';
-import { runFull, runLong, runSmall } from '../test/runs.ts';
+import { eachFrame, fits, motionOn, played } from '../test/motion.ts';
+import { runFull, runKits, runLong, runPlanPair, runPlanTwice, runSmall } from '../test/runs.ts';
 import { width } from '../test/table.ts';
 import { stagesOf, unitsOf } from './flow.ts';
 import { RunFlow } from './RunFlow.tsx';
@@ -13,11 +16,9 @@ const meta = { component: RunFlow, args: { stages: stagesOf(runFull.timeline), s
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** Every exit chip shows its whole text where the box leaves it room. */
-async function chipsWhole(flow: HTMLElement) {
-  for (const chip of flow.querySelectorAll('.border-dashed')) {
-    await expect(chip.scrollWidth, chip.textContent!).toBeLessThanOrEqual(chip.clientWidth);
-  }
+/** Every element `selector` finds shows its whole text: every exit chip where the box leaves it room, unless it says. */
+async function whole(flow: HTMLElement, selector = '.border-dashed') {
+  for (const el of flow.querySelectorAll(selector)) await expect(el.scrollWidth, el.textContent!).toBeLessThanOrEqual(el.clientWidth);
 }
 
 /** `a` comes before `b` in the document. */
@@ -86,7 +87,7 @@ export const Full: Story = {
     const conflicts = flow.getByText('1 conflict');
     await expect(conflicts).toHaveClass('text-muted-foreground');
     await expect(before(flow.getByRole('button', { name: /^Task 4(?!\d)/ }), conflicts)).toBe(true);
-    await chipsWhole(group);
+    await whole(group);
     // A loop that left nothing is not in the warning ink.
     const clean = flow.getAllByText('1 round')[0].parentElement!;
     await expect(clean).not.toHaveClass(WARNING_INK);
@@ -94,15 +95,142 @@ export const Full: Story = {
   },
 };
 
-/** Selected: the box shows as pressed, and pressing it again clears the selection. */
+/** The selection rings in the flow. */
+const rings = (flow: HTMLElement) => [...flow.querySelectorAll<HTMLElement>('[data-ring]')];
+const rect = (el: Element) => el.getBoundingClientRect().toJSON();
+
+/** Selected: the box shows as pressed, with the ring at its place and no outline of its own, and pressing it again
+ * clears the selection. */
 export const Selected: Story = {
   args: { selected: 't1' },
   decorators: [width(1100)],
-  play: async ({ canvas, args, userEvent }) => {
+  play: async ({ canvas, canvasElement, args, userEvent }) => {
     const task1 = canvas.getByRole('button', { name: /^Task 1(?!\d)/ });
     await expect(task1).toHaveAttribute('aria-pressed', 'true');
+    await expect(task1.className).not.toContain('outline');
+    const [ring] = rings(canvasElement);
+    await expect(ring).toHaveAttribute('aria-hidden', 'true');
+    await expect(rect(ring)).toEqual(rect(task1));
     await userEvent.click(task1);
     await expect(args.onSelect).toHaveBeenCalledWith(null);
+  },
+};
+
+/** The ring flows from a selected box to the next: a first selection, or none, changes at once. */
+export const RingFlows: Story = {
+  decorators: [width(1100)],
+  render: function Selecting(args) {
+    const [selected, select] = useState<string | null>(null);
+    return <RunFlow {...args} selected={selected} onSelect={select} />;
+  },
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const task1 = canvas.getByRole('button', { name: /^Task 1(?!\d)/ });
+    const check = canvas.getByRole('button', { name: /^Wave A check/ });
+    const pressed = () => [task1, check].map((box) => box.getAttribute('aria-pressed'));
+    motionOn();
+    await expect(rings(canvasElement)).toHaveLength(0);
+    await userEvent.click(task1);
+    await expect(rings(canvasElement)).toHaveLength(1);
+    const [ring] = rings(canvasElement);
+    await expect(ring).toHaveAttribute('aria-hidden', 'true');
+    await expect(rect(ring)).toEqual(rect(task1));
+    await expect(played(canvasElement)).toEqual([]);
+    await expect(pressed()).toEqual(['true', 'false']);
+
+    await userEvent.click(check);
+    await expect(rings(canvasElement)).toEqual([ring]);
+    await expect(played(canvasElement)).toEqual([{ verb: 'flow', ms: 420, el: ring }]);
+    // It starts at the first box's place.
+    const [flow] = ring.getAnimations();
+    flow.pause();
+    flow.currentTime = 0;
+    await expect(rect(ring)).toEqual(rect(task1));
+    flow.finish();
+    await expect(rect(ring)).toEqual(rect(check));
+    await expect(pressed()).toEqual(['false', 'true']);
+
+    await userEvent.click(check);
+    await expect(rings(canvasElement)).toHaveLength(0);
+    await expect(played(canvasElement)).toEqual([]);
+    await expect(pressed()).toEqual(['false', 'false']);
+  },
+};
+
+/** 28 tasks in two rows, the first row's last box at the row's end. */
+const long = stagesOf([
+  runFull.timeline[0],
+  ...Array.from({ length: 28 }, (_, i) => ({ ...runFull.timeline[0], kind: 'task' as const, label: `Task ${i + 1}`, tasks: [{ task: i + 1, steps: [] }] })),
+  runFull.timeline.at(-1)!,
+]);
+
+/** The ring springs past the row's last box and the page doesn't scroll: the app's root is clipped while the ring flows,
+ * also when the ring is gone by then, and no longer. */
+export const RingFits: Story = {
+  args: { stages: long },
+  decorators: [
+    (Story) => (
+      // The page's room around a panel 2314 px wide inside.
+      <div data-testid="page" className="overflow-auto p-4" style={{ width: 2314 + 66 }}>
+        <div id="root">
+          <Panel title="Flow">
+            <Story />
+          </Panel>
+        </div>
+      </div>
+    ),
+  ],
+  render: RingFlows.render,
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const overflow = () => getComputedStyle(document.getElementById('root')!).overflow;
+    const boxes = canvas.getAllByRole('button');
+    const top = boxes[0].offsetTop;
+    const last = boxes.filter((box) => box.offsetTop === top).at(-1)!;
+    motionOn();
+    await userEvent.click(boxes[0]);
+    await expect(overflow()).toBe('visible');
+    await userEvent.click(last);
+    await expect(overflow()).toBe('clip');
+    await eachFrame(canvasElement, () => fits(canvas.getByTestId('page')));
+    await waitFor(() => expect(overflow()).toBe('visible'));
+
+    // Cleared while the ring flows.
+    await userEvent.click(boxes[0]);
+    await expect(overflow()).toBe('clip');
+    await userEvent.click(boxes[0]);
+    await expect(rings(canvasElement)).toHaveLength(0);
+    await waitFor(() => expect(overflow()).toBe('visible'));
+  },
+};
+
+/** Each box's lines: its name, what is under it and what it found. */
+const lines = (flow: HTMLElement) => within(flow).getAllByRole('button').map((box) => [...box.children].map((line) => line.textContent));
+
+/** A plan pair: each box names its plan under its kind, in place of its reviewer, and no line is cut. */
+export const PlanPair: Story = {
+  args: { stages: stagesOf(runPlanPair.timeline) },
+  decorators: [width(900)],
+  play: async ({ canvas }) => {
+    const flow = canvas.getByRole('group', { name: "The run's flow" });
+    await expect(lines(flow)).toEqual([
+      ['Plan simplify', 'xhigh plan', 'Found 1'],
+      ['Plan review', 'xhigh plan', 'Found 1'],
+      ['Plan simplify', 'medium plan', 'Found 1'],
+      ['Plan review', 'medium plan', 'Found 1'],
+    ]);
+    await whole(flow, 'button > *, .border-dashed');
+  },
+};
+
+/** A plan reviewed twice, with no plan to name: its reviews numbered, its one simplify not. */
+export const PlanTwice: Story = {
+  args: { stages: stagesOf(runPlanTwice.timeline) },
+  decorators: [width(900)],
+  play: async ({ canvas }) => {
+    await expect(lines(canvas.getByRole('group', { name: "The run's flow" }))).toEqual([
+      ['Plan simplify', 'plan-simplifier', 'Found 0'],
+      ['Plan review 1', 'plan-reviewer', 'Found 0'],
+      ['Plan review 2', 'plan-reviewer', 'Found 0'],
+    ]);
   },
 };
 
@@ -121,7 +249,27 @@ export const Long: Story = {
     await expect(deferred).toBeVisible();
     await expect(open).toHaveClass(WARNING_INK);
     await expect(deferred).toHaveClass('text-muted-foreground');
-    await chipsWhole(canvas.getByRole('group', { name: "The run's flow" }));
+    await whole(canvas.getByRole('group', { name: "The run's flow" }));
+  },
+};
+
+/** A kit's checks that failed or couldn't run: one chip on their task's own box, in the warning ink. */
+export const KitChecks: Story = {
+  args: { stages: stagesOf(runKits.timeline, runKits) },
+  decorators: [width(1100)],
+  play: async ({ canvas }) => {
+    const group = canvas.getByRole('group', { name: "The run's flow" });
+    const flow = within(group);
+    for (const [text, box, next] of [
+      ['Checks failed', /^Task 2\s*task-reviewer/, /^Task 2 kit review/],
+      ['Not verified', /^Task 3\s*task-reviewer/, /^Task 3 kit review/],
+    ] as const) {
+      const chip = flow.getByText(text);
+      await expect(chip).toHaveClass(WARNING_INK);
+      await expect(before(flow.getByRole('button', { name: box }), chip)).toBe(true);
+      await expect(before(chip, flow.getByRole('button', { name: next }))).toBe(true);
+    }
+    await whole(group);
   },
 };
 

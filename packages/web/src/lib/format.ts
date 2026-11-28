@@ -79,6 +79,12 @@ export const KIND_LABELS: Record<string, string> = {
   step_agent_duplicate: 'Steps share an agent id',
   findings_unlabelled: 'Findings unlabelled',
   strengths_unrecorded: 'Strengths unrecorded',
+  kit_unrecorded: 'Kit not recorded',
+  kit_review_missing: 'Kit review missing',
+  kit_check_missing: 'Kit checks not run',
+  kit_unverified: 'Kit checks not passed',
+  kit_rules_unread: 'Kit rules not read',
+  kit_file_unread: 'Kit file not read',
 };
 
 /** A warning kind on screen, capitalised: its wording, a kind the dashboard doesn't know as its slug with spaces, none as
@@ -107,6 +113,7 @@ export const SPEND_GROUP_LABELS: Record<SpendGroup, string> = {
 export const FAMILY_LABELS: Record<string, string> = {
   review_flow: 'Review flow',
   steps_record: 'Steps and the record',
+  kits: 'Kits',
   agents_models: 'Agents and models',
   skills_offers: 'Skills and offers',
   sessions: 'Sessions',
@@ -131,6 +138,9 @@ export function countName(key: string): string {
 export function outcomeLabel(outcome: Outcome | 'none' | null): string {
   return outcome == null || outcome === 'none' ? 'No outcome' : countName(outcome);
 }
+
+/** A kit check that did not pass, as its task's chip on the run's graph, by its last result. */
+export const KIT_CHECK_CHIPS: Record<string, string> = { couldnt_run: 'Not verified', failed: 'Checks failed' };
 
 /** Who ran a step, by name only: its agent, or "in the session" without one (a flow box's reviewer). */
 export function reviewerLabel(step: { agent: string | null } | null): string {
@@ -418,8 +428,8 @@ export const UNNAMED = 'font-normal text-muted-foreground';
 // The import notice's and showing mode's amber glass bar (DESIGN.md's Notice bars).
 export const NOTICE = 'rounded-panel border border-notice-edge bg-notice text-sm text-notice-ink';
 // A menu entry's look, and the current entry's: the Menu's pages and `AccountLinks` alike.
-export const ENTRY = 'flex items-center gap-2.5 rounded-control px-3 py-1.5 hover:bg-accent';
-export const CURRENT = 'bg-accent font-semibold';
+export const ENTRY = 'relative flex items-center gap-2.5 rounded-control px-3 py-1.5 hover:bg-accent';
+export const CURRENT = 'font-semibold hover:bg-transparent before:absolute before:inset-0 before:-z-10 before:rounded-control before:bg-accent';
 // The run page's two findings tables: each one's 4 px left side (its container's own border, so it follows the rounded
 // corners), amber for problems and green for strengths, and its title icon's ink.
 export const PROBLEMS_SIDE = 'border-l-4 border-l-notice-edge';

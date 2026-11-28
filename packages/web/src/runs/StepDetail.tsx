@@ -1,9 +1,9 @@
 import { useEffect, useRef, type ReactNode } from 'react';
-import type { FindingRow } from '@cwd/shared';
+import { OUTCOME_GROUPS, type FindingRow } from '@cwd/shared';
 import { ArrowRight, X } from 'lucide-react';
 import { cn } from 'cn';
-import { Text } from '../components/Num.tsx';
-import { Line, ScrollTable, Section } from '../components/Panel.tsx';
+import { Num, Text } from '../components/Num.tsx';
+import { Line, Pairs, ScrollTable, Section } from '../components/Panel.tsx';
 import { Button } from '../components/ui/button.tsx';
 import {
   STEP_LABELS,
@@ -11,13 +11,15 @@ import {
   WARNING_INK,
   byLabel,
   countName,
+  formatCost,
   outcomeLabel,
   outcomeWarns,
   roundVerdictLabel,
   stepBy,
   verdictLabel,
 } from '../lib/format.ts';
-import type { Unit } from './flow.ts';
+import { motionRuns } from '../motion/index.ts';
+import type { Unit, UnitKit } from './flow.ts';
 
 /** A finding's line: the Ended chip and every mark cell are this tall, so rules, dots and chip share a middle, a skipped
  * round's lone rule too. */
@@ -52,18 +54,19 @@ export function Verdict({ verdict, children }: { verdict: string; children: Reac
   return <span className={cn('whitespace-nowrap', verdict !== 'fixed' && WARNING_INK)}>{children}</span>;
 }
 
-/** How a finding ended, as a chip: Open and No outcome in the warning ink, Fixed and Applied with a green edge, Ruled and
- * Declined muted. */
+/** How a finding ended, as a chip: Open and No outcome in the warning ink, acted on with a green edge, closed with no
+ * action muted. */
 function Ended({ finding }: { finding: FindingRow }) {
   const outcome = finding.outcome ?? 'none';
+  const group = OUTCOME_GROUPS[outcome];
   return (
     <span
       className={cn(
         'flex w-fit items-center rounded-control border px-2.5 whitespace-nowrap',
         MARK_LINE,
         outcomeWarns(outcome) && cn(WARNING_BORDER, WARNING_INK),
-        (outcome === 'fixed' || outcome === 'applied') && 'border-success-edge',
-        (outcome === 'ruled' || outcome === 'declined') && 'text-muted-foreground',
+        group === 'acted_on' && 'border-success-edge',
+        group === 'no_action' && 'text-muted-foreground',
       )}
     >
       {outcomeLabel(outcome)}
@@ -106,8 +109,19 @@ function Head({ title, by }: { title: string; by?: string }) {
   );
 }
 
+/** A kit's facts on the selected box, the known ones only: a check that did not pass in the warning ink. */
+function kitFacts({ name, version, result, cost }: UnitKit): [string, ReactNode][] {
+  const facts: [string, ReactNode][] = [
+    ['Kit', name],
+    ['Version', version],
+    ['Kit checks', result && <span className={cn(result !== 'passed' && WARNING_INK)}>{countName(result)}</span>],
+    ['Est. cost', cost !== null && <Num value={cost} format={formatCost} />],
+  ];
+  return facts.filter(([, value]) => value);
+}
+
 /**
- * The selected step's detail: its name with a Close pill, then one line per finding, from its review through each fix
+ * The selected step's detail: its name with a Close pill, a line of facts for each kit on it, then one line per finding, from its review through each fix
  * round to how it ended; a table from `md` up, a stacked list below. A step that found nothing says so in one line.
  */
 export function StepDetail({ unit, onClose }: { unit: Unit; onClose: () => void }) {
@@ -118,8 +132,7 @@ export function StepDetail({ unit, onClose }: { unit: Unit; onClose: () => void 
   // A step's detail opening, or showing another step, brings its title row into view if it isn't (instant under
   // reduced motion); closing it doesn't scroll.
   useEffect(() => {
-    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    titleRow.current?.scrollIntoView({ block: 'nearest', behavior: reduce ? 'instant' : 'smooth' });
+    titleRow.current?.scrollIntoView({ block: 'nearest', behavior: motionRuns() ? 'smooth' : 'instant' });
   }, [unit.id]);
   return (
     <Section
@@ -131,6 +144,12 @@ export function StepDetail({ unit, onClose }: { unit: Unit; onClose: () => void 
         </Button>
       }
     >
+      {unit.kits
+        .map(kitFacts)
+        .filter((facts) => facts.length > 0)
+        .map((facts, i) => (
+          <Pairs key={i} inline="beside" pairs={facts} />
+        ))}
       {findings.length === 0 ? (
         <Line muted>{`${kind} ${byLabel(review)} found nothing.`}</Line>
       ) : (

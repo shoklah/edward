@@ -1,11 +1,11 @@
-import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, spyOn, within } from 'storybook/test';
-import { parseTime, type StatusResponse } from '@cwd/shared';
+import { parseTime, type FindingRow, type StatusResponse } from '@cwd/shared';
 import { formatDayTime, LATER_FIXES_TERM, WARNING_INK } from '../lib/format.ts';
 import { mockApi } from '../test/mock-api.ts';
-import { cells, expectNoJoined } from '../test/table.ts';
-import { fullRun, oldRun, planRun, runAlone, runBeforeSteps, runFull, runHandedOff, runSmall, runStopped, runTwoAccounts, smallRun } from '../test/runs.ts';
+import { finish, motionOn, played } from '../test/motion.ts';
+import { cells, expectNoJoined, fact } from '../test/table.ts';
+import { fullRun, oldRun, planRun, runAlone, runBeforeSteps, runFull, runHandedOff, runKits, runPlanPair, runPlanTwice, runSmall, runStopped, runTwoAccounts, smallRun } from '../test/runs.ts';
 import { RunPage } from './RunPage.tsx';
 
 const meta = { component: RunPage, args: { runKey: fullRun.key } } satisfies Meta<typeof RunPage>;
@@ -269,20 +269,17 @@ export const SelectStep: Story = {
   },
 };
 
-const otherKey = 'f60718293a4b5c6d';
-
-/** The page for one key, then another, as the route keeps it mounted when only its key changes. */
-function Switching() {
-  const [runKey, setRunKey] = useState(fullRun.key);
-  return (
-    <>
-      <button type="button" onClick={() => setRunKey(otherKey)}>
-        Other run
-      </button>
-      <RunPage runKey={runKey} />
-    </>
-  );
-}
+/** Selecting a kit task's box shows how its kit's checks ended, in its detail. */
+export const Kits: Story = {
+  beforeEach: () => {
+    mockApi({ '/api/status': status, [`/api/runs/${fullRun.key}`]: runKits });
+  },
+  play: async ({ canvas, userEvent }) => {
+    const flow = within(await canvas.findByRole('region', { name: 'Flow' }));
+    await userEvent.click(flow.getByRole('button', { name: /^Task 2\s*task-reviewer/ }));
+    await expect(pairs(flow.getByRole('region', { name: 'Task 2' }))).toContainEqual(['Kit checks', 'Failed']);
+  },
+};
 
 /** An offer with no outcome shows the muted dash, read out as "not known", never a blank cell. */
 export const OfferWithoutOutcome: Story = {
@@ -297,41 +294,6 @@ export const OfferWithoutOutcome: Story = {
     await openFold(canvasElement, (element) => userEvent.click(element));
     const skills = canvas.getByRole('region', { name: 'Skills' });
     await expect(tableRows(skills, 'Skills').at(-1)).toEqual(['graphify', 'Offered', '–not known']);
-  },
-};
-
-/** A selection belongs to its run: unit ids repeat across runs, so the other run shows no box pressed and the hint. */
-export const OtherRun: Story = {
-  render: () => <Switching />,
-  beforeEach: () => {
-    mockApi({ '/api/status': status, [`/api/runs/${fullRun.key}`]: runFull, [`/api/runs/${otherKey}`]: runFull });
-  },
-  play: async ({ canvas, userEvent }) => {
-    const flow = await canvas.findByRole('region', { name: 'Flow' });
-    await userEvent.click(within(flow).getByRole('button', { name: /^Task 1(?!\d)/ }));
-    await expect(within(flow).getByRole('region', { name: 'Task 1' })).toBeVisible();
-    await userEvent.click(canvas.getByRole('button', { name: 'Other run' }));
-    await expect(fetch).toHaveBeenCalledWith(`/api/runs/${otherKey}`);
-    const other = within(await canvas.findByRole('region', { name: 'Flow' }));
-    await expect(await other.findByText(HINT)).toBeVisible();
-    for (const box of other.getAllByRole('button')) await expect(box).toHaveAttribute('aria-pressed', 'false');
-  },
-};
-
-/** A filter belongs to its run too: the other run shows its every problem, and its select reads All. */
-export const OtherRunFilters: Story = {
-  render: () => <Switching />,
-  beforeEach: () => {
-    mockApi({ '/api/status': status, [`/api/runs/${fullRun.key}`]: runFull, [`/api/runs/${otherKey}`]: runFull });
-  },
-  play: async ({ canvas, canvasElement, userEvent }) => {
-    await canvas.findByRole('region', { name: 'Flow' });
-    await userEvent.selectOptions(canvas.getByRole('combobox', { name: 'Severity' }), 'minor');
-    await expect(ids(canvasElement, 'Problems table')).not.toHaveLength(runFull.findings.length);
-    await userEvent.click(canvas.getByRole('button', { name: 'Other run' }));
-    await expect(fetch).toHaveBeenCalledWith(`/api/runs/${otherKey}`);
-    await expect(ids(canvasElement, 'Problems table')).toEqual(runFull.findings.map((f) => f.id));
-    await expect(canvas.getByRole('combobox', { name: 'Severity' })).toHaveValue('');
   },
 };
 
@@ -368,6 +330,106 @@ export const SelectedStepTables: Story = {
     await expect(within(problems).queryByRole('combobox')).toBeNull();
     await expect(canvas.getByRole('heading', { name: 'Strengths in Task 3 (1)' })).toBeVisible();
     await expect(ids(canvasElement, 'Strengths table')).toEqual(['S1']);
+  },
+};
+
+/** A plan pair's two reviews: pressing one's box selects that box alone, and its detail, Problems, Strengths and Left
+ * for later are its own, under its plan's name; unselected, Left for later says which plan's step each came from. */
+export const PlanPair: Story = {
+  args: { runKey: planRun.key },
+  beforeEach: () => {
+    mockApi({ '/api/status': status, [`/api/runs/${planRun.key}`]: runPlanPair });
+  },
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const flow = within(await canvas.findByRole('group', { name: "The run's flow" }));
+    const boxes = flow.getAllByRole('button');
+    const pressed = () => boxes.map((box) => box.getAttribute('aria-pressed'));
+    const left = (name: string) => within(canvas.getByRole('region', { name }));
+    await expect(left('Left for later').getAllByRole('row').slice(1).map((row) => cells(row))).toEqual([
+      ['To owner', 'The spec never says how results are ranked', 'Plan simplify, xhigh plan'],
+      ['Deferred', 'Task 2 has no failing test', 'Plan review, xhigh plan'],
+    ]);
+
+    for (const [box, name, finding, strength, rest] of [
+      [1, 'Plan review, xhigh plan', 'P2', 'S1', 'Task 2 has no failing test'],
+      [3, 'Plan review, medium plan', 'P4', 'S2', 'Plan review, medium plan left nothing for later.'],
+    ] as const) {
+      await userEvent.click(boxes[box]);
+      await expect(pressed()).toEqual(boxes.map((_, i) => String(i === box)));
+      await expect(canvas.getByRole('region', { name })).toHaveTextContent(finding);
+      await expect(canvas.getByRole('region', { name: `Problems in ${name} (1)` })).toBeVisible();
+      await expect(ids(canvasElement, 'Problems table')).toEqual([finding]);
+      await expect(canvas.getByRole('heading', { name: `Strengths in ${name} (1)` })).toBeVisible();
+      await expect(ids(canvasElement, 'Strengths table')).toEqual([strength]);
+      await expect(left(`Left for later in ${name}`).getByText(rest)).toBeVisible();
+    }
+  },
+};
+
+/** A plan pair's rows read their box's title as their step, with its box selected or not. */
+export const PlanPairSteps: Story = {
+  args: { runKey: planRun.key },
+  beforeEach: () => {
+    mockApi({ '/api/status': status, [`/api/runs/${planRun.key}`]: runPlanPair });
+  },
+  play: async ({ canvas, userEvent }) => {
+    const flow = within(await canvas.findByRole('group', { name: "The run's flow" }));
+    const steps = (name: string) => fact(canvas.getByRole('region', { name }), userEvent, 'Step');
+    await expect(await steps('Problems table')).toEqual([
+      'Plan simplify, xhigh plan',
+      'Plan review, xhigh plan',
+      'Plan simplify, medium plan',
+      'Plan review, medium plan',
+    ]);
+    await expect(await steps('Strengths table')).toEqual(['Plan review, xhigh plan', 'Plan review, medium plan']);
+    await userEvent.click(flow.getAllByRole('button')[3]);
+    await expect(await steps('Problems table')).toEqual(['Plan review, medium plan']);
+    await expect(await steps('Strengths table')).toEqual(['Plan review, medium plan']);
+  },
+};
+
+/** One plan reviewed twice: a row's step is its review's numbered box. */
+export const PlanTwice: Story = {
+  args: { runKey: planRun.key },
+  beforeEach: () => {
+    const strengths = [1, 2].map((stepIndex) => ({ ...runPlanPair.strengths[0], stepIndex }));
+    mockApi({ '/api/status': status, [`/api/runs/${planRun.key}`]: { ...runPlanTwice, strengths } });
+  },
+  play: async ({ canvas, userEvent }) => {
+    await canvas.findByRole('group', { name: "The run's flow" });
+    const steps = await fact(canvas.getByRole('region', { name: 'Strengths table' }), userEvent, 'Step');
+    await expect(steps).toEqual(['Plan review 1', 'Plan review 2']);
+  },
+};
+
+/** A plan pair's findings with no id don't say which box they came from, so their step stays its kind. */
+export const PlanPairNoIds: Story = {
+  args: { runKey: planRun.key },
+  beforeEach: () => {
+    const bare = (findings: FindingRow[]) => findings.map((f) => ({ ...f, id: null }));
+    const timeline = runPlanPair.timeline.map((g) => ({ ...g, steps: g.steps.map((s) => ({ ...s, findings: bare(s.findings) })) }));
+    mockApi({
+      '/api/status': status,
+      [`/api/runs/${planRun.key}`]: { ...runPlanPair, timeline, findings: bare(runPlanPair.findings) },
+    });
+  },
+  play: async ({ canvas, userEvent }) => {
+    await canvas.findByRole('group', { name: "The run's flow" });
+    const steps = await fact(canvas.getByRole('region', { name: 'Problems table' }), userEvent, 'Step');
+    await expect(steps).toEqual(['Plan simplify', 'Plan review', 'Plan simplify', 'Plan review']);
+  },
+};
+
+/** Outside the plan a row's step stays its kind, never its box's name. */
+export const StepKinds: Story = {
+  beforeEach: () => {
+    mockApi({ '/api/status': status, [`/api/runs/${fullRun.key}`]: runFull });
+  },
+  play: async ({ canvas, userEvent }) => {
+    await canvas.findByRole('group', { name: "The run's flow" });
+    const steps = (name: string) => fact(canvas.getByRole('region', { name }), userEvent, 'Step');
+    await expect(await steps('Problems table')).toEqual(['Task review', 'Task review', 'Task review', 'Task review', 'Simplify', 'Final review']);
+    await expect(await steps('Strengths table')).toEqual(['Task review', 'Final review']);
   },
 };
 
@@ -570,5 +632,24 @@ export const TwoAccounts: Story = {
       ['Juniper, all models', '0.2%'],
     ]);
     await expect(header[time + 4][0]).toBe('Tasks');
+  },
+};
+
+/** A step's detail condenses when the reader selects it or another one; closed, it goes at once. */
+export const DetailCondenses: Story = {
+  beforeEach: () => {
+    mockApi({ '/api/status': status, [`/api/runs/${fullRun.key}`]: runFull });
+  },
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const flow = within(await canvas.findByRole('region', { name: 'Flow' }));
+    motionOn();
+    const condensed = () => played(canvasElement).filter(({ verb }) => verb === 'condense');
+    for (const [box, title] of [[/^Wave A check/, 'Wave A check'], [/^Task 1(?!\d)/, 'Task 1']] as const) {
+      await userEvent.click(flow.getByRole('button', { name: box }));
+      await expect(condensed()).toEqual([{ verb: 'condense', ms: 420, el: flow.getByRole('region', { name: title }) }]);
+      finish(canvasElement);
+    }
+    await userEvent.click(flow.getByRole('button', { name: 'Close Task 1' }));
+    await expect(played(canvasElement)).toEqual([]);
   },
 };

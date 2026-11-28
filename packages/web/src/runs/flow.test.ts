@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { StrengthRow, TimelineGroup, TimelineStep } from '@cwd/shared';
-import { runBeforeSteps, runFull, runLong, runPlan, runSmall, runStopped } from '../test/runs.ts';
-import { WRAP_MIN, boxNeed, layout, leftOf, stagesOf, strengthsOf, stuck, unitsOf, type Layout, type Placed, type Unit } from './flow.ts';
+import type { TimelineGroup } from '@cwd/shared';
+import { runBeforeSteps, runFull, runKits, runLong, runPlan, runPlanPair, runPlanTwice, runSmall, runStopped, step } from '../test/runs.ts';
+import { WRAP_MIN, boxNeed, chipsOf, layout, leftOf, stagesOf, strengthsOf, stuck, unitsOf, type Layout, type Placed, type Unit } from './flow.ts';
 
 type Rect = { x: number; y: number; w: number; h: number; row: number };
 
@@ -26,13 +26,10 @@ function clear({ placed, edges, shape }: Layout): boolean {
 
 const ids = (units: Unit[]) => units.map((u) => u.id);
 const unitOf = (timeline: TimelineGroup[], id: string) => unitsOf(stagesOf(timeline)).find((u) => u.id === id)!;
-const step = (s: Partial<TimelineStep> & Pick<TimelineStep, 'step'>): TimelineStep => ({
-  round: 0, agent: null, model: null, effort: null, kit: null, counts: {}, findings: [], ...s,
-});
 const group = (g: Partial<TimelineGroup> & Pick<TimelineGroup, 'kind'>): TimelineGroup => ({
   label: '', at: null, conflicts: null, tasks: [], steps: [], ...g,
 });
-const STORIES = { runFull, runBeforeSteps, runLong, runStopped, runSmall, runPlan };
+const STORIES = { runFull, runBeforeSteps, runLong, runStopped, runSmall, runPlan, runPlanPair, runPlanTwice };
 
 describe('stagesOf', () => {
   it("gives the full run's units in drawing order", () => {
@@ -56,8 +53,29 @@ describe('stagesOf', () => {
   it("draws a plan run's two steps as two units in a row", () => {
     const plan = stagesOf(runPlan.timeline).find((s) => s.kind === 'plan')!;
     expect(plan.parallel).toEqual([]);
-    expect(ids(plan.then)).toEqual(['plan_simplify', 'plan_review']);
-    expect(plan.then.map((u) => u.name)).toEqual(['Plan simplify', 'Plan review']);
+    expect(plan.then.map((u) => [u.id, u.name])).toEqual([['p0', 'Plan simplify'], ['p1', 'Plan review']]);
+  });
+
+  it("draws a plan pair's steps as a unit each, named by its plan", () => {
+    expect(unitsOf(stagesOf(runPlanPair.timeline)).map((u) => [u.id, u.name])).toEqual([
+      ['p0', 'Plan simplify, xhigh plan'],
+      ['p1', 'Plan review, xhigh plan'],
+      ['p2', 'Plan simplify, medium plan'],
+      ['p3', 'Plan review, medium plan'],
+    ]);
+  });
+
+  it('numbers a plan step kind the run repeats with no plan to name, and only that kind', () => {
+    expect(unitsOf(stagesOf(runPlanTwice.timeline)).map((u) => [u.id, u.name])).toEqual([
+      ['p0', 'Plan simplify'],
+      ['p1', 'Plan review 1'],
+      ['p2', 'Plan review 2'],
+    ]);
+    // Beside a pair's review, the one review with no plan to name is the only one of its kind.
+    const [plan] = stagesOf([
+      group({ kind: 'plan', steps: [step({ step: 'plan_review', index: 4, planEffort: 'xhigh' }), step({ step: 'plan_review', index: 6 })] }),
+    ]);
+    expect(plan.then.map((u) => [u.id, u.name])).toEqual([['p4', 'Plan review, xhigh plan'], ['p6', 'Plan review']]);
   });
 
   it("gives a task's kit review step with no kit its own unit", () => {
@@ -68,7 +86,7 @@ describe('stagesOf', () => {
   it("names a wave's check and carries its conflicts", () => {
     const stages = stagesOf(runLong.timeline);
     const waveB = stages.find((s) => s.kind === 'wave' && s.then.some((u) => u.id === 'wB'))!;
-    expect(waveB.then.map((u) => [u.name, u.wave])).toEqual([['Wave B check', 'B']]);
+    expect(waveB.then.map((u) => u.name)).toEqual(['Wave B check']);
     expect(waveB.conflicts).toBe(2);
     expect(stages.find((s) => s.kind === 'task')!.conflicts).toBe(0);
   });
@@ -99,10 +117,10 @@ describe('leftOf and stuck', () => {
     const [stage] = stagesOf([
       group({
         kind: 'task',
-        tasks: [{ task: 1, steps: [step({ step: 'task_review', findings: [null, 'ruled', 'open', 'deferred', 'open'].map((outcome) => ({ ...runFull.findings[0], outcome: outcome as never })) })] }],
+        tasks: [{ task: 1, steps: [step({ step: 'task_review', findings: [null, 'ruled', 'open', 'not_built', 'deferred', 'open'].map((outcome) => ({ ...runFull.findings[0], outcome: outcome as never })) })] }],
       }),
     ]);
-    expect(leftOf(stage.then[0])).toEqual([['deferred', 1], ['open', 2], ['ruled', 1], ['none', 1]]);
+    expect(leftOf(stage.then[0])).toEqual([['deferred', 1], ['open', 2], ['ruled', 1], ['not_built', 1], ['none', 1]]);
   });
 
   it('counts a last round that left a finding not proportionate as stuck', () => {
@@ -119,28 +137,23 @@ describe('boxNeed', () => {
     const deferred = { ...unitOf(runFull.timeline, 't3'), findings: [{ ...runFull.findings[1] }] };
     expect(boxNeed(deferred)).toBe(10 * 6 + 12 + 36);
   });
+
+  it("is a plan pair's box's two lines, not its longer title", () => {
+    // "Plan simplify" (13 chars) over "medium plan" (11).
+    expect(boxNeed(unitOf(runPlanPair.timeline, 'p2'))).toBe(13 * 6 + 22);
+  });
 });
 
 describe('strengthsOf', () => {
-  const strength = (s: Partial<StrengthRow>): StrengthRow => ({ step: 'task_review', task: null, wave: null, round: 0, category: null, summary: 'x', ...s });
-
-  it("gives a task review's strength to its task only", () => {
-    const s = strength({ task: 3 });
-    const units = unitsOf(stagesOf(runFull.timeline));
-    expect(units.filter((u) => strengthsOf(u, [s]).length > 0).map((u) => u.id)).toEqual(['t3']);
-  });
-
-  it("gives a wave's strength to its check", () => {
-    const s = strength({ wave: 'A' });
-    const units = unitsOf(stagesOf(runFull.timeline));
-    expect(units.filter((u) => strengthsOf(u, [s]).length > 0).map((u) => u.id)).toEqual(['wA']);
-  });
-
-  it("gives the final review's strength to it, never to a kit review", () => {
-    const s = strength({ step: 'final_review' });
-    const units = unitsOf(stagesOf(runLong.timeline));
-    expect(units.filter((u) => strengthsOf(u, [s]).length > 0).map((u) => u.id)).toEqual(['final']);
-    expect(strengthsOf(unitOf(runLong.timeline, 'k7'), [strength({ task: 7 })])).toEqual([]);
+  it.each([
+    ["a task's review", runFull, 7, 't3'],
+    ["a wave's check", runFull, 3, 'wA'],
+    ['the final review', runLong, 32, 'final'],
+    ["a kit-reviewed task's own review", runLong, 15, 't7'],
+    ["a plan pair's one review", runPlanPair, 1, 'p1'],
+    ["a plan pair's other review", runPlanPair, 3, 'p3'],
+  ])("gives %s's strength to its box only", (_, run, stepIndex, id) => {
+    expect(ids(unitsOf(stagesOf(run.timeline)).filter((u) => strengthsOf(u, [{ stepIndex }]).length > 0))).toEqual([id]);
   });
 });
 
@@ -151,6 +164,50 @@ const rowsOf = ({ placed }: Layout) => {
   return rows;
 };
 const span = (row: Placed[]) => Math.max(...row.map((p) => p.x + p.w)) - Math.min(...row.map((p) => p.x));
+
+describe("a box's kits and chips", () => {
+  const units = unitsOf(stagesOf(runKits.timeline, runKits));
+  const of = (id: string) => units.find((u) => u.id === id)!;
+  const ui = (result: string | null, cost: number | null) => ({ name: 'ui', version: '0.2.0', result, cost });
+  const prose = (result: string | null, cost: number | null) => ({ name: 'prose', version: '0.1.0', result, cost });
+
+  it("gives a kit task's box and its kit's box each kit with its version and last result, and the kit's box its cost", () => {
+    expect(of('t1').kits).toEqual([ui('passed', null)]);
+    expect(of('k1').kits).toEqual([ui('passed', 1.62)]);
+    expect(of('k2').kits).toEqual([ui('failed', null)]);
+    expect(of('t3').kits).toEqual([ui('couldnt_run', null), prose('couldnt_run', null)]);
+    expect(of('k3').kits).toEqual([ui('couldnt_run', 0.4), prose('couldnt_run', 0.25)]);
+  });
+
+  it('marks a check that did not pass on the task’s own box, each wording once, before what it left', () => {
+    expect(chipsOf(of('t1'))).toEqual([]);
+    expect(chipsOf(of('t2'))).toEqual([{ text: 'Checks failed', warns: true }]);
+    expect(chipsOf(of('t3'))).toEqual([{ text: 'Not verified', warns: true }]);
+    expect(chipsOf(of('k3'))).toEqual([]);
+    expect(chipsOf(of('k1'))).toEqual([{ text: 'Deferred 1', warns: false }]);
+  });
+
+  it("gives a Small run's Kit review box the check with no task", () => {
+    const steps = [step({ step: 'final_review' }), step({ step: 'kit_review', kit: 'ui', cost: 0.45, findings: [{ ...runKits.findings[1], outcome: 'open' }] })];
+    const [stage] = stagesOf([group({ kind: 'final', steps })], {
+      kits: [{ name: 'ui', version: '0.1.0', tasks: [] }],
+      kitChecks: [{ kit: 'ui', task: null, result: 'failed' }],
+    });
+    const [final, kit] = stage.parallel;
+    expect(final.kits).toEqual([]);
+    expect(kit.kits).toEqual([{ name: 'ui', version: '0.1.0', result: 'failed', cost: 0.45 }]);
+    expect(chipsOf(kit)).toEqual([{ text: 'Checks failed', warns: true }, { text: 'Open 1', warns: true }]);
+  });
+
+  it('keeps a kit review with no kit to its cost', () => {
+    const [stage] = stagesOf([group({ kind: 'task', tasks: [{ task: 3, steps: [step({ step: 'task_review' }), step({ step: 'kit_review', cost: 0.1 })] }] })]);
+    expect(stage.parallel.map((u) => u.kits)).toEqual([[], [{ name: null, version: null, result: null, cost: 0.1 }]]);
+  });
+
+  it.each(AT)('keeps the kit run clear at %i', (at) => {
+    expect(clear(layout(stagesOf(runKits.timeline, runKits), at))).toBe(true);
+  });
+});
 
 describe('layout', () => {
   it.each(AT.flatMap((at) => [['runFull', at], ['runLong', at]] as const))('keeps %s clear at %i', (name, at) => {
@@ -164,7 +221,7 @@ describe('layout', () => {
       const { placed } = layout(stagesOf(runLong.timeline), at);
       const boxes = new Map(placed.flatMap((p) => (p.kind === 'unit' ? [[p.unit.id, p] as const] : [])));
       const chips = placed.filter((p) => p.kind === 'chip');
-      expect(chips.map((c) => (c.kind === 'chip' ? `${c.unit.id} ${c.outcome} ${c.count}` : ''))).toContain('t10 open 1');
+      expect(chips.map((c) => (c.kind === 'chip' ? `${c.unit.id} ${c.text}` : ''))).toContain('t10 Open 1');
       for (const chip of chips) {
         const box = boxes.get(chip.unit.id)!;
         expect(chip.y).toBeGreaterThanOrEqual(box.y + box.h);
@@ -177,7 +234,7 @@ describe('layout', () => {
   });
 
   it.each(
-    (['runPlan', 'runSmall', 'runFull', 'runLong'] as const).flatMap((name) => [504, 720, 343].map((at) => [name, at] as const)),
+    (['runPlan', 'runPlanPair', 'runSmall', 'runFull', 'runLong'] as const).flatMap((name) => [504, 720, 343].map((at) => [name, at] as const)),
   )('gives every box of %s at %i the width its text needs', (name, at) => {
     const { placed } = layout(stagesOf(STORIES[name].timeline), at);
     for (const p of placed) if (p.kind === 'unit') expect(p.w, p.unit.name).toBeGreaterThanOrEqual(boxNeed(p.unit));

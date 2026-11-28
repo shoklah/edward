@@ -15,7 +15,8 @@ export const STEP_KINDS = [
   'final_fix_check',
   'kit_review',
 ] as const;
-export const OUTCOMES = ['fixed', 'applied', 'declined', 'deferred', 'ruled', 'open', 'to_owner'] as const;
+// not_built (schema 9): a plan review finding on the plan a plan pair did not build.
+export const OUTCOMES = ['fixed', 'applied', 'declined', 'deferred', 'ruled', 'open', 'to_owner', 'not_built'] as const;
 export const PATHS = ['small', 'full', 'plan'] as const;
 
 const str = z.string().nullish();
@@ -30,6 +31,8 @@ const FindingSchema = z.object({
   kind: str,
   summary: str,
   category: str,
+  // The kit checklist line the finding names, on a kit's own review (schema 6).
+  label: str,
   validity: z.enum(RELEVANCE).nullish(),
   outcome: z.enum(OUTCOMES).nullish(),
   reason: str,
@@ -47,12 +50,19 @@ const StepSchema = z.object({
   agent: str,
   model: str,
   effort: str,
+  // The effort the step's plan was written at, on a plan pair's steps (schema 9).
+  plan_effort: str,
   counts,
   findings: z.array(FindingSchema).nullish(),
   strengths: z.array(z.object({ category: str, summary: str })).nullish(),
 });
 
 const WaveSchema = z.object({ wave: str, tasks: z.array(z.number()).nullish(), conflicts: num });
+
+// A kit the run used, with the tasks that carry it (schema 6); its files, absolute paths, are never read.
+const KitSchema = z.object({ name: str, version: str, tasks: z.array(z.number()).nullish() });
+// How a kit's checks ended on a task (schema 6), its result one the reporter may add to.
+const KitCheckSchema = z.object({ kit: str, task: num, result: str });
 
 // A record from the run log, as written; only the fields the dashboard reads.
 const RunRecordSchema = z.object({
@@ -170,6 +180,8 @@ export const RunEntrySchema = z.object({
     .object({ ran: z.enum(['agents', 'inline', 'no']).nullish(), applied: num, skipped: num })
     .nullish(),
   waves: z.array(WaveSchema).nullish(),
+  kits: z.array(KitSchema).nullish(),
+  kit_checks: z.array(KitCheckSchema).nullish(),
   offers: z.array(z.object({ skill: str, outcome: str })).nullish(),
   fable_points: num,
   all_points: num,

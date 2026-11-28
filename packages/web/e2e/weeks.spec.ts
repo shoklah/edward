@@ -19,7 +19,7 @@ test('the weeks page shows its small multiples and weekly sums and has no axe vi
   await expect(thisWeek.getByRole('cell').nth(0)).toHaveText('1');
   await expect(thisWeek.getByRole('cell').nth(1)).toHaveText('2');
   await expect(thisWeek.getByRole('cell').nth(2)).toHaveText('1');
-  await expect(page.getByRole('img', { name: /: bars by week/ })).toHaveCount(5);
+  await expect(page.getByRole('img', { name: /: bars by week/ })).toHaveCount(6);
   await expect(page.getByRole('region', { name: 'Full runs, with and without waves table', exact: true }).getByRole('table')).toBeVisible();
   // The reporter's calibration by account, newest first; report-work's week of Nov 1 borrowed its all-models rates
   // from Oct 25's.
@@ -38,7 +38,7 @@ for (const width of [375, 768]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/weeks');
     const charts = page.getByRole('img', { name: /: bars by week/ });
-    await expect(charts).toHaveCount(5);
+    await expect(charts).toHaveCount(6);
     // The latest week, as the week table names it in its first body row.
     await expectLatestWeekWhole(
       charts,

@@ -1,10 +1,10 @@
 // Runs the configured reporter once and says whether the loader reads its output: the version, the failing field
 // paths, the run key counts, the count of the reporter's unit keys that differ from the app's, the weeks, run time
 // groups, step kinds, rules, unit figures, usage weeks and context weeks whose sums differ from the reporter's totals,
-// the count of skills, of models and of units whose phases differ from their models and advisor, whether the units'
-// usage adds up by change and by goal, the counts of units carrying each Work fact, and the leaks showing mode lets
-// through, each by route and kind. It prints no value from the data but those weeks' dates, and no skill or agent
-// name, since a project can name one. Usage:
+// the count of skills, of models, of the kit reviews' figures and of units whose phases differ from their models and
+// advisor, whether the units' usage adds up by change and by goal, the counts of units carrying each Work fact, and the
+// leaks showing mode lets through, each by route and kind. It prints no value from the data but those weeks' dates, and
+// no skill, agent or kit name, since a project can name one. Usage:
 // `pnpm --filter @cwd/server check:real [dataDir]`; the data dir defaults to the real one.
 import { mkdtempSync, rmSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
@@ -17,6 +17,7 @@ import {
   unitPcts,
   type AccountPct,
   type Estimates,
+  type KitsResponse,
   type RunEntry,
   type RunsResponse,
   type SessionEntry,
@@ -31,6 +32,7 @@ import { goalKey, projectKey, runKey, sessionKey } from './keys.ts';
 import { runReporter } from './reporter.ts';
 import { contextSums } from './views/context.ts';
 import { weekSums } from './views/home.ts';
+import { dispatchCost, kitsOf, reviewSums } from './views/kits.ts';
 import { modelSums } from './views/models.ts';
 import { storedBranches, storedNames, storedSessionRoots } from './views/runs.ts';
 import { forbiddenStrings, leaks } from './views/scope.ts';
@@ -39,13 +41,9 @@ import { cr6Of, ruleSums, stepSums, unitSums } from './views/steps.ts';
 import { runTime } from './views/weeks.ts';
 import { goalHomes, goalView, levels } from './views/work.ts';
 
-/** A JSON value's object keys, at any depth. */
-const objectKeys = (json: unknown): string[] =>
-  Array.isArray(json)
-    ? json.flatMap(objectKeys)
-    : json && typeof json === 'object'
-      ? Object.entries(json).flatMap(([key, value]) => [key, ...objectKeys(value)])
-      : [];
+/** A JSON value with its strings left out, so leaks finds only its keys, each still in its place. */
+const withoutStrings = (json: unknown): unknown =>
+  JSON.parse(JSON.stringify(json, (_, value) => (typeof value === 'string' ? null : value)));
 
 /** A JSON value's leaf values, at any depth. */
 const values = (json: unknown): unknown[] =>
@@ -219,6 +217,28 @@ else {
       : null,
   );
 
+  // The kit reviews and their dispatches' cost, summed over kits plus those in no kit; a count only, since a project can
+  // name a kit.
+  const sum = (values: (number | null | undefined)[]) => values.reduce<number>((n, value) => n + (value ?? 0), 0);
+  const kitKeys = [...new Set(entries.flatMap(kitsOf)), null];
+  const kitRan = sum(kitKeys.map((kit) => reviewSums(entries, kit, 'kit_review').ran));
+  const kitCost = sum(
+    kitKeys.flatMap((kit) =>
+      entries.map((run) => dispatchCost(run, (d, k) => d.kind === 'kit_review' && k === kit)),
+    ),
+  );
+  const kitReview = board?.kit_review;
+  differLine(
+    'kits',
+    '2 compared, ',
+    kitReview
+      ? [kitRan === (kitReview.ran ?? 0), cents(kitCost) === cents(kitReview.cost ?? 0)]
+          .filter((same) => !same)
+          .map(() => '')
+      : null,
+    false,
+  );
+
   const rules = ruleSums(entries);
   const sameOffers = keysOf(rules.offers, totals.offers).every((skill) =>
     sameCounts(rules.offers[skill], totals.offers?.[skill]),
@@ -343,7 +363,6 @@ else {
   // Each run's and session's phases against its own models cost and advisor, cost to the cent, a missing figure 0; a
   // count only, since a unit can name a project.
   const phased = [...entries, ...sessionEntries].filter((unit) => unit.phases != null);
-  const sum = (values: (number | null | undefined)[]) => values.reduce<number>((n, value) => n + (value ?? 0), 0);
   differLine(
     'phases',
     `${phased.length} compared, `,
@@ -460,16 +479,22 @@ else {
     const listed = (await get('/api/work?weeks=52')) as WorkResponse;
     const changePages = listed.goals.flatMap((goal) => goal.rows.map((row) => `/api/work/changes/${row.key}`));
     const goalPages = listed.goals.flatMap((goal) => (goal.key ? [`/api/work/goals/${goal.key}`] : []));
+    // The Kits page's default kit, then each kit it lists, printed as one route, since a project can name a kit.
+    const kits = (await get('/api/kits?weeks=52')) as KitsResponse;
+    const kitPages = kits.kits.map((kit) => `/api/kits?weeks=52&kit=${encodeURIComponent(kit)}`);
     const pages = list.runs.map((run) => `/api/runs/${run.key}`);
     const routes = [
       '/api/runs?weeks=52',
       '/api/work?weeks=52',
+      '/api/kits?weeks=52',
       ...paths,
       ...pages.map(() => '/api/runs/:key'),
       ...changePages.map(() => '/api/work/changes/:key'),
       ...goalPages.map(() => '/api/work/goals/:key'),
+      ...kitPages.map(() => '/api/kits?weeks=52'),
     ];
-    const bodies = [list, listed, ...(await Promise.all([...paths, ...pages, ...changePages, ...goalPages].map(get)))];
+    const fetched = [...paths, ...pages, ...changePages, ...goalPages, ...kitPages];
+    const bodies = [list, listed, kits, ...(await Promise.all(fetched.map(get)))];
     // A leak's kinds of hidden string, never the string itself.
     const kindsOf = (s: string) => (s === homedir() ? ['home folder'] : (strings.kinds.get(s) ?? [])).join(', ');
     // A leak found as a whole word in no response (leaks' words) is counted apart, since it may be part of a key or a
@@ -481,7 +506,7 @@ else {
       const words = leaks(body, forbidden, strings.shown, true);
       count += found.length;
       inside += found.filter((s) => !words.includes(s)).length;
-      const inKeys = found.length ? leaks(objectKeys(body), found, strings.shown) : [];
+      const inKeys = found.length ? leaks(withoutStrings(body), found, strings.shown) : [];
       const inValues = found.length ? leaks(values(body), found, strings.shown) : [];
       for (const s of found) {
         const place = [inKeys.includes(s) && 'a key', inValues.includes(s) && 'a value'].filter(Boolean).join(' and ');
