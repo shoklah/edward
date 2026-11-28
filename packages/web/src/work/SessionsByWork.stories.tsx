@@ -149,8 +149,10 @@ export const SortUntitled: Story = {
 
 /** Empty: one line saying how the table fills. */
 export const Empty: Story = {
-  args: { sessions: [] },
+  args: { sessions: [], accounts: { accounts: [], named: false } },
   play: async ({ canvas }) => {
+    // The API sends no accounts for an empty list: it keeps its one unnamed usage column.
+    await expect(canvas.getByText('All models (%)').closest('th')).toBeInTheDocument();
     await expect(canvas.getByText('No sessions here yet. A session shows here once its transcript is imported.')).toBeVisible();
   },
 };

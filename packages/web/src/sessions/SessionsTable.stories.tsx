@@ -22,8 +22,10 @@ function cells(table: Element): string[][] {
 }
 
 export const Empty: Story = {
-  args: { sessions: [] },
+  args: { sessions: [], accounts: { accounts: [], named: false } },
   play: async ({ canvas }) => {
+    // The API sends no accounts for an empty list: it keeps its one unnamed usage column.
+    await expect(canvas.getByText('All models (%)').closest('th')).toBeInTheDocument();
     await expect(canvas.getByRole('table')).toBeVisible();
     await expect(
       canvas.getByText('No sessions in this period. A session shows here once the reporter reads its transcript.'),

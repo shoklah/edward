@@ -14,7 +14,10 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Empty: Story = {
+  args: { accounts: { accounts: [], named: false } },
   play: async ({ canvas }) => {
+    // The API sends no accounts for an empty list: it keeps its one unnamed usage column.
+    await expect(canvas.getByText('All models (%)').closest('th')).toBeInTheDocument();
     await expect(canvas.getByRole('region', { name: 'Offline sync table' })).toBeVisible();
     await expect(canvas.getByText('No changes in this period.')).toBeVisible();
   },

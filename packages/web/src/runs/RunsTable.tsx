@@ -64,14 +64,17 @@ const known = (value: number | null, format?: (n: number) => string) =>
 const pctOn = (parts: AccountPct[], account: string | null) => parts.find((p) => p.account === account) ?? null;
 
 /** A list's usage columns, one per account of `accounts`, folded when narrow, of the estimates `get` reads: "All models
- * (%)" while accounts aren't named, else "<label> (%)", a row's cell the dash under an account it has no part on; the
- * Runs, Sessions and Changes lists' and a change's or goal's sessions' alike. */
+ * (%)" while accounts aren't named, else "<label> (%)", a row's cell the dash under an account it has no part on; with no
+ * accounts (an empty list), one unnamed "All models (%)" column, so an empty list reads as before accounts; the Runs,
+ * Sessions and Changes lists' and a change's or goal's sessions' alike. */
 export function usageColumns<T>(accounts: AccountsView, get: (row: T) => AccountPct[]): ListColumn<T>[] {
-  return accounts.accounts.map((account, i) => {
+  const named = accounts.named && accounts.accounts.length > 0;
+  const listed = accounts.accounts.length > 0 ? accounts.accounts : [{ key: null, label: '', fableLimit: null }];
+  return listed.map((account, i) => {
     const value = (row: T) => pctOn(get(row), account.key)?.all ?? null;
     return {
       id: `usage-${i}`,
-      header: accounts.named ? `${account.label} (%)` : 'All models (%)',
+      header: named ? `${account.label} (%)` : 'All models (%)',
       num: true,
       fold: true,
       value,

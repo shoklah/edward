@@ -11,8 +11,10 @@ type Story = StoryObj<typeof meta>;
 const EMPTY = 'No runs in this period. A run shows here once its record is written and imported.';
 
 export const Empty: Story = {
-  args: { runs: [] },
+  args: { runs: [], accounts: { accounts: [], named: false } },
   play: async ({ canvas }) => {
+    // The API sends no accounts for an empty list: it keeps its one unnamed usage column.
+    await expect(canvas.getByText('All models (%)').closest('th')).toBeInTheDocument();
     await expect(canvas.getByRole('table')).toBeVisible();
     await expect(canvas.getByText(EMPTY)).toBeVisible();
   },
@@ -202,8 +204,10 @@ export const OfAChange: Story = {
 
 /** One change's runs with neither column asked for, and none to list: its own empty line. */
 export const OfAChangeEmpty: Story = {
-  args: { runs: [], of: { project: false, path: false } },
+  args: { runs: [], accounts: { accounts: [], named: false }, of: { project: false, path: false } },
   play: async ({ canvas }) => {
+    // The API sends no accounts for an empty list: it keeps its one unnamed usage column.
+    await expect(canvas.getByText('All models (%)').closest('th')).toBeInTheDocument();
     const heads = within(canvas.getAllByRole('row')[0]).getAllByRole('columnheader').map((th) => th.textContent);
     await expect(heads).not.toContain('Project');
     await expect(heads).not.toContain('Path');
