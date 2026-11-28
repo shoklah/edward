@@ -17,6 +17,17 @@ export const HTML_TEXT = '<img src=x onerror=alert(1)>';
 /** The one account of an export from before accounts, unnamed: every screen reads as before accounts. */
 export const NO_ACCOUNT: AccountsView = { accounts: [{ key: null, label: 'No account', fableLimit: null }], named: false };
 
+/** Two stored accounts, named by their labels: Kestrel with a Fable limit, Juniper with none. */
+export const KESTREL = '4b1d9e0c7a2f5e81';
+export const JUNIPER = '9c3e6a1f0b7d2c44';
+export const TWO_ACCOUNTS: AccountsView = {
+  accounts: [
+    { key: KESTREL, label: 'Kestrel', fableLimit: true },
+    { key: JUNIPER, label: 'Juniper', fableLimit: false },
+  ],
+  named: true,
+};
+
 const NO_FINDINGS = { total: 0, actedOn: 0, notActedOn: 0, open: 0 };
 
 export const fullRun: RunRow = {
@@ -102,8 +113,24 @@ export const runsFull: RunsResponse = {
   hidden: 0,
   goalOptions: [fullRun.goal!],
 };
+/** Two accounts: the untitled run on Juniper only, the titled one on both, the old one on none known. */
+export const runsTwoAccounts: RunsResponse = {
+  ...runsFull,
+  ...TWO_ACCOUNTS,
+  runs: [
+    { ...smallRun, pcts: [{ account: JUNIPER, all: 0.1, fable: null }] },
+    {
+      ...fullRun,
+      pcts: [
+        { account: KESTREL, all: 0.59, fable: 0.33 },
+        { account: JUNIPER, all: 0.2, fable: null },
+      ],
+    },
+    oldRun,
+  ],
+};
 export const runsWarned: RunsResponse = { ...NO_ACCOUNT, runs: [fullRun], projects: runsFull.projects, hidden: 0, goalOptions: [fullRun.goal!] };
-export const runsEmpty: RunsResponse = { ...NO_ACCOUNT, runs: [], projects: [], hidden: 0, goalOptions: [] };
+export const runsEmpty: RunsResponse = { accounts: [], named: false, runs: [], projects: [], hidden: 0, goalOptions: [] };
 /** Showing mode on: one shown run, two runs of other projects counted only. */
 export const runsHidden: RunsResponse = { ...NO_ACCOUNT, runs: [fullRun], projects: [runsFull.projects[0]], hidden: 2, goalOptions: [] };
 

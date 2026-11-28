@@ -95,10 +95,10 @@ export function ChangePage({ changeKey }: { changeKey: string }) {
       </div>
       <SessionGraph graph={data.graph} label="change" />
       <Section title="Runs">
-        <RunsTable runs={data.runs} of={{ project: data.otherCount > 0, path: data.runs.some((run) => run.path === 'plan') }} />
+        <RunsTable runs={data.runs} accounts={data} of={{ project: data.otherCount > 0, path: data.runs.some((run) => run.path === 'plan') }} />
       </Section>
       <Section title="Sessions">
-        <SessionsByWork sessions={data.sessions} change={false} />
+        <SessionsByWork sessions={data.sessions} accounts={data} change={false} />
       </Section>
     </div>
   );

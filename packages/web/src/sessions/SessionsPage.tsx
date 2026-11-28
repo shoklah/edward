@@ -37,7 +37,7 @@ export function SessionsPage({ switcher, session }: { switcher?: ReactNode; sess
         <State error>Couldn't load the sessions. Check that the dashboard server is running, then refresh.</State>
       )}
       {one === null && <State>This session isn't listed: it isn't in the data any more, or showing mode hides it.</State>}
-      {sessions.data && one !== null && <SessionsTable sessions={sessions.data.sessions} open={Boolean(session)} />}
+      {sessions.data && one !== null && <SessionsTable sessions={sessions.data.sessions} accounts={sessions.data} open={Boolean(session)} />}
       {sessions.data && sessions.data.hidden > 0 && <Line>{hiddenLabel(sessions.data.hidden, 'session')}</Line>}
       <Details summary="How sessions are listed">
         <p className="max-w-prose">

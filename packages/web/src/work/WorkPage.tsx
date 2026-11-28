@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { CircleAlert } from 'lucide-react';
-import type { GoalSection, WorkQuery, WorkResponse } from '@cwd/shared';
+import type { AccountsView, GoalSection, WorkQuery, WorkResponse } from '@cwd/shared';
 import { useLiveQuery } from '../api.ts';
 import { GoalLink } from '../components/GoalLink.tsx';
 import { Unknown } from '../components/Num.tsx';
@@ -40,8 +40,8 @@ function GoalUsage({ estimates }: { estimates: GoalSection['estimates'] }) {
 }
 
 /** A goal's section: its title row (the chevron, the goal's name linking to its page, "No goal" as plain text, and its
- * totals in the shared columns), then, while open, its changes. */
-function GoalRows({ goal }: { goal: GoalSection }) {
+ * totals in the shared columns), then, while open, its changes, with a usage column per account of `accounts`. */
+function GoalRows({ goal, accounts }: { goal: GoalSection; accounts: AccountsView }) {
   const [open, setOpen] = useState(goal.open);
   const name = goal.name ?? 'No goal';
   const title = (
@@ -76,7 +76,7 @@ function GoalRows({ goal }: { goal: GoalSection }) {
         />
       }
     >
-      {open && <ChangesTable rows={goal.rows} project label={`${name} table`} />}
+      {open && <ChangesTable rows={goal.rows} accounts={accounts} project label={`${name} table`} />}
     </Section>
   );
 }
@@ -115,7 +115,7 @@ function ChangesView({ switcher }: { switcher: ReactNode }) {
       {work.data && work.data.goals.length === 0 && !filtered && (
         <State>No work in this period. A change shows here once one of its sessions or runs is imported.</State>
       )}
-      {work.data?.goals.map((goal) => <GoalRows key={goal.key ?? ''} goal={goal} />)}
+      {work.data?.goals.map((goal) => <GoalRows key={goal.key ?? ''} goal={goal} accounts={work.data} />)}
       {work.data && work.data.looseSessions > 0 && (
         <Line>
           {looseSessionsLabel(work.data.looseSessions)}{' '}

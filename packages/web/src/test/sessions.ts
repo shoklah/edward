@@ -1,9 +1,9 @@
 import type { SessionRow, SessionsResponse } from '@cwd/shared';
-import { fullRun, NO_ACCOUNT, smallRun } from './runs.ts';
+import { fullRun, JUNIPER, KESTREL, NO_ACCOUNT, smallRun, TWO_ACCOUNTS } from './runs.ts';
 
 // Invented answers of GET /api/sessions for the Sessions page's stories.
 
-export const sessionsEmpty: SessionsResponse = { ...NO_ACCOUNT, sessions: [], hidden: 0, goalOptions: [] };
+export const sessionsEmpty: SessionsResponse = { accounts: [], named: false, sessions: [], hidden: 0, goalOptions: [] };
 
 /** A session whose transcript holds two runs, with a /grill-me whose skill never loaded. */
 export const twoRunSession: SessionRow = {
@@ -150,4 +150,14 @@ export const sessionsHidden: SessionsResponse = {
   ],
   hidden: 2,
   goalOptions: [],
+};
+
+/** Two accounts: the first session on Kestrel, the second on Juniper only. */
+export const sessionsTwoAccounts: SessionsResponse = {
+  ...sessionsFull,
+  ...TWO_ACCOUNTS,
+  sessions: [
+    { ...twoRunSession, pcts: [{ account: KESTREL, all: 0.3, fable: 0.2 }] },
+    { ...otherSession, pcts: [{ account: JUNIPER, all: 0.01, fable: null }] },
+  ],
 };
