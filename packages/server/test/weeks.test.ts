@@ -74,8 +74,6 @@ test("each week's row matches the fixture's totals.weeks row", async () => {
       findings: want.findings,
       fixRounds: want.fix_rounds,
       stops: want.stops,
-      fablePoints: want.fable_points,
-      allPoints: want.all_points,
       minutesPerRun: want.minutes_per_run,
       laterFixes: want.later_fixes,
     });
@@ -93,13 +91,19 @@ test('a week with no runs has an empty row', async () => {
     findings: { critical: 0, important: 0, minor: 0, unneeded: 0 },
     fixRounds: 0,
     stops: 0,
-    fablePoints: null,
-    allPoints: null,
     cost: null,
     estimates: { all: null, fable: null, byAccount: [], notEstimated: 0 },
     minutesPerRun: null,
     laterFixes: 0,
   });
+});
+
+test('WeekRow has no points', async () => {
+  // No screen shows a week's points since usage %; the reporter nulls those that span accounts.
+  for (const row of (await weeks('?weeks=52')).weeks) {
+    expect(row).not.toHaveProperty('fablePoints');
+    expect(row).not.toHaveProperty('allPoints');
+  }
 });
 
 test("runTime matches the fixture's totals.run_time", async () => {
@@ -176,12 +180,38 @@ describe('usage estimates', () => {
   test("usage is the Period's weeks of totals.usage, newest first, from the reporter", async () => {
     const work = dbOf(raw());
     const body = await weeks('', work);
-    expect(body.usage.map((u) => u.week)).toEqual(['2026-11-08', '2026-11-01', '2026-10-25', '2026-10-18']);
+    // Both accounts' rows, newest first by their start: Juniper's Tuesday-start weeks among Kestrel's Sunday ones.
+    expect(body.usage.map((u) => u.week)).toEqual([
+      '2026-11-10', '2026-11-08', '2026-11-03', '2026-11-01', '2026-10-25', '2026-10-18',
+    ]);
     expect(body.usage.find((u) => u.week === '2026-11-01')!.all!.borrowed_from).toBe('2026-10-25');
     expect(body.usageSource).toBe('reporter');
-    // Two weeks: only those two rows.
-    expect((await weeks('?weeks=2', work)).usage.map((u) => u.week)).toEqual(['2026-11-08', '2026-11-01']);
+    // Two weeks: only those weeks' rows.
+    expect((await weeks('?weeks=2', work)).usage.map((u) => u.week)).toEqual([
+      '2026-11-10', '2026-11-08', '2026-11-03', '2026-11-01',
+    ]);
     work.$client.close();
+  });
+
+  test('usage rows follow the Period by their start', async () => {
+    const work = dbOf(raw());
+    // This week (from Nov 8): Juniper's row starting Tuesday Nov 10 is in it, its Nov 3 row before it isn't.
+    const thisWeek = (await weeks('?weeks=1', work)).usage;
+    expect(thisWeek.map((u) => [u.account, u.week])).toEqual([
+      ['9c3e6a1f0b7d2c44', '2026-11-10'],
+      ['4b1d9e0c7a2f5e81', '2026-11-08'],
+    ]);
+    work.$client.close();
+  });
+
+  test('a usage row with no start, as an older export\'s, follows its week', async () => {
+    const old = raw();
+    for (const row of old.totals.usage) delete row.start;
+    const older = dbOf(old);
+    // Its week date names a Period week: Kestrel's Sunday rows; Juniper's Tuesday dates name none.
+    expect((await weeks('?weeks=1', older)).usage.map((u) => u.week)).toEqual(['2026-11-08']);
+    expect((await weeks('?weeks=2', older)).usage.map((u) => u.week)).toEqual(['2026-11-08', '2026-11-01']);
+    older.$client.close();
   });
 
   test("accounts names the accounts of the usage rows it lists, which follow no path filter", async () => {

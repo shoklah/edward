@@ -128,8 +128,6 @@ else {
         { tasks: sum.tasks, fix_rounds: sum.fixRounds, stops: sum.stops, later_fixes: sum.laterFixes },
         { tasks: week.tasks, fix_rounds: week.fix_rounds, stops: week.stops, later_fixes: week.later_fixes },
       ) ||
-      sum.fablePoints !== (week.fable_points ?? null) ||
-      sum.allPoints !== (week.all_points ?? null) ||
       sum.minutesPerRun !== (week.minutes_per_run ?? null) ||
       cents(sum.cost ?? 0) !== cents(week.cost ?? 0)
     );

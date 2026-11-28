@@ -75,6 +75,9 @@ export const isNamed = (accounts: AccountsView) => accounts.named && accounts.ac
 /** A usage limit: all models, or Fable. */
 export type Limit = 'all' | 'fable';
 
+/** A limit's name where an account's usage lines or columns list it: "All models" or "Fable". */
+export const limitLabel = (limit: Limit) => (limit === 'all' ? 'All models' : 'Fable');
+
 /** One usage value a view shows: an account (the `index`-th of `listedAccounts`) and a limit, whether accounts are
  * named, and its value `of` a unit's or total's estimates (the dash's null when it has no part on the account). */
 export type UsageEntry = {

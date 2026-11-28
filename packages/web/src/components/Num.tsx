@@ -124,7 +124,7 @@ export function Lines({
 /**
  * `Lines`' form for a plain in-panel table (Home's "This week", Weeks' Usage estimates): an item's rows, one per line,
  * its name a row header (`scope="row"`, as `Lines`') spanning them; `line(i)` gives a line's cells, its own `<th scope="row">` first. With no
- * lines, `none` across the `span` columns a line takes.
+ * lines, `none` across the `span` columns a line takes. `className` restyles the name's cell, to its table's cell padding.
  */
 export function PlainLines({
   name,
@@ -132,18 +132,24 @@ export function PlainLines({
   line,
   none = '',
   span,
+  className,
 }: {
   name: ReactNode;
   lines: number;
   line: (i: number) => ReactNode;
   none?: string;
   span: number;
+  className?: string;
 }) {
   const rows = Math.max(1, lines);
   return Array.from({ length: rows }, (_, i) => (
     <tr key={i}>
       {i === 0 && (
-        <th scope="row" rowSpan={rows} className="py-0.5 pr-3 text-left align-top font-normal whitespace-nowrap">
+        <th
+          scope="row"
+          rowSpan={rows}
+          className={cn('py-0.5 pr-3 text-left align-top font-normal whitespace-nowrap', className)}
+        >
           {name}
         </th>
       )}

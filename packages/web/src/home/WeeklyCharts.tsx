@@ -204,6 +204,11 @@ export function Chart({ title, option, height }: { title: string; option: object
 const usageHeader = ({ account, limit, named }: UsageEntry) =>
   named ? `${account.label}, ${limit === 'all' ? 'all models' : 'Fable'} (%)` : limit === 'all' ? 'All models (%)' : 'Fable (%)';
 
+/** An account's usage chart's title: "All-models usage by week (%)" while accounts aren't named, else
+ * "<label>, all-models usage by week (%)"; Home's and Weeks' alike. */
+export const usageChartTitle = ({ account, named }: UsageEntry) =>
+  named ? `${account.label}, all-models usage by week (%)` : 'All-models usage by week (%)';
+
 /** Every charted number, a row per week, so no value depends on telling colors apart. */
 function ChartsTable({ charts, accounts }: { charts: Charts; accounts: AccountsView }) {
   const usage = usageEntries(accounts);
@@ -286,11 +291,11 @@ export function WeeklyCharts({
       <div className="grid gap-3 lg:grid-cols-2">
         {usageEntries(accounts)
           .filter((entry) => entry.limit === 'all')
-          .map(({ account, index, named, of }) => (
+          .map((entry) => (
             <Chart
-              key={index}
-              title={named ? `${account.label}, all-models usage by week (%)` : 'All-models usage by week (%)'}
-              option={singleBars(charts.weeks, 'All models', charts.estimates.map((e) => of(e.byAccount)), {
+              key={entry.index}
+              title={usageChartTitle(entry)}
+              option={singleBars(charts.weeks, 'All models', charts.estimates.map((e) => entry.of(e.byAccount)), {
                 format: formatUsagePercent,
               })}
               height={260}

@@ -67,8 +67,6 @@ export function emptyWeek(): WeekRow {
     findings: { critical: 0, important: 0, minor: 0, unneeded: 0 },
     fixRounds: 0,
     stops: 0,
-    fablePoints: null,
-    allPoints: null,
     cost: null,
     estimates: estimateSum([], []),
     minutesPerRun: null,
@@ -79,11 +77,9 @@ export function emptyWeek(): WeekRow {
 /**
  * Per week start date, over the runs with a date, as the reporter's week_rows: `runs`, the runs by path; `tasks`,
  * `fixRounds` and `stops`, the sums of the records' (a missing one 0); `findings`, the sum of the runs'
- * final_findings; `fablePoints` and `allPoints`, the sums of the runs' known points, null when none has them; `cost`,
- * the sum of the runs' costs (RunFacts.cost), null when no run of the week has one; `estimates`, the usage estimates of
- * the runs and the given sessions, each in its week (unitWeeks), per account of `accounts`, so a week with sessions
- * alone has a row;
- * `minutesPerRun`, the median of the runs' known minutes; `laterFixes`, the runs' later fix commits.
+ * final_findings; `cost`, the sum of the runs' costs (RunFacts.cost), null when no run of the week has one;
+ * `estimates`, the usage estimates of the runs and the given sessions, each in its week (unitWeeks), per account of
+ * `accounts`, so a week with sessions alone has a row; `minutesPerRun`, the median of the runs' known minutes; `laterFixes`, the runs' later fix commits.
  */
 export function weekSums(
   runs: RunEntry[],
@@ -104,8 +100,6 @@ export function weekSums(
     for (const key of ['critical', 'important', 'minor', 'unneeded'] as const) {
       sum.findings[key] += run.final_findings?.[key] ?? 0;
     }
-    sum.fablePoints = addKnown(sum.fablePoints, run.fable_points);
-    sum.allPoints = addKnown(sum.allPoints, run.all_points);
     sum.cost = addKnown(sum.cost, facts.cost);
     sum.laterFixes += run.later_fixes?.length ?? 0;
     if (!minutes.has(week)) minutes.set(week, []);

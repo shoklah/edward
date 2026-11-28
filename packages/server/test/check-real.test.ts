@@ -350,6 +350,18 @@ describe('check:real', () => {
     );
   });
 
+  test("check:real doesn't compare a week's points", () => {
+    const report = fixture('report-full');
+    const week = report.totals.weeks.find((w: { week: string }) => w.week === '2026-11-01');
+    week.fable_points = (week.fable_points ?? 0) + 1;
+    week.all_points = (week.all_points ?? 0) + 1;
+    const dir = mkdtempSync(join(tmpdir(), 'cwd check real '));
+    dirs.push(dir);
+    const file = join(dir, 'report points.json');
+    writeFileSync(file, JSON.stringify(report));
+    expect(checkReal(['cat', file]).stdout).toContain('\nweeks: 4 compared, 0 differ\nusage: 4 compared, 0 differ\n');
+  });
+
   test('check:real reports a differing week', () => {
     const report = fixture('report-full');
     const week = report.totals.weeks.find((w: { week: string }) => w.week === '2026-11-01');
