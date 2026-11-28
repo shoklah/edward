@@ -20,6 +20,7 @@ import { stagesOf, strengthsOf, unitsOf } from './flow.ts';
 import { RunFlow } from './RunFlow.tsx';
 import { StepDetail } from './StepDetail.tsx';
 import { StrengthsTable } from './StrengthsTable.tsx';
+import { usageFacts } from './RunsTable.tsx';
 import {
   capitalize,
   countName,
@@ -285,8 +286,7 @@ function Header({ run }: { run: RunPageResponse }) {
     ['Path', <Text value={pathLabel(facts.path)} />],
     ['Stage', <Text value={facts.stage} />],
     ['Time', <Num value={facts.minutes} format={formatMinutes} />],
-    ['All-models usage', <Num value={facts.allPct} format={formatUsagePercent} />],
-    ['Fable usage', <Num value={facts.fablePct} format={formatUsagePercent} />],
+    ...usageFacts(run, facts.pcts, (value) => <Num value={value} format={formatUsagePercent} />),
     ['Tasks', <Num value={facts.tasks} />],
     ['Findings', <Num value={foundFindings(facts)} />],
     ['Closed', <Num value={closedFindings(facts)} />],

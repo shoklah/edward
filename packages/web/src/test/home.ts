@@ -1,5 +1,5 @@
 import type { DiagramStep, HomeResponse, StepKind, Usage, UsageRow, WeekNumbers } from '@cwd/shared';
-import { NO_ACCOUNT } from './runs.ts';
+import { JUNIPER, KESTREL, NO_ACCOUNT, TWO_ACCOUNTS } from './runs.ts';
 
 // Invented home screens for the home stories: a full one, as in the approved mockup, and an empty one.
 
@@ -148,7 +148,7 @@ export const fullHome: HomeResponse = {
       sessionId: null,
       findings: { total: 6, actedOn: 5, notActedOn: 1, open: 0 },
       minutes: 130,
-      allPct: 1.12,
+      pcts: [{ account: null, all: 1.12, fable: 0.6 }],
     },
     {
       at: '2026-11-12T10:10:00.000Z',
@@ -162,7 +162,7 @@ export const fullHome: HomeResponse = {
       sessionId: '3f9a0c1e-5b7d-4e2f-8a6c-9d0b1e2f3a4b',
       findings: null,
       minutes: null,
-      allPct: null,
+      pcts: [],
     },
     {
       at: '2026-11-12T09:55:00.000Z',
@@ -176,7 +176,7 @@ export const fullHome: HomeResponse = {
       sessionId: null,
       findings: null,
       minutes: null,
-      allPct: null,
+      pcts: [],
     },
     {
       at: '2026-11-12T08:30:00.000Z',
@@ -190,7 +190,7 @@ export const fullHome: HomeResponse = {
       sessionId: null,
       findings: { total: 1, actedOn: 1, notActedOn: 0, open: 0 },
       minutes: 25,
-      allPct: null,
+      pcts: [{ account: null, all: null, fable: null }],
     },
   ],
   coverageFrom: '2026-10-05T09:30:00Z',
@@ -229,5 +229,20 @@ export const warnedDiagram: HomeResponse['diagram'] = {
     step('task_review', 11, 9, 8, 2),
     step('simplify', 2, 6, 6),
     step('final_review', 2, 5, 4, 1),
+  ],
+};
+
+/** Two accounts: the finished run on both, Juniper with no Fable limit. */
+export const homeTwoAccounts: HomeResponse = {
+  ...fullHome,
+  ...TWO_ACCOUNTS,
+  feed: [
+    {
+      ...fullHome.feed[0],
+      pcts: [
+        { account: KESTREL, all: 0.9, fable: 0.48 },
+        { account: JUNIPER, all: 0.22, fable: null },
+      ],
+    },
   ],
 };

@@ -5,7 +5,7 @@ import { parseTime, type StatusResponse } from '@cwd/shared';
 import { formatDayTime, LATER_FIXES_TERM, WARNING_INK } from '../lib/format.ts';
 import { mockApi } from '../test/mock-api.ts';
 import { cells, expectNoJoined } from '../test/table.ts';
-import { fullRun, oldRun, planRun, runAlone, runBeforeSteps, runFull, runHandedOff, runSmall, runStopped, smallRun } from '../test/runs.ts';
+import { fullRun, oldRun, planRun, runAlone, runBeforeSteps, runFull, runHandedOff, runSmall, runStopped, runTwoAccounts, smallRun } from '../test/runs.ts';
 import { RunPage } from './RunPage.tsx';
 
 const meta = { component: RunPage, args: { runKey: fullRun.key } } satisfies Meta<typeof RunPage>;
@@ -552,5 +552,23 @@ export const LeftForLaterFollows: Story = {
       ['Deferred', "Test name doesn't say what it checks", 'Task 1'],
     ]);
     await expect(within(step).queryByText('Later fixes')).toBeNull();
+  },
+};
+
+/** Two accounts: the header's usage facts per account, all models then Fable, none for Juniper's Fable (no limit). */
+export const TwoAccounts: Story = {
+  beforeEach: () => {
+    mockApi({ '/api/status': status, [`/api/runs/${fullRun.key}`]: runTwoAccounts });
+  },
+  play: async ({ canvas, canvasElement }) => {
+    await canvas.findByRole('heading', { name: fullRun.headline!, level: 1 });
+    const header = pairs(canvasElement.querySelector('dl')!);
+    const time = header.findIndex(([term]) => term === 'Time');
+    await expect(header.slice(time + 1, time + 4)).toEqual([
+      ['Kestrel, all models', '0.6%'],
+      ['Kestrel, Fable', '0.3%'],
+      ['Juniper, all models', '0.2%'],
+    ]);
+    await expect(header[time + 4][0]).toBe('Tasks');
   },
 };

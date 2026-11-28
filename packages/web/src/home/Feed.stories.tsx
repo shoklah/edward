@@ -2,12 +2,13 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor, within } from 'storybook/test';
 import type { HomeResponse, StatusResponse } from '@cwd/shared';
 import { useLiveQuery } from '../api.ts';
-import { emptyHome, fullHome } from '../test/home.ts';
+import { emptyHome, fullHome, homeTwoAccounts } from '../test/home.ts';
+import { NO_ACCOUNT } from '../test/runs.ts';
 import { viewingStatus } from '../test/account.ts';
 import { mockApi } from '../test/mock-api.ts';
 import { Feed } from './Feed.tsx';
 
-const meta = { component: Feed } satisfies Meta<typeof Feed>;
+const meta = { component: Feed, args: { items: [], accounts: NO_ACCOUNT } } satisfies Meta<typeof Feed>;
 export default meta;
 type Story = StoryObj<typeof meta>;
 
@@ -173,7 +174,7 @@ export const LogPrefix: Story = {
 
 /** A finished run whose usage, time and findings aren't known: each a dash read out as not known, never 0. */
 export const Unknowns: Story = {
-  args: { items: [{ ...fullHome.feed[0], findings: null, minutes: null, allPct: null }] },
+  args: { items: [{ ...fullHome.feed[0], findings: null, minutes: null, pcts: [{ account: null, all: null, fable: null }] }] },
   play: async ({ canvas }) => {
     await expect(facts(canvas.getByRole('listitem'))).toEqual([
       ['Findings', '–not known'],
@@ -198,7 +199,7 @@ export const MarkAllSeen: Story = {
   // The page's way of feeding the list: the live home query.
   render: function Render() {
     const home = useLiveQuery<HomeResponse>('/api/home');
-    return <Feed items={home.data?.feed ?? []} />;
+    return <Feed items={home.data?.feed ?? []} accounts={home.data ?? NO_ACCOUNT} />;
   },
   play: async ({ canvas, userEvent }) => {
     await expect(await canvas.findAllByRole('listitem')).toHaveLength(4);
@@ -227,5 +228,16 @@ export const Viewing: Story = {
   play: async ({ canvas }) => {
     await expect(canvas.getAllByRole('listitem')).toHaveLength(4);
     await waitFor(() => expect(canvas.queryByRole('button', { name: 'Mark all seen' })).toBeNull());
+  },
+};
+
+/** Two accounts: a finished run's usage, one pair per account it used, named by the account's label. */
+export const TwoAccounts: Story = {
+  args: { items: homeTwoAccounts.feed, accounts: homeTwoAccounts },
+  play: async ({ canvas }) => {
+    await expect(facts(canvas.getByRole('listitem')).slice(4)).toEqual([
+      ['Kestrel', '0.9%'],
+      ['Juniper', '0.2%'],
+    ]);
   },
 };

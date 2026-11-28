@@ -143,6 +143,28 @@ export const workNoGoals: WorkResponse = {
 /** The filters match no change, though the data has goals. */
 export const workFilteredEmpty: WorkResponse = { ...NO_ACCOUNT, goals: [], looseSessions: 0, anyGoal: true, goalOptions, hidden: 0 };
 
+/** Two accounts: the first goal on both, the second on Juniper alone, No goal on neither. */
+export const workTwoAccounts: WorkResponse = {
+  ...workFull,
+  ...TWO_ACCOUNTS,
+  goals: [
+    {
+      ...syncGoal,
+      estimates: {
+        all: null,
+        fable: null,
+        byAccount: [
+          { account: KESTREL, all: 3.2, fable: 2.1 },
+          { account: JUNIPER, all: 1.87, fable: null },
+        ],
+        notEstimated: 1,
+      },
+    },
+    { ...searchGoal, estimates: { all: null, fable: null, byAccount: [{ account: JUNIPER, all: 96.4, fable: null }], notEstimated: 0 } },
+    noGoal,
+  ],
+};
+
 /** Showing mode on: two changes in other projects left out. */
 export const workHidden: WorkResponse = { ...NO_ACCOUNT, goals: [searchGoal], looseSessions: 0, anyGoal: true, goalOptions, hidden: 2 };
 
@@ -416,6 +438,7 @@ export const twoAccountChanges: ChangeRow[] = [
 export const changeTwoAccounts: ChangeResponse = {
   ...changeFull,
   ...TWO_ACCOUNTS,
+  estimates: { all: null, fable: null, byAccount: twoAccountChanges[0].estimates.byAccount, notEstimated: 1 },
   sessions: [
     { ...syncSessions[0], pcts: [{ account: KESTREL, all: 0.48, fable: 0.31 }] },
     { ...syncSessions[1], pcts: [{ account: JUNIPER, all: 0.26, fable: null }] },

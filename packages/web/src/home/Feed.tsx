@@ -1,7 +1,8 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { cn } from 'cn';
 import { BrushCleaning } from 'lucide-react';
-import type { FeedItem } from '@cwd/shared';
+import type { ReactNode } from 'react';
+import type { AccountsView, FeedItem } from '@cwd/shared';
 import { markSeen, useStatus } from '../api.ts';
 import { Button } from '../components/ui/button.tsx';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../components/ui/tooltip.tsx';
@@ -11,12 +12,15 @@ import { RunLink } from '../components/RunLink.tsx';
 import { WarningText } from '../components/WarningText.tsx';
 import { Time } from '../layout/StatusBanner.tsx';
 import { formatMinutes, formatUsagePercent, pathLabel } from '../lib/format.ts';
+import { isNamed } from '../runs/RunsTable.tsx';
 
 /** An item (docs/design/2026-11-18-feed-items): a small muted caption, its status a swatch beside the word (the
  * warning orange or the finished green) and its time; then its message in medium weight, a warning's text or a finished
  * run's title opening the run; then its context, small and muted: a warning's run (its link, else its branch) or
- * session, then the project and path; then a run's facts as small labelled pairs on one wrapping row. */
-function Item({ item }: { item: FeedItem }) {
+ * session, then the project and path; then a run's facts as small labelled pairs on one wrapping row, its usage one
+ * pair per account it used ("All models" while accounts aren't named, else the account's label). */
+function Item({ item, accounts }: { item: FeedItem; accounts: AccountsView }) {
+  const named = isNamed(accounts);
   const warning = item.type === 'warning';
   const path = pathLabel(item.path);
   // A finished run's message, a warning's context.
@@ -59,7 +63,10 @@ function Item({ item }: { item: FeedItem }) {
             ['Acted on', <Num value={item.findings?.actedOn} />],
             ['Open', <Num value={item.findings?.open} />],
             ['Time', <Num value={item.minutes} format={formatMinutes} />],
-            ['All models', <Num value={item.allPct} format={formatUsagePercent} />],
+            ...item.pcts.map((part): [string, ReactNode] => [
+              named ? (accounts.accounts.find((account) => account.key === part.account)?.label ?? '') : 'All models',
+              <Num value={part.all} format={formatUsagePercent} />,
+            ]),
           ]}
         />
       )}
@@ -70,7 +77,7 @@ function Item({ item }: { item: FeedItem }) {
 /** What's new since the last look (finished runs, first-seen warnings), and "Mark all seen", an icon, to start again
  * from now, except while viewing another account, read-only; it shrinks to the column Home gives it, its list scrolling
  * in its own region. */
-export function Feed({ items }: { items: FeedItem[] }) {
+export function Feed({ items, accounts }: { items: FeedItem[]; accounts: AccountsView }) {
   const queryClient = useQueryClient();
   const viewing = useStatus().data?.account?.viewing;
   async function onMarkAllSeen() {
@@ -107,7 +114,7 @@ export function Feed({ items }: { items: FeedItem[] }) {
         >
           <ul className="flex flex-col gap-3">
             {items.map((item) => (
-              <Item key={`${item.type} ${item.at} ${item.runKey} ${item.sessionId} ${item.text}`} item={item} />
+              <Item key={`${item.type} ${item.at} ${item.runKey} ${item.sessionId} ${item.text}`} item={item} accounts={accounts} />
             ))}
           </ul>
         </div>

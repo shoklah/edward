@@ -331,6 +331,13 @@ export const runBeforeSteps: RunPageResponse = {
   phases: [],
 };
 
+/** The full run on two accounts: Kestrel's and Juniper's estimates, Juniper with no Fable limit. */
+export const runTwoAccounts: RunPageResponse = {
+  ...runFull,
+  ...TWO_ACCOUNTS,
+  facts: { ...fullRun, allPct: null, fablePct: null, pcts: runsTwoAccounts.runs[1].pcts },
+};
+
 /** The full run with a stop. */
 export const runStopped: RunPageResponse = { ...runFull, facts: { ...fullRun, stops: 1 } };
 

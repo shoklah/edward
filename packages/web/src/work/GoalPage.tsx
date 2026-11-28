@@ -23,7 +23,7 @@ function Facts({ goal }: { goal: GoalResponse }) {
     ['Runs', formatWhole(goal.runCount)],
     ['Sessions', formatWhole(goal.sessionCount)],
     ['Findings', goal.findings === null ? <Unknown backdrop /> : formatWhole(goal.findings)],
-    ...estimateFacts(goal.estimates),
+    ...estimateFacts(goal.estimates, goal),
   ];
   return <Pairs inline="over" backdrop className="gap-x-10 gap-y-3" pairs={pairs} />;
 }

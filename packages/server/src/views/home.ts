@@ -316,7 +316,7 @@ export function homeView(input: {
       sessionId: null,
       findings: facts.findings,
       minutes: facts.minutes,
-      allPct: facts.allPct,
+      pcts: facts.pcts,
     }));
   // With a scope, a hidden run's warnings and the warnings of a session in no shown root are left out.
   const sessionShown = sessionWarningShown(scope, input.sessions);
@@ -339,7 +339,7 @@ export function homeView(input: {
         ...showWarning(scope, w.text),
         findings: null,
         minutes: null,
-        allPct: null,
+        pcts: [],
       };
     });
 
@@ -361,7 +361,10 @@ export function homeView(input: {
     ...accountsView(
       accounts,
       unitAccounts([...input.runs, ...input.sessions]),
-      numbers.flatMap((n) => n.estimates.byAccount.map((part) => part.account)),
+      [
+        ...numbers.flatMap((n) => n.estimates.byAccount.map((part) => part.account)),
+        ...runItems.flatMap((item) => item.pcts.map((part) => part.account)),
+      ],
       scope,
     ),
     thisWeek: numbers[CHART_WEEKS - 1],

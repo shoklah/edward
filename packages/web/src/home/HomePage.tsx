@@ -29,7 +29,7 @@ export function HomePage() {
       {home.data && (
         // -my-1: the shell's content padding is 4 px deeper than the rail's margin.
         <div className="lg:sticky lg:top-3 lg:-my-1 lg:flex lg:max-h-[calc(100dvh-1.5rem)] lg:w-72 lg:flex-none lg:flex-col">
-          <Feed items={home.data.feed} />
+          <Feed items={home.data.feed} accounts={home.data} />
         </div>
       )}
     </div>

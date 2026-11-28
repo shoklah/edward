@@ -14,6 +14,7 @@ import {
   weekOf,
   type HomeResponse,
   type UsageRow,
+  unitPcts,
 } from '@cwd/shared';
 import { fixture, reportFixtures } from '../../shared/test/fixture.ts';
 import { createApp } from '../src/app.ts';
@@ -225,7 +226,7 @@ describe('the feed', () => {
       sessionId: null,
       findings: { total: 0, actedOn: 0, notActedOn: 0, open: 0 },
       minutes: 30,
-      allPct: 0.06,
+      pcts: [{ account: null, all: 0.06, fable: expect.anything() }],
     });
   });
 
@@ -502,13 +503,16 @@ describe('usage estimates', () => {
     expect(work.lastWeek.perRun).toEqual({ all: null, fable: null });
   });
 
-  test('a feed run carries its all-models estimate', async () => {
+  test('a feed run carries its estimates per account, each account named in the response', async () => {
     const db = dbWith(fixture('report-work'));
     setSeenAt(db, new Date(0));
-    const runs = (await home(db)).feed.filter((i) => i.type === 'run');
-    const byKey = new Map(listUnits(db, 'run').map((u) => [u.key, u.merged.all_pct ?? null]));
-    expect(runs.some((i) => i.allPct !== null)).toBe(true);
-    for (const item of runs) expect(item.allPct).toBe(byKey.get(item.runKey!));
+    const body = await home(db);
+    const runs = body.feed.filter((i) => i.type === 'run');
+    const byKey = new Map(listUnits(db, 'run').map((u) => [u.key, unitPcts(u.merged)]));
+    for (const item of runs) expect(item.pcts).toEqual(byKey.get(item.runKey!));
+    expect(runs.find((i) => i.runKey === '97d6367dec7d9739')?.pcts).toHaveLength(2);
+    const named = new Set(body.accounts.map((a) => a.key));
+    for (const item of runs) for (const part of item.pcts) expect(named.has(part.account)).toBe(true);
   });
 
   test('the charts have one estimate per week', async () => {

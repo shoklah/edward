@@ -4,7 +4,7 @@ import type { StatusResponse } from '@cwd/shared';
 import { mockApi } from '../test/mock-api.ts';
 import { HTML_TEXT, runsFull } from '../test/runs.ts';
 import { sessionsFull, twoRunSession } from '../test/sessions.ts';
-import { noGoal, searchGoal, syncGoal, workEmpty, workFilteredEmpty, workFull, workHidden, workNoGoals } from '../test/work.ts';
+import { noGoal, searchGoal, syncGoal, workEmpty, workFilteredEmpty, workFull, workHidden, workNoGoals, workTwoAccounts } from '../test/work.ts';
 import { WorkPage } from './WorkPage.tsx';
 
 const meta = { component: WorkPage } satisfies Meta<typeof WorkPage>;
@@ -240,5 +240,33 @@ export const OneSession: Story = {
     await expect(await canvas.findByText(`Session: ${twoRunSession.title}`)).toBeVisible();
     await expect(canvas.getByRole('button', { name: twoRunSession.title! })).toHaveAttribute('aria-expanded', 'true');
     await expect(canvas.getAllByRole('heading', { level: 1 }).map((h) => h.textContent)).toEqual(['Work']);
+  },
+};
+
+/** Two accounts: each section's totals hold a Kestrel and a Juniper pair, in columns every section shares, the dash
+ * under an account a goal didn't use, and the not-estimated marker once. */
+export const TwoAccounts: Story = {
+  ...DESKTOP,
+  beforeEach: () => {
+    mockApi({ '/api/status': status, [PROJECTS]: runsFull, [WORK]: workTwoAccounts });
+  },
+  play: async ({ canvas }) => {
+    const sync = await canvas.findByRole('region', { name: syncGoal.name! });
+    const search = canvas.getByRole('region', { name: searchGoal.name! });
+    const none = canvas.getByRole('region', { name: 'No goal' });
+    const terms = (section: HTMLElement) => [...section.querySelector('dl')!.querySelectorAll('dt')].map((dt) => dt.textContent);
+    const values = (section: HTMLElement) =>
+      [...section.querySelector('dl')!.querySelectorAll('dd')].map((dd) => dd.textContent);
+    for (const section of [sync, search, none]) {
+      await expect(terms(section)).toEqual(['Changes', 'Runs', 'Sessions', 'Kestrel', 'Juniper', 'Last activity']);
+    }
+    // The marker (its name read out) sits once, in the first account's total.
+    await expect(values(sync).slice(3, 5)).toEqual(['1 unit not estimated3.2%', '1.9%']);
+    await expect(values(search).slice(3, 5)).toEqual(['–not known', '96.4%']);
+    await expect(within(sync).getAllByText('1 unit not estimated')).toHaveLength(1);
+    const rights = (section: HTMLElement) =>
+      [...section.querySelector('dl')!.querySelectorAll('dd')].map((dd) => dd.getBoundingClientRect().right);
+    await expect(rights(search)).toEqual(rights(sync));
+    await expect(rights(none)).toEqual(rights(sync));
   },
 };

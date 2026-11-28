@@ -1,8 +1,9 @@
-import { useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import {
   closedFindings,
   foundFindings,
   parseTime,
+  type AccountName,
   type AccountPct,
   type AccountsView,
   type RunFacts,
@@ -61,16 +62,45 @@ const known = (value: number | null, format?: (n: number) => string) =>
   value === null ? null : <Num value={value} format={format} />;
 
 /** A unit's or total's estimates on one account, null when it has no part on it. */
-const pctOn = (parts: AccountPct[], account: string | null) => parts.find((p) => p.account === account) ?? null;
+export const pctOn = (parts: AccountPct[], account: string | null) => parts.find((p) => p.account === account) ?? null;
+
+/** The accounts usage is shown for: the response's, else (no account, an empty list or total) one unnamed account,
+ * so it reads as before accounts. */
+export const listedAccounts = (accounts: AccountsView): AccountName[] =>
+  accounts.accounts.length > 0 ? accounts.accounts : [{ key: null, label: '', fableLimit: null }];
+
+/** Whether usage is named by account: named accounts, and at least one to name. */
+export const isNamed = (accounts: AccountsView) => accounts.named && accounts.accounts.length > 0;
+
+/** A header's usage facts, of the estimates `parts` (a unit's or a total's), each value through `show`, one account
+ * after the other (`listedAccounts`): "All-models usage" and "Fable usage" while accounts aren't named, else
+ * "<label>, all models" and "<label>, Fable", no Fable fact for an account with no Fable limit; the change, goal and
+ * run pages' alike. */
+export function usageFacts(
+  accounts: AccountsView,
+  parts: AccountPct[],
+  show: (value: number | null) => ReactNode,
+): [string, ReactNode][] {
+  const named = isNamed(accounts);
+  return listedAccounts(accounts).flatMap((account) => {
+    const part = pctOn(parts, account.key);
+    const facts: [string, ReactNode][] = [
+      [named ? `${account.label}, all models` : 'All-models usage', show(part?.all ?? null)],
+    ];
+    if (account.fableLimit !== false) {
+      facts.push([named ? `${account.label}, Fable` : 'Fable usage', show(part?.fable ?? null)]);
+    }
+    return facts;
+  });
+}
 
 /** A list's usage columns, one per account of `accounts`, folded when narrow, of the estimates `get` reads: "All models
  * (%)" while accounts aren't named, else "<label> (%)", a row's cell the dash under an account it has no part on; with no
  * accounts (an empty list), one unnamed "All models (%)" column, so an empty list reads as before accounts; the Runs,
  * Sessions and Changes lists' and a change's or goal's sessions' alike. */
 export function usageColumns<T>(accounts: AccountsView, get: (row: T) => AccountPct[]): ListColumn<T>[] {
-  const named = accounts.named && accounts.accounts.length > 0;
-  const listed = accounts.accounts.length > 0 ? accounts.accounts : [{ key: null, label: '', fableLimit: null }];
-  return listed.map((account, i) => {
+  const named = isNamed(accounts);
+  return listedAccounts(accounts).map((account, i) => {
     const value = (row: T) => pctOn(get(row), account.key)?.all ?? null;
     return {
       id: `usage-${i}`,

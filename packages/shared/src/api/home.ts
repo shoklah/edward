@@ -1,4 +1,4 @@
-import type { Estimates, FindingSplit } from '../facts.ts';
+import type { AccountPct, Estimates, FindingSplit } from '../facts.ts';
 import type { AccountsView } from '../projects.ts';
 import type { Path, StepKind } from '../report.ts';
 
@@ -33,7 +33,8 @@ export type FeedItem = {
   sessionId: string | null;
   findings: FindingSplit | null;
   minutes: number | null;
-  allPct: number | null;
+  /** A finished run's usage estimates per account; none for a warning. */
+  pcts: AccountPct[];
 };
 
 /**

@@ -12,6 +12,7 @@ import { Button } from '../components/ui/button.tsx';
 import { Time } from '../layout/StatusBanner.tsx';
 import { formatWhole, hiddenLabel, looseSessionsLabel, notEstimatedLabel } from '../lib/format.ts';
 import { ListFilters, RunsPage, listPath, useProjects } from '../runs/RunsPage.tsx';
+import { isNamed, listedAccounts, pctOn } from '../runs/RunsTable.tsx';
 import { SessionsPage } from '../sessions/SessionsPage.tsx';
 import { ChangesTable } from './ChangesTable.tsx';
 import { backdropUsage } from './ChangePage.tsx';
@@ -25,16 +26,18 @@ const VIEWS: { view: WorkView | undefined; label: string }[] = [
   { view: 'sessions', label: 'Sessions' },
 ];
 
-/** A section title row's totals' columns from `sm`, shared by every section so the totals line up down the page. */
-const TOTAL_WIDTHS = ['sm:w-26', 'sm:w-20', 'sm:w-26', 'sm:w-34', 'sm:w-52'];
+/** A section title row's totals' columns from `sm` (Changes, Runs, Sessions, one per account, Last activity), shared
+ * by every section so the totals line up down the page. */
+const TOTAL_WIDTHS = (accounts: number) => ['sm:w-26', 'sm:w-20', 'sm:w-26', ...Array(accounts).fill('sm:w-34'), 'sm:w-52'];
 
-/** A goal section's all-models sum, the dash when none is known, after the not-estimated marker when it left units
- * out: an icon in primary ink (the row sits on the backdrop) whose tooltip and name count them. */
-function GoalUsage({ estimates }: { estimates: GoalSection['estimates'] }) {
+/** A goal section's all-models sum on one account, the dash when none is known, after the not-estimated marker when
+ * `notEstimated` counts units left out: an icon in primary ink (the row sits on the backdrop) whose tooltip and name
+ * count them. */
+function GoalUsage({ value, notEstimated }: { value: number | null; notEstimated: number }) {
   return (
     <span className="inline-flex items-center gap-1.5">
-      {estimates.notEstimated > 0 && <IconTerm icon={CircleAlert} label={notEstimatedLabel(estimates.notEstimated)} />}
-      {backdropUsage(estimates.all)}
+      {notEstimated > 0 && <IconTerm icon={CircleAlert} label={notEstimatedLabel(notEstimated)} />}
+      {backdropUsage(value)}
     </span>
   );
 }
@@ -59,18 +62,26 @@ function GoalRows({ goal, accounts }: { goal: GoalSection; accounts: AccountsVie
       />
     </span>
   );
+  // One total per account of the page, the section's not-estimated marker on the first.
+  const usage = listedAccounts(accounts).map((account, i): [string, ReactNode] => [
+    isNamed(accounts) ? account.label : 'All models',
+    <GoalUsage
+      value={pctOn(goal.estimates.byAccount, account.key)?.all ?? null}
+      notEstimated={i === 0 ? goal.estimates.notEstimated : 0}
+    />,
+  ]);
   return (
     <Section
       title={title}
       aside={
         <Pairs
           inline="columns"
-          widths={TOTAL_WIDTHS}
+          widths={TOTAL_WIDTHS(usage.length)}
           pairs={[
             ['Changes', formatWhole(goal.changes)],
             ['Runs', formatWhole(goal.runs)],
             ['Sessions', formatWhole(goal.sessions)],
-            ['All models', <GoalUsage estimates={goal.estimates} />],
+            ...usage,
             ['Last activity', goal.lastActivity ? <Time iso={goal.lastActivity} /> : <Unknown backdrop />],
           ]}
         />
