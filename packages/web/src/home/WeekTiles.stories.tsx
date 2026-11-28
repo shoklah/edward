@@ -168,12 +168,12 @@ export const TwoAccounts: Story = {
       ['Juniper', 'All models', '0.4', '0.2'],
     ]);
     for (const table of [usage, perRun]) {
-      const groups = [...table.querySelectorAll('th[scope="rowgroup"]')];
-      await expect(groups.map((th) => [th.textContent, th.getAttribute('rowspan')])).toEqual([
-        ['Kestrel', '2'],
-        ['Juniper', '1'],
+      const groups = [...table.querySelectorAll('tbody th[rowspan]')];
+      await expect(groups.map((th) => [th.textContent, th.getAttribute('scope'), th.getAttribute('rowspan')])).toEqual([
+        ['Kestrel', 'row', '2'],
+        ['Juniper', 'row', '1'],
       ]);
-      await expect([...table.querySelectorAll('tbody th[scope="row"]')].map((th) => th.textContent)).toEqual(
+      await expect([...table.querySelectorAll('tbody th[scope="row"]:not([rowspan])')].map((th) => th.textContent)).toEqual(
         table === usage ? ['All models', 'Fable', 'All models', 'Not estimated'] : ['All models', 'Fable', 'All models'],
       );
       await expectNoJoined(table);

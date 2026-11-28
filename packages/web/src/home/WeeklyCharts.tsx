@@ -5,7 +5,7 @@ import { resolveVars, useDark, useFontLoaded } from '../lib/theme.ts';
 import { NUM, Num } from '../components/Num.tsx';
 import { Details, Line, Panel } from '../components/Panel.tsx';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../components/ui/table.tsx';
-import { isNamed, listedAccounts, pctOn } from '../runs/RunsTable.tsx';
+import { usageEntries, type UsageEntry } from '../runs/RunsTable.tsx';
 
 type Charts = HomeResponse['charts'];
 
@@ -199,34 +199,14 @@ export function Chart({ title, option, height }: { title: string; option: object
   );
 }
 
-/** A usage column of the table view: its header and its value of a week's estimates. */
-type UsageColumn = { header: string; value: (estimates: Charts['estimates'][number]) => number | null };
-
-/** The table view's usage columns, one account after the other (`listedAccounts`): its all models, then its Fable
- * unless it has no Fable limit, "All models (%)" and "Fable (%)" while accounts aren't named, else "<label>, all models
- * (%)" and "<label>, Fable (%)". */
-function usageColumnsOf(accounts: AccountsView): UsageColumn[] {
-  const named = isNamed(accounts);
-  return listedAccounts(accounts).flatMap((account) => {
-    const columns: UsageColumn[] = [
-      {
-        header: named ? `${account.label}, all models (%)` : 'All models (%)',
-        value: (e) => pctOn(e.byAccount, account.key)?.all ?? null,
-      },
-    ];
-    if (account.fableLimit !== false) {
-      columns.push({
-        header: named ? `${account.label}, Fable (%)` : 'Fable (%)',
-        value: (e) => pctOn(e.byAccount, account.key)?.fable ?? null,
-      });
-    }
-    return columns;
-  });
-}
+/** A usage column's header in the table view: "All models (%)" and "Fable (%)" while accounts aren't named, else
+ * "<label>, all models (%)" and "<label>, Fable (%)". */
+const usageHeader = ({ account, limit, named }: UsageEntry) =>
+  named ? `${account.label}, ${limit === 'all' ? 'all models' : 'Fable'} (%)` : limit === 'all' ? 'All models (%)' : 'Fable (%)';
 
 /** Every charted number, a row per week, so no value depends on telling colors apart. */
 function ChartsTable({ charts, accounts }: { charts: Charts; accounts: AccountsView }) {
-  const usage = usageColumnsOf(accounts);
+  const usage = usageEntries(accounts);
   return (
     <Details summary="The charts as a table">
       <Table containerProps={{ tabIndex: 0, role: 'region', 'aria-label': 'The charts as a table' }}>
@@ -238,9 +218,9 @@ function ChartsTable({ charts, accounts }: { charts: Charts; accounts: AccountsV
                 {STEP_LABELS[kind]} findings
               </TableHead>
             ))}
-            {usage.map(({ header }) => (
-              <TableHead key={header} className={NUM}>
-                {header}
+            {usage.map((entry) => (
+              <TableHead key={`${entry.index}-${entry.limit}`} className={NUM}>
+                {usageHeader(entry)}
               </TableHead>
             ))}
             <TableHead className={NUM}>Not estimated</TableHead>
@@ -256,9 +236,9 @@ function ChartsTable({ charts, accounts }: { charts: Charts; accounts: AccountsV
                   <Num value={charts.findingsByStep[kind][i]} />
                 </TableCell>
               ))}
-              {usage.map(({ header, value }) => (
-                <TableCell key={header} className={NUM}>
-                  <Num value={value(charts.estimates[i])} format={formatUsage} />
+              {usage.map(({ index, limit, of }) => (
+                <TableCell key={`${index}-${limit}`} className={NUM}>
+                  <Num value={of(charts.estimates[i].byAccount)} format={formatUsage} />
                 </TableCell>
               ))}
               <TableCell className={NUM}>
@@ -288,7 +268,7 @@ export function CoverageNote({ coverageFrom, firstWeek }: { coverageFrom: string
 /**
  * The weekly charts: findings by step, all-models usage and warnings over the charted weeks, with a note when the reporter's
  * coverage starts after the first of them (the earlier weeks hold only what was stored). The usage chart is drawn once
- * per account of `accounts` (`listedAccounts`), each on its own axis, named by its label while accounts are named. With
+ * per account of `accounts` (`usageEntries`), each on its own axis, named by its label while accounts are named. With
  * an odd number of charts, the last keeps its column's width, so every chart's weeks line up.
  */
 export function WeeklyCharts({
@@ -300,24 +280,22 @@ export function WeeklyCharts({
   coverageFrom: string | null;
   accounts: AccountsView;
 }) {
-  const named = isNamed(accounts);
   return (
     <section aria-label="Weekly charts" className="flex flex-col gap-3">
       <Chart title="Findings by week, by step" option={findingsOption(charts)} height={260} />
       <div className="grid gap-3 lg:grid-cols-2">
-        {listedAccounts(accounts).map((account) => (
-          <Chart
-            key={account.key ?? ''}
-            title={named ? `${account.label}, all-models usage by week (%)` : 'All-models usage by week (%)'}
-            option={singleBars(
-              charts.weeks,
-              'All models',
-              charts.estimates.map((e) => pctOn(e.byAccount, account.key)?.all ?? null),
-              { format: formatUsagePercent },
-            )}
-            height={260}
-          />
-        ))}
+        {usageEntries(accounts)
+          .filter((entry) => entry.limit === 'all')
+          .map(({ account, index, named, of }) => (
+            <Chart
+              key={index}
+              title={named ? `${account.label}, all-models usage by week (%)` : 'All-models usage by week (%)'}
+              option={singleBars(charts.weeks, 'All models', charts.estimates.map((e) => of(e.byAccount)), {
+                format: formatUsagePercent,
+              })}
+              height={260}
+            />
+          ))}
         <Chart title="Warnings by week" option={singleBars(charts.weeks, 'Warnings', charts.warnings)} height={260} />
       </div>
       <CoverageNote coverageFrom={coverageFrom} firstWeek={charts.weeks[0]} />

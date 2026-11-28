@@ -144,7 +144,7 @@ export const ItemLines: Story = {
   },
 };
 
-/** An item's lines in a plain table: its name a row group header spanning them, each line its own row header and
+/** An item's lines in a plain table: its name a row header spanning them, each line its own row header and
  * cells; with no lines, the `none` word across `span` columns. */
 export const PlainItemLines: Story = {
   render: () => (
@@ -172,7 +172,8 @@ export const PlainItemLines: Story = {
       ['Fable', '1.2'],
       ['Juniper', 'No weeks'],
     ]);
-    const [kestrel, juniper] = canvasElement.querySelectorAll('th[scope="rowgroup"]');
+    const [kestrel, juniper] = canvasElement.querySelectorAll('th[rowspan]');
+    await expect(kestrel).toHaveAttribute('scope', 'row');
     await expect(kestrel).toHaveAttribute('rowspan', '2');
     await expect(kestrel).toHaveClass('align-top');
     await expect(juniper).toHaveAttribute('rowspan', '1');

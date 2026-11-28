@@ -72,8 +72,37 @@ export const listedAccounts = (accounts: AccountsView): AccountName[] =>
 /** Whether usage is named by account: named accounts, and at least one to name. */
 export const isNamed = (accounts: AccountsView) => accounts.named && accounts.accounts.length > 0;
 
+/** A usage limit: all models, or Fable. */
+export type Limit = 'all' | 'fable';
+
+/** One usage value a view shows: an account (the `index`-th of `listedAccounts`) and a limit, whether accounts are
+ * named, and its value `of` a unit's or total's estimates (the dash's null when it has no part on the account). */
+export type UsageEntry = {
+  account: AccountName;
+  index: number;
+  limit: Limit;
+  named: boolean;
+  of: (parts: AccountPct[]) => number | null;
+};
+
+/** The usage values shown for `accounts`, one account after the other (`listedAccounts`): its all models, then its
+ * Fable unless it has no Fable limit; every usage fact, column, line and chart is made from them, each caller naming
+ * them its own way. */
+export function usageEntries(accounts: AccountsView): UsageEntry[] {
+  const named = isNamed(accounts);
+  return listedAccounts(accounts).flatMap((account, index) =>
+    (account.fableLimit === false ? (['all'] as const) : (['all', 'fable'] as const)).map((limit) => ({
+      account,
+      index,
+      limit,
+      named,
+      of: (parts: AccountPct[]) => pctOn(parts, account.key)?.[limit] ?? null,
+    })),
+  );
+}
+
 /** A header's usage facts, of the estimates `parts` (a unit's or a total's), each value through `show`, one account
- * after the other (`listedAccounts`): "All-models usage" and "Fable usage" while accounts aren't named, else
+ * after the other (`usageEntries`): "All-models usage" and "Fable usage" while accounts aren't named, else
  * "<label>, all models" and "<label>, Fable", no Fable fact for an account with no Fable limit; the change, goal and
  * run pages' alike. */
 export function usageFacts(
@@ -81,17 +110,10 @@ export function usageFacts(
   parts: AccountPct[],
   show: (value: number | null) => ReactNode,
 ): [string, ReactNode][] {
-  const named = isNamed(accounts);
-  return listedAccounts(accounts).flatMap((account) => {
-    const part = pctOn(parts, account.key);
-    const facts: [string, ReactNode][] = [
-      [named ? `${account.label}, all models` : 'All-models usage', show(part?.all ?? null)],
-    ];
-    if (account.fableLimit !== false) {
-      facts.push([named ? `${account.label}, Fable` : 'Fable usage', show(part?.fable ?? null)]);
-    }
-    return facts;
-  });
+  return usageEntries(accounts).map(({ account, limit, named, of }) => [
+    named ? `${account.label}, ${limit === 'all' ? 'all models' : 'Fable'}` : limit === 'all' ? 'All-models usage' : 'Fable usage',
+    show(of(parts)),
+  ]);
 }
 
 /** A list's usage columns, one per account of `accounts`, folded when narrow, of the estimates `get` reads: "All models
@@ -99,29 +121,30 @@ export function usageFacts(
  * accounts (an empty list), one unnamed "All models (%)" column, so an empty list reads as before accounts; the Runs,
  * Sessions and Changes lists' and a change's or goal's sessions' alike. */
 export function usageColumns<T>(accounts: AccountsView, get: (row: T) => AccountPct[]): ListColumn<T>[] {
-  const named = isNamed(accounts);
-  return listedAccounts(accounts).map((account, i) => {
-    const value = (row: T) => pctOn(get(row), account.key)?.all ?? null;
-    return {
-      id: `usage-${i}`,
-      header: named ? `${account.label} (%)` : 'All models (%)',
-      num: true,
-      fold: true,
-      value,
-      cell: (row) => <Num value={value(row)} format={formatUsage} />,
-    };
-  });
+  return usageEntries(accounts)
+    .filter((entry) => entry.limit === 'all')
+    .map(({ account, index, named, of }) => {
+      const value = (row: T) => of(get(row));
+      return {
+        id: `usage-${index}`,
+        header: named ? `${account.label} (%)` : 'All models (%)',
+        num: true,
+        fold: true,
+        value,
+        cell: (row) => <Num value={value(row)} format={formatUsage} />,
+      };
+    });
 }
 
 /** A unit's Fable usage facts, an opened row's first, one per account of `accounts` with a Fable limit, of the
  * estimates `get` reads: "Fable (%)" while accounts aren't named, else "Fable, <label> (%)", each left out when not
  * known. */
 export function fableFacts<T>(accounts: AccountsView, get: (row: T) => AccountPct[]): ListFact<T>[] {
-  return accounts.accounts
-    .filter((account) => account.fableLimit !== false)
-    .map((account) => [
-      accounts.named ? `Fable, ${account.label} (%)` : 'Fable (%)',
-      (row) => known(pctOn(get(row), account.key)?.fable ?? null, formatUsage),
+  return usageEntries(accounts)
+    .filter((entry) => entry.limit === 'fable')
+    .map(({ account, named, of }) => [
+      named ? `Fable, ${account.label} (%)` : 'Fable (%)',
+      (row) => known(of(get(row)), formatUsage),
     ]);
 }
 
