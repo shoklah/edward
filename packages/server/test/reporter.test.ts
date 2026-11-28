@@ -144,7 +144,7 @@ describe('importOnce', () => {
       at: AT,
       totals: fixture('report-full').totals,
       categories: null,
-      accounts: null,
+      accounts: fixture('report-full').accounts,
     });
     expect(listUnits(db, 'run')).toHaveLength(5);
   });

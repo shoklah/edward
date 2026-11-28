@@ -1,9 +1,9 @@
 import type { SessionRow, SessionsResponse } from '@cwd/shared';
-import { fullRun, smallRun } from './runs.ts';
+import { fullRun, NO_ACCOUNT, smallRun } from './runs.ts';
 
 // Invented answers of GET /api/sessions for the Sessions page's stories.
 
-export const sessionsEmpty: SessionsResponse = { sessions: [], hidden: 0, goalOptions: [] };
+export const sessionsEmpty: SessionsResponse = { ...NO_ACCOUNT, sessions: [], hidden: 0, goalOptions: [] };
 
 /** A session whose transcript holds two runs, with a /grill-me whose skill never loaded. */
 export const twoRunSession: SessionRow = {
@@ -18,6 +18,7 @@ export const twoRunSession: SessionRow = {
   models: [{ model: 'claude-opus-5-5', effort: 'medium' }],
   allPct: 0.08,
   fablePct: 0,
+  pcts: [{ account: null, all: 0.08, fable: 0 }],
   startup: true,
   warnings: 1,
   change: fullRun.change,
@@ -49,6 +50,7 @@ export const otherSession: SessionRow = {
   models: [{ model: 'claude-sonnet-5-5', effort: 'high' }],
   allPct: 0.01,
   fablePct: 0,
+  pcts: [{ account: null, all: 0.01, fable: 0 }],
   startup: false,
   warnings: 1,
   change: null,
@@ -70,6 +72,7 @@ export const quietSession: SessionRow = {
   models: [{ model: 'claude-opus-5-5', effort: 'high' }],
   allPct: 0.19,
   fablePct: 0.11,
+  pcts: [{ account: null, all: 0.19, fable: 0.11 }],
   startup: true,
   warnings: 0,
   change: null,
@@ -93,6 +96,7 @@ export const longSession: SessionRow = {
   models: [{ model: 'claude-opus-5-5', effort: 'medium' }],
   allPct: null,
   fablePct: null,
+  pcts: [{ account: null, all: null, fable: null }],
   startup: true,
   warnings: 0,
   change: null,
@@ -117,6 +121,7 @@ export const twoModelSession: SessionRow = {
   ],
   allPct: 0.03,
   fablePct: 0.02,
+  pcts: [{ account: null, all: 0.03, fable: 0.02 }],
   startup: null,
   warnings: 0,
   change: null,
@@ -126,6 +131,7 @@ export const twoModelSession: SessionRow = {
 };
 
 export const sessionsFull: SessionsResponse = {
+  ...NO_ACCOUNT,
   sessions: [twoRunSession, otherSession, quietSession, longSession, twoModelSession],
   hidden: 0,
   goalOptions: [fullRun.goal!],
@@ -133,6 +139,7 @@ export const sessionsFull: SessionsResponse = {
 
 /** Showing mode on: no session ID, and two sessions in other projects left out. */
 export const sessionsHidden: SessionsResponse = {
+  ...NO_ACCOUNT,
   sessions: [
     {
       ...twoRunSession,

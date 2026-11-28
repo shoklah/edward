@@ -1,3 +1,5 @@
+import type { AccountPct } from '../facts.ts';
+import type { AccountsView } from '../projects.ts';
 import type { Path } from '../report.ts';
 import type { FindingsQuery } from './findings.ts';
 
@@ -24,6 +26,7 @@ export type SessionRow = {
   models: { model: string; effort: string | null }[];
   allPct: number | null;
   fablePct: number | null;
+  pcts: AccountPct[];
   startup: boolean | null;
   warnings: number;
   change: { key: string; title: string } | null;
@@ -40,5 +43,9 @@ export type SessionRow = {
 };
 
 /** `GET /api/sessions`: the period's sessions that match the filters, newest start first, how many showing mode left
- * out, and the Goal select's options. */
-export type SessionsResponse = { sessions: SessionRow[]; hidden: number; goalOptions: { key: string; name: string }[] };
+ * out, the Goal select's options, and the accounts its sessions' estimates name. */
+export type SessionsResponse = AccountsView & {
+  sessions: SessionRow[];
+  hidden: number;
+  goalOptions: { key: string; name: string }[];
+};

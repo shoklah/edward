@@ -1,4 +1,5 @@
 import type { Estimates } from '../facts.ts';
+import type { AccountsView } from '../projects.ts';
 import type { Path, UsageWeek } from '../report.ts';
 
 /** One week's sums over its runs, as the reporter's week_rows: runs by path, the summed tasks, final review findings,
@@ -26,7 +27,7 @@ export type RunTime = Record<'withWaves' | 'withoutWaves', { runs: number; timed
 /** `GET /api/weeks`: the period's weeks, oldest first, each with its sums; the period's Full run time; the earliest
  * finish time of the runs whose transcript the reporter could read; and the reporter's weekly calibration of the
  * period's weeks (`totals.usage`), newest first, empty for an export without it. */
-export type WeeksResponse = {
+export type WeeksResponse = AccountsView & {
   weeks: (WeekRow & { week: string })[];
   runTime: RunTime;
   coverageFrom: string | null;

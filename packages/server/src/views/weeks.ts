@@ -1,6 +1,7 @@
 import {
   reporterTotals,
   type FindingsQuery,
+  type ReportAccount,
   type RunEntry,
   type RunTime,
   type SessionEntry,
@@ -8,7 +9,7 @@ import {
 } from '@cwd/shared';
 import type { StoredUnit } from '../db/read.ts';
 import { coverageFrom, emptyWeek, median, weekSums } from './home.ts';
-import { periodUnits } from './runs.ts';
+import { accountsView, periodUnits, unitAccounts } from './runs.ts';
 import type { Scope } from './scope.ts';
 
 /** Full runs with waves and without, as the reporter's run_time: how many, how many have minutes, and their median. */
@@ -37,11 +38,18 @@ export function weeksView(input: {
   query: FindingsQuery;
   now: Date;
   scope: Scope | null;
+  accounts: ReportAccount[];
 }): WeeksResponse {
   const { weeks, runs, sessions } = periodUnits(input.runs, input.sessions, input.query, input.now, input.scope);
-  const sums = weekSums(runs, sessions);
+  const sums = weekSums(runs, sessions, input.accounts);
   const usage = reporterTotals(input.totals)?.usage ?? [];
   return {
+    ...accountsView(
+      input.accounts,
+      unitAccounts([...input.runs, ...input.sessions]),
+      [...sums.values()].flatMap((sum) => sum.estimates.byAccount.map((part) => part.account)),
+      input.scope,
+    ),
     weeks: weeks.map((week) => ({ week, ...(sums.get(week) ?? emptyWeek()) })),
     runTime: runTime(runs),
     coverageFrom: coverageFrom(input.runs),

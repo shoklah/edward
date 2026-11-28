@@ -2,6 +2,8 @@ import {
   parseTime,
   sessionRootOf,
   splitSessionId,
+  unitPcts,
+  type ReportAccount,
   type RunEntry,
   type RunFacts,
   type SessionEntry,
@@ -11,6 +13,7 @@ import {
 } from '@cwd/shared';
 import type { StoredUnit, StoredWarning } from '../db/read.ts';
 import {
+  accountsView,
   currentWarnings,
   period,
   periodSessions,
@@ -19,6 +22,7 @@ import {
   skillOutcomeLabel,
   storedFacts,
   storedNames,
+  unitAccounts,
 } from './runs.ts';
 import { maskText, showFacts, showSession, type Scope } from './scope.ts';
 import { commandSkill } from './skills.ts';
@@ -100,7 +104,7 @@ export function shownSession(
 /**
  * A dated session's row facts, for the Sessions view and the Work pages alike: its key, sessionFacts, start, end,
  * length in minutes, models by cost with each one's most-used effort (masked, maskText) and its own usage
- * estimates.
+ * estimates, plain and per account (unitPcts).
  */
 export function sessionRow(
   unit: StoredUnit<SessionEntry>,
@@ -120,6 +124,7 @@ export function sessionRow(
   | 'models'
   | 'allPct'
   | 'fablePct'
+  | 'pcts'
 > {
   const session = unit.merged;
   // Only a session with a start is listed.
@@ -137,6 +142,7 @@ export function sessionRow(
     models: models.map(([model]) => ({ model: maskText(scope, model), effort: maskText(scope, mostUsed(model)) })),
     allPct: session.all_pct ?? null,
     fablePct: session.fable_pct ?? null,
+    pcts: unitPcts(session),
   };
 }
 
@@ -170,15 +176,16 @@ export function sessionsView(input: {
   query: SessionsQuery;
   now: Date;
   scope: Scope | null;
+  accounts: ReportAccount[];
 }): SessionsResponse {
-  const { query, scope } = input;
+  const { query, scope, accounts } = input;
   const { weeks, filters } = period(query, input.now, scope);
   const names = storedNames(input.runs);
   const runRoots = new Set(input.runs.map(rootOf));
   const warned = new Map<string, number>();
   for (const w of currentWarnings([], input.sessions, input.warnings)) warned.set(w.key, (warned.get(w.key) ?? 0) + 1);
   const byTranscript = heldRuns(input.runs);
-  const work = levels(input.runs, input.sessions);
+  const work = levels(input.runs, input.sessions, accounts);
   const inWeeks = periodSessions(input.sessions, weeks);
   const sessions: SessionRow[] = [];
   let hidden = 0;
@@ -232,6 +239,12 @@ export function sessionsView(input: {
   }
 
   return {
+    ...accountsView(
+      accounts,
+      unitAccounts([...input.runs, ...input.sessions]),
+      sessions.flatMap((row) => row.pcts.map((part) => part.account)),
+      scope,
+    ),
     sessions: sessions.sort((a, b) => time(b.start) - time(a.start)),
     hidden,
     goalOptions: goalOptions(work, scope, inWeeks.map((s) => s.key)),

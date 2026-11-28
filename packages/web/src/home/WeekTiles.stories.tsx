@@ -93,8 +93,8 @@ export const FullWeek: Story = {
 /** A week whose units have no estimate: a dash, not 0.0; a known 0 shows as 0.0, and "<0.1" below 0.05. */
 export const UsageUnknown: Story = {
   args: {
-    thisWeek: { ...fullHome.thisWeek, estimates: { all: null, fable: null, notEstimated: 3 }, perRun: { all: null, fable: null } },
-    lastWeek: { ...fullHome.lastWeek, estimates: { all: 0.04, fable: 0, notEstimated: 0 }, perRun: { all: 0.01, fable: 0 } },
+    thisWeek: { ...fullHome.thisWeek, estimates: { all: null, fable: null, byAccount: [], notEstimated: 3 }, perRun: { all: null, fable: null } },
+    lastWeek: { ...fullHome.lastWeek, estimates: { all: 0.04, fable: 0, byAccount: [{ account: null, all: 0.04, fable: 0 }], notEstimated: 0 }, perRun: { all: 0.01, fable: 0 } },
   },
   play: async ({ canvasElement }) => {
     const [, , usage, perRun] = tables(canvasElement);

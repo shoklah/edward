@@ -1,4 +1,14 @@
-import { toPath, type Outcome, type Path, type RunEntry, type SessionEntry, type Step } from './report.ts';
+import { accountOrder } from './projects.ts';
+import {
+  toPath,
+  type Outcome,
+  type Path,
+  type PctPart,
+  type ReportAccount,
+  type RunEntry,
+  type SessionEntry,
+  type Step,
+} from './report.ts';
 
 export type FindingSplit = { total: number; actedOn: number; notActedOn: number; open: number };
 
@@ -16,6 +26,7 @@ export type RunFacts = {
   cost: number | null;
   allPct: number | null;
   fablePct: number | null;
+  pcts: AccountPct[];
   findings: FindingSplit;
   warnings: number;
   stops: number | null;
@@ -73,19 +84,49 @@ export function modelsCost(models: RunEntry['models']): number | null {
   return models ? Object.values(models).reduce<number | null>((sum, m) => addKnown(sum, m.cost), null) : null;
 }
 
-/** A total of units' usage estimates: each limit's known values summed (null when none is known), and the units
- * with either estimate unknown. */
-export type Estimates = { all: number | null; fable: number | null; notEstimated: number };
+/** A unit's or a total's usage estimates on one account (null: no account known), each limit null when not known. */
+export type AccountPct = { account: string | null; all: number | null; fable: number | null };
 
-/** Units' usage estimates summed, as the reporter's week_rows sums them (`pct_unknown` its `notEstimated`). */
-export function estimateSum(units: { all_pct?: number | null; fable_pct?: number | null }[]): Estimates {
-  const sum: Estimates = { all: null, fable: null, notEstimated: 0 };
+type EstimatedUnit = { pct_by_account?: PctPart[] | null; all_pct?: number | null; fable_pct?: number | null };
+
+/** A unit's estimates per account: its `pct_by_account`, or, for a unit from before accounts, one entry of the null
+ * account with its plain values. */
+export function unitPcts(unit: EstimatedUnit): AccountPct[] {
+  if (!unit.pct_by_account) return [{ account: null, all: unit.all_pct ?? null, fable: unit.fable_pct ?? null }];
+  return unit.pct_by_account.map((part) => ({
+    account: part.account,
+    all: part.all_pct ?? null,
+    fable: part.fable_pct ?? null,
+  }));
+}
+
+/** A total of units' usage estimates: per account (`byAccount`, in the stored list's order), each limit's known values
+ * summed (null when none is known); `all` and `fable` the one account's sums, null with none or two or more; and the
+ * units not estimated. */
+export type Estimates = { all: number | null; fable: number | null; byAccount: AccountPct[]; notEstimated: number };
+
+/** Units' usage estimates summed per account (unitPcts), as the reporter's week_rows sums them; `notEstimated` is its
+ * `pct_unknown`: a unit with no part, or a part whose all-models value is unknown, or whose Fable value is unknown on
+ * an account whose `fable_limit` isn't false. */
+export function estimateSum(units: EstimatedUnit[], accounts: ReportAccount[]): Estimates {
+  const sums = new Map<string | null, AccountPct>();
+  const noFableLimit = (key: string | null) => accounts.some((a) => a.key === key && a.fable_limit === false);
+  let notEstimated = 0;
   for (const unit of units) {
-    sum.all = addKnown(sum.all, unit.all_pct);
-    sum.fable = addKnown(sum.fable, unit.fable_pct);
-    if (unit.all_pct == null || unit.fable_pct == null) sum.notEstimated += 1;
+    const parts = unitPcts(unit);
+    if (parts.length === 0 || parts.some((p) => p.all === null || (p.fable === null && !noFableLimit(p.account)))) {
+      notEstimated += 1;
+    }
+    for (const part of parts) {
+      const sum = sums.get(part.account) ?? { account: part.account, all: null, fable: null };
+      sum.all = addKnown(sum.all, part.all);
+      sum.fable = addKnown(sum.fable, part.fable);
+      sums.set(part.account, sum);
+    }
   }
-  return sum;
+  const byAccount = accountOrder(accounts, sums.keys()).map((key) => sums.get(key)!);
+  const one = byAccount.length === 1 ? byAccount[0] : null;
+  return { all: one?.all ?? null, fable: one?.fable ?? null, byAccount, notEstimated };
 }
 
 /** A unit's or a week's tool results summed over every class, 0 when the map is null. */
@@ -150,6 +191,8 @@ export function runFacts(run: RunEntry): Omit<RunFacts, 'key' | 'projectKey'> {
     // allPct, fablePct: the reporter's usage estimates, in percent of the weekly limits.
     allPct: run.all_pct ?? null,
     fablePct: run.fable_pct ?? null,
+    // pcts: the run's estimates per account (unitPcts).
+    pcts: unitPcts(run),
     findings: splitFindings(run.steps ?? []),
     // warnings: the number of the run's warns.
     warnings: run.warns?.length ?? 0,

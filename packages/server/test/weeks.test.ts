@@ -96,7 +96,7 @@ test('a week with no runs has an empty row', async () => {
     fablePoints: null,
     allPoints: null,
     cost: null,
-    estimates: { all: null, fable: null, notEstimated: 0 },
+    estimates: { all: null, fable: null, byAccount: [], notEstimated: 0 },
     minutesPerRun: null,
     laterFixes: 0,
   });
@@ -153,9 +153,15 @@ describe('usage estimates', () => {
       ...inWeek(raw().runs, '2026-11-08', (r) => r.record?.date),
       ...inWeek(raw().sessions, '2026-11-08', (s) => s.start),
     ];
-    expect(row.estimates).toEqual(estimateSum(units));
-    const runsOnly = weekSums(listUnits(work, 'run').map((u) => u.merged), []).get('2026-11-08')!;
-    expect(row.estimates.all!).toBeGreaterThan(runsOnly.estimates.all!);
+    expect(row.estimates).toEqual(estimateSum(units, raw().accounts));
+    // The week spans both accounts: each account's sum with sessions is above its runs-only sum.
+    const runsOnly = weekSums(listUnits(work, 'run').map((u) => u.merged), [], raw().accounts).get('2026-11-08')!;
+    expect(row.estimates.all).toBeNull();
+    expect(row.estimates.byAccount).toHaveLength(2);
+    row.estimates.byAccount.forEach((part, i) => {
+      expect(part.account).toBe(runsOnly.estimates.byAccount[i].account);
+      expect(part.all!).toBeGreaterThan(runsOnly.estimates.byAccount[i].all!);
+    });
     work.$client.close();
   });
 
@@ -163,7 +169,7 @@ describe('usage estimates', () => {
     const work = dbOf(raw());
     const row = (await weeks('?path=full', work)).weeks.find((w) => w.week === '2026-11-08')!;
     const full = inWeek(raw().runs, '2026-11-08', (r) => r.record?.date).filter((r) => r.record.path === 'full');
-    expect(row.estimates).toEqual(estimateSum(full));
+    expect(row.estimates).toEqual(estimateSum(full, raw().accounts));
     work.$client.close();
   });
 
@@ -185,7 +191,9 @@ describe('usage estimates', () => {
     expect((await weeks('', work)).usage).toEqual([]);
     const runs = listUnits(work, 'run');
     const sessions = listUnits(work, 'session');
-    expect(weeksView({ runs, sessions, totals: null, query: { weeks: 4 }, now: NOW, scope: null }).usage).toEqual([]);
+    expect(
+      weeksView({ runs, sessions, totals: null, query: { weeks: 4 }, now: NOW, scope: null, accounts: [] }).usage,
+    ).toEqual([]);
     work.$client.close();
   });
 

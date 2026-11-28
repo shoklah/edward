@@ -16,6 +16,7 @@ import {
   type GraphEdge,
   type GraphNode,
   type HeldRun,
+  type ReportAccount,
   type RunEntry,
   type SessionEntry,
   type SessionGraphData,
@@ -27,7 +28,7 @@ import {
 } from '@cwd/shared';
 import type { StoredUnit } from '../db/read.ts';
 import { changeKey, goalKey, projectKey } from '../keys.ts';
-import { period, periodStoredUnits, rootOf, storedFacts } from './runs.ts';
+import { accountsView, period, periodStoredUnits, rootOf, storedFacts, unitAccounts } from './runs.ts';
 import { maskText, showFacts, showSession, type Scope } from './scope.ts';
 import { heldRuns, sessionFacts, sessionRow, shownSession } from './sessions.ts';
 
@@ -112,7 +113,7 @@ function changeTitle(change: Change, scope: Scope | null): string {
   return maskText(scope, titleOf(runs, change.spec));
 }
 
-function changeOfGroup(group: Group): Change {
+function changeOfGroup(group: Group, accounts: ReportAccount[]): Change {
   const { runs, sessions, spec } = group;
   const units = newestFirst(
     [
@@ -136,7 +137,7 @@ function changeOfGroup(group: Group): Change {
     sessions,
     start: sessionStart ?? earliest(runs.map((run) => run.merged.record?.started)),
     last: latest([...runs.map((run) => run.merged.record?.date), ...sessions.map((s) => s.merged.end)]),
-    estimates: estimateSum([...runs, ...sessions].map((unit) => unit.merged)),
+    estimates: estimateSum([...runs, ...sessions].map((unit) => unit.merged), accounts),
     findings: runs.reduce<number | null>((sum, run) => addKnown(sum, foundFindings(runFacts(run.merged))), null),
   };
 }
@@ -145,9 +146,13 @@ function changeOfGroup(group: Group): Change {
  * The levels above a run: runs and plan records go to the change of their spec, else of their plan file under their
  * root, else one of their own; a session to its spec's change, else to the change of the newest run or plan record it
  * holds (heldRuns), else it is loose. A change's goal is its newest unit's that has one (runs by record date, sessions
- * by start).
+ * by start). A change's estimates are summed per account of `accounts` (estimateSum).
  */
-export function levels(runs: StoredUnit<RunEntry>[], sessions: StoredUnit<SessionEntry>[]): Levels {
+export function levels(
+  runs: StoredUnit<RunEntry>[],
+  sessions: StoredUnit<SessionEntry>[],
+  accounts: ReportAccount[] = [],
+): Levels {
   const groups = new Map<string, Group>();
   const groupOf = new Map<string, Group>();
   const group = (key: string, spec: SpecRef | null, home: string) => {
@@ -181,7 +186,7 @@ export function levels(runs: StoredUnit<RunEntry>[], sessions: StoredUnit<Sessio
     groupOf.set(session.key, g);
   }
 
-  const changes = [...groups.values()].map(changeOfGroup);
+  const changes = [...groups.values()].map((group) => changeOfGroup(group, accounts));
   const byGroupKey = new Map(changes.map((change) => [change.key, change]));
   const changeOf = new Map([...groupOf].map(([unitKey, g]) => [unitKey, byGroupKey.get(g.key)!]));
   const looseGoals = new Map(loose.map((s) => [s.key, s.merged.goal ?? null]));
@@ -329,8 +334,9 @@ function pagesOf(
   sessions: StoredUnit<SessionEntry>[],
   scope: Scope | null,
   names: Map<string, string>,
+  accounts: ReportAccount[],
 ): Pages {
-  const all = levels(runs, sessions);
+  const all = levels(runs, sessions, accounts);
   const { held } = all;
   const dated = sessions.filter((s) => s.merged.start).sort((a, b) => time(a.merged.start) - time(b.merged.start));
   const edges = sessionEdges(dated, held);
@@ -353,7 +359,7 @@ const shownSessions = (pages: Pages, keys: Set<string>) =>
  * shownSession hides it or when its `started_by` names no stored, dated session), its newest shown held run and its
  * listed change. */
 function workRow(pages: Pages, unit: StoredUnit<SessionEntry>): WorkSessionRow {
-  const { key, title, start, end, minutes, models, allPct, fablePct } = sessionRow(
+  const { key, title, start, end, minutes, models, allPct, fablePct, pcts } = sessionRow(
     unit,
     pages.runRoots,
     pages.names,
@@ -371,6 +377,7 @@ function workRow(pages: Pages, unit: StoredUnit<SessionEntry>): WorkSessionRow {
     models,
     allPct,
     fablePct,
+    pcts,
     step: stepOf(pages.held.get(unit.merged.file) ?? []),
     startedBy:
       starter && shown
@@ -466,15 +473,22 @@ export function changeView(input: {
   key: string;
   scope: Scope | null;
   names: Map<string, string>;
+  accounts: ReportAccount[];
 }): ChangeResponse | null {
-  const { scope, names } = input;
-  const pages = pagesOf(input.runs, input.sessions, scope, names);
+  const { scope, names, accounts } = input;
+  const pages = pagesOf(input.runs, input.sessions, scope, names, accounts);
   const change = pages.levels.changes.find((c) => c.key === input.key);
   if (!change || !showSession(scope, change.home)) return null;
   const { runs, sessions, findings, ...row } = changeRow(change, scope, names);
   const members = new Set(change.sessions.map((s) => s.key));
   return {
     ...row,
+    ...accountsView(
+      accounts,
+      unitAccounts([...input.runs, ...input.sessions]),
+      change.estimates.byAccount.map((part) => part.account),
+      scope,
+    ),
     goal: listedGoal(pages.levels, scope, (change.runs[0] ?? change.sessions[0])!.key),
     spec: change.spec ? maskText(scope, folderName(change.spec.path)) : null,
     startedAt: change.start,
@@ -499,9 +513,10 @@ export function goalView(input: {
   key: string;
   scope: Scope | null;
   names: Map<string, string>;
+  accounts: ReportAccount[];
 }): GoalResponse | null {
-  const { scope, names } = input;
-  const pages = pagesOf(input.runs, input.sessions, scope, names);
+  const { scope, names, accounts } = input;
+  const pages = pagesOf(input.runs, input.sessions, scope, names, accounts);
   const { homes } = pages.levels;
   const goal = [...homes.keys()].find((name) => goalKey(name) === input.key);
   if (!goal || !homes.get(goal)!.some((root) => showSession(scope, root))) return null;
@@ -512,7 +527,17 @@ export function goalView(input: {
   const looseRoots = loose.flatMap((s) => sessionRootOf(s.merged.project) ?? []);
   const members = new Set([...listed.flatMap((c) => c.sessions), ...loose].map((s) => s.key));
   const unlisted = new Set(changes.filter((c) => !listed.includes(c)).flatMap((c) => c.sessions.map((s) => s.key)));
+  const estimates = estimateSum(
+    [...changes.flatMap((c) => [...c.runs, ...c.sessions]), ...loose].map((unit) => unit.merged),
+    accounts,
+  );
   return {
+    ...accountsView(
+      accounts,
+      unitAccounts([...input.runs, ...input.sessions]),
+      estimates.byAccount.map((part) => part.account),
+      scope,
+    ),
     key: input.key,
     name: maskText(scope, goal),
     projects: [...new Set([...changes.flatMap((c) => c.roots), ...looseRoots])]
@@ -525,9 +550,7 @@ export function goalView(input: {
     runCount: changes.reduce((sum, c) => sum + c.runs.length, 0),
     sessionCount: changes.reduce((sum, c) => sum + c.sessions.length, 0) + loose.length,
     findings: changes.reduce<number | null>((sum, c) => addKnown(sum, c.findings), null),
-    estimates: estimateSum(
-      [...changes.flatMap((c) => [...c.runs, ...c.sessions]), ...loose].map((unit) => unit.merged),
-    ),
+    estimates,
     graph: graphOf(pages, members, false, listed, 'Other goals', goal, unlisted),
     changes: listed.map((change) => changeRow(change, scope, names)),
     sessions: shownSessions(pages, members).map((unit) => workRow(pages, unit)),
@@ -550,9 +573,10 @@ export function workView(input: {
   now: Date;
   scope: Scope | null;
   names: Map<string, string>;
+  accounts: ReportAccount[];
 }): WorkResponse {
-  const { query, scope, names } = input;
-  const all = levels(input.runs, input.sessions);
+  const { query, scope, names, accounts } = input;
+  const all = levels(input.runs, input.sessions, accounts);
   const { changes, changeOf } = all;
   const inPeriod = periodStoredUnits(input.runs, input.sessions, { weeks: query.weeks }, input.now, null);
   const thisWeek = inPeriod.weeks.at(-1);
@@ -583,13 +607,22 @@ export function workView(input: {
       changes: rows.length,
       runs: rows.reduce((sum, row) => sum + row.runs, 0),
       sessions: rows.reduce((sum, row) => sum + row.sessions, 0),
-      estimates: estimateSum(members.flatMap((c) => [...c.runs, ...c.sessions]).map((unit) => unit.merged)),
+      estimates: estimateSum(
+        members.flatMap((c) => [...c.runs, ...c.sessions]).map((unit) => unit.merged),
+        accounts,
+      ),
       lastActivity: latest(rows.map((row) => row.lastActivity)),
       rows: byLatest(rows, (row) => row.lastActivity),
     };
   });
 
   return {
+    ...accountsView(
+      accounts,
+      unitAccounts([...input.runs, ...input.sessions]),
+      goals.flatMap((goal) => goal.estimates.byAccount.map((part) => part.account)),
+      scope,
+    ),
     goals: [
       ...byLatest(
         goals.filter((g) => g.key !== null),

@@ -48,6 +48,15 @@ const S_7D1E = '60851c0c8aec995e';
 const S_2E8D = 'e66de89cb5c23e32';
 const S_6B1F = '233f23f883fa7c21';
 const S_D4A7 = 'eb057721341ccc4a';
+const KESTREL = '4b1d9e0c7a2f5e81';
+const JUNIPER = '9c3e6a1f0b7d2c44';
+// The offline change's usage per account: the full run (Kestrel 0.8 and 0.74, Juniper 0.35), 7d1e… (Kestrel 0.09
+// and 0) and 2e8d… (Juniper 0.03); the plan record has none, and Juniper has no Fable limit.
+const OFFLINE_USAGE = [
+  { account: KESTREL, all: expect.closeTo(0.89, 6), fable: expect.closeTo(0.74, 6) },
+  { account: JUNIPER, all: expect.closeTo(0.38, 6), fable: null },
+];
+const OFFLINE_ESTIMATES = { all: null, fable: null, byAccount: OFFLINE_USAGE, notEstimated: 1 };
 
 let dir: string;
 
@@ -77,7 +86,7 @@ function unitsOf(
 
 function levelsOf(name: string, change?: (raw: any) => void) {
   const { runs, sessions } = unitsOf(name, change);
-  return levels(runs, sessions);
+  return levels(runs, sessions, fixture(name).accounts ?? []);
 }
 
 const keysOf = (units: { key: string }[]) => units.map((u) => u.key).sort();
@@ -198,11 +207,12 @@ describe('levels', () => {
 
   test("a change's estimates sum its runs' and sessions'", () => {
     const change = levelsOf('report-work').changeOf.get(OFFLINE_RUN)!;
-    expect(change.estimates).toEqual(estimateSum([...change.runs, ...change.sessions].map((unit) => unit.merged)));
-    // 1.15 (the full run) + 0.09 (7d1e…) + 0.03 (2e8d…); the plan record has none.
-    expect(change.estimates.all).toBeCloseTo(1.27, 6);
-    expect(change.estimates.fable).toBeCloseTo(0.74, 6);
-    expect(change.estimates.notEstimated).toBe(1);
+    const accounts = fixture('report-work').accounts;
+    expect(change.estimates).toEqual(
+      estimateSum([...change.runs, ...change.sessions].map((unit) => unit.merged), accounts),
+    );
+    // Two accounts, so no single value; the plan record is the one not estimated, Juniper's missing Fable isn't.
+    expect(change.estimates).toEqual(OFFLINE_ESTIMATES);
   });
 
   test('a session in no change is loose, with its own goal', () => {
@@ -322,7 +332,7 @@ describe('workView', () => {
       runs: 2,
       sessions: 2,
       findings: 17,
-      estimates: { all: expect.closeTo(1.27, 6), fable: expect.closeTo(0.74, 6), notEstimated: 1 },
+      estimates: OFFLINE_ESTIMATES,
     });
   });
 
@@ -350,15 +360,20 @@ describe('workView', () => {
       expect(section.changes).toBe(section.rows.length);
       expect(section.runs).toBe(sum((r) => r.runs));
       expect(section.sessions).toBe(sum((r) => r.sessions) ?? 0);
-      expect(section.estimates.all).toBeCloseTo(sum((r) => r.estimates.all) ?? NaN, 6);
-      expect(section.estimates.fable).toBeCloseTo(sum((r) => r.estimates.fable) ?? NaN, 6);
+      for (const part of section.estimates.byAccount) {
+        for (const limit of ['all', 'fable'] as const) {
+          const rows = sum((r) => r.estimates.byAccount.find((p) => p.account === part.account)?.[limit] ?? null);
+          if (rows === null) expect(part[limit]).toBeNull();
+          else expect(part[limit]).toBeCloseTo(rows, 6);
+        }
+      }
       expect(section.estimates.notEstimated).toBe(sum((r) => r.estimates.notEstimated));
     }
   });
 
   test('a filter never cuts a change: one week keeps its whole usage', async () => {
     const body = await work('?weeks=1');
-    expect(rowOf(body, OFFLINE_CHANGE).estimates.all).toBeCloseTo(1.27, 6);
+    expect(rowOf(body, OFFLINE_CHANGE).estimates.byAccount).toEqual(OFFLINE_USAGE);
     expect(rowKeys(body)).not.toContain(TIDY_RUN);
     expect(rowKeys(body)).not.toContain(RETRY_RUN);
   });
@@ -390,7 +405,7 @@ describe('workView', () => {
     const offline = rowOf(body, OFFLINE_CHANGE);
     expect(offline.otherProjects).toEqual([]);
     expect(offline.otherCount).toBe(1);
-    expect(offline.estimates.all).toBeCloseTo(1.27, 6);
+    expect(offline.estimates.byAccount).toEqual(OFFLINE_USAGE);
     expect(body.goalOptions.map((g) => g.name)).toEqual(['Offline sync']);
 
     const raw = fixture('report-work');
@@ -541,7 +556,7 @@ describe('changeView', () => {
       sessionCount: 2,
       runCount: 2,
     });
-    expect(change.estimates).toEqual({ all: expect.closeTo(1.27, 6), fable: expect.closeTo(0.74, 6), notEstimated: 1 });
+    expect(change.estimates).toEqual(OFFLINE_ESTIMATES);
     expect(change.graph.lanes).toEqual([
       { key: OFFLINE_CHANGE, title: 'Plan the offline queue and replay', kind: 'change' },
       { key: null, title: 'Other changes', kind: 'other' },
@@ -688,7 +703,7 @@ describe('goalView', () => {
       runCount: 3,
       sessionCount: 2,
     });
-    expect(goal.estimates.all).toBeCloseTo(1.27, 6);
+    expect(goal.estimates.byAccount).toEqual(OFFLINE_USAGE);
     expect(goal.graph.lanes).toEqual([{ key: OFFLINE_CHANGE, title: 'Plan the offline queue and replay', kind: 'change' }]);
     expect(lanesOf(goal.graph)).toEqual([[S_2E8D, S_7D1E]]);
     expect(goal.graph.edges).toEqual([]);
@@ -722,9 +737,11 @@ describe('goalView', () => {
     const loose = goal.sessions.find((s) => s.key === S_6B1F)!;
     expect(loose.change).toBeNull();
     expect(goal.sessionCount).toBe(3);
-    // The offline change (1.27, 0.74, one not estimated), tidy-imports (not estimated) and 6b1f… (0.01, 0).
-    expect(goal.estimates.all).toBeCloseTo(1.28, 6);
-    expect(goal.estimates.fable).toBeCloseTo(0.74, 6);
+    // The offline change (one not estimated), tidy-imports (not estimated) and 6b1f… (Kestrel 0.01, 0).
+    expect(goal.estimates.byAccount).toEqual([
+      { account: KESTREL, all: expect.closeTo(0.9, 6), fable: expect.closeTo(0.74, 6) },
+      OFFLINE_USAGE[1],
+    ]);
     expect(goal.estimates.notEstimated).toBe(2);
     // The tidy-imports change started before the loose session.
     expect(goal.startedAt).toBe('2026-11-03T09:55:00Z');
@@ -753,7 +770,7 @@ describe('the change and goal pages in showing mode', () => {
     expect(change.runs.map((r) => r.key)).toEqual([OFFLINE_RUN, PLAN_RECORD]);
     expect(change.sessionCount).toBe(2);
     // Whole totals: 2e8d…, in tidepool-api, still counts.
-    expect(change.estimates.all).toBeCloseTo(1.27, 6);
+    expect(change.estimates.byAccount).toEqual(OFFLINE_USAGE);
     expect(change.otherProjects).toEqual([]);
     expect(change.otherCount).toBe(1);
 

@@ -1,4 +1,5 @@
 import type { DiagramStep, HomeResponse, StepKind, Usage, UsageRow, WeekNumbers } from '@cwd/shared';
+import { NO_ACCOUNT } from './runs.ts';
 
 // Invented home screens for the home stories: a full one, as in the approved mockup, and an empty one.
 
@@ -29,7 +30,7 @@ const step = (kind: StepKind, ran: number, findings: number, actedOn: number, wa
 export const emptyWeek: WeekNumbers = {
   runs: { small: 0, full: 0, plan: 0 },
   findings: { total: 0, actedOn: 0, notActedOn: 0, open: 0 },
-  estimates: { all: null, fable: null, notEstimated: 0 },
+  estimates: { all: null, fable: null, byAccount: [], notEstimated: 0 },
   perRun: { all: null, fable: null },
   warnings: 0,
   newWarnings: 0,
@@ -85,10 +86,11 @@ export const fullUsage: HomeResponse['usage'] = {
 };
 
 export const fullHome: HomeResponse = {
+  ...NO_ACCOUNT,
   thisWeek: {
     runs: { small: 3, full: 2, plan: 1 },
     findings: { total: 19, actedOn: 13, notActedOn: 5, open: 1 },
-    estimates: { all: 3.4, fable: 2.1, notEstimated: 1 },
+    estimates: { all: 3.4, fable: 2.1, byAccount: [{ account: null, all: 3.4, fable: 2.1 }], notEstimated: 1 },
     perRun: { all: 0.48, fable: 0.31 },
     warnings: 12,
     newWarnings: 3,
@@ -96,7 +98,7 @@ export const fullHome: HomeResponse = {
   lastWeek: {
     runs: { small: 4, full: 3, plan: 1 },
     findings: { total: 15, actedOn: 12, notActedOn: 3, open: 0 },
-    estimates: { all: 4.2, fable: 2.6, notEstimated: 0 },
+    estimates: { all: 4.2, fable: 2.6, byAccount: [{ account: null, all: 4.2, fable: 2.6 }], notEstimated: 0 },
     perRun: { all: 0.46, fable: 0.29 },
     warnings: 9,
     newWarnings: 0,
@@ -128,6 +130,7 @@ export const fullHome: HomeResponse = {
     estimates: [null, null, null, null, null, null, 2.9, 3.8, 2.5, 4.9, 4.2, 3.4].map((all) => ({
       all,
       fable: all === null ? null : Math.round(all * 6) / 10,
+      byAccount: all === null ? [] : [{ account: null, all, fable: Math.round(all * 6) / 10 }],
       notEstimated: all === null ? 0 : 1,
     })),
     warnings: [0, 0, 0, 0, 0, 0, 7, 11, 6, 8, 9, 12],
@@ -195,6 +198,7 @@ export const fullHome: HomeResponse = {
 };
 
 export const emptyHome: HomeResponse = {
+  ...NO_ACCOUNT,
   thisWeek: emptyWeek,
   lastWeek: emptyWeek,
   diagram: {
@@ -208,7 +212,7 @@ export const emptyHome: HomeResponse = {
     findingsByStep: Object.fromEntries(
       Object.keys(fullHome.charts.findingsByStep).map((kind) => [kind, zeros()]),
     ) as Record<StepKind, number[]>,
-    estimates: WEEKS.map(() => ({ all: null, fable: null, notEstimated: 0 })),
+    estimates: WEEKS.map(() => ({ all: null, fable: null, byAccount: [], notEstimated: 0 })),
     warnings: zeros(),
   },
   feed: [],

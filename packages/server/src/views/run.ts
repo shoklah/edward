@@ -1,9 +1,17 @@
-import { modelsCost, parseTime, runFacts, type RunEntry, type RunPageResponse, type SessionEntry } from '@cwd/shared';
+import {
+  modelsCost,
+  parseTime,
+  runFacts,
+  type ReportAccount,
+  type RunEntry,
+  type RunPageResponse,
+  type SessionEntry,
+} from '@cwd/shared';
 import type { ActiveList } from '../categories.ts';
 import type { StoredLabel } from '../db/labels.ts';
 import type { StoredUnit, StoredWarning } from '../db/read.ts';
 import { agentRows, maskModels, modelSums } from './models.ts';
-import { rootOf, runView } from './runs.ts';
+import { accountsView, rootOf, runView, unitAccounts } from './runs.ts';
 import { maskOffers, maskText, type Scope } from './scope.ts';
 import { shownSession } from './sessions.ts';
 import { levels, listedGoal, runChange } from './work.ts';
@@ -31,6 +39,7 @@ export function runPageView(input: {
   scope: Scope | null;
   labels: Map<string, StoredLabel>;
   list: ActiveList | null;
+  accounts: ReportAccount[];
 }): RunPageResponse | null {
   const { run, runs, sessions, names, scope } = input;
   const view = runView(run, input.warnings, names, scope, input.labels, input.list);
@@ -43,12 +52,18 @@ export function runPageView(input: {
   const held = transcript ? sessions.find((s) => s.merged.file === transcript) : undefined;
   const shownHeld = sessionOf(held);
   const handoffTo = entry.context?.handoff_to;
-  const work = levels(runs, sessions);
+  const work = levels(runs, sessions, input.accounts);
   const root = rootOf(run);
   const branch = entry.record?.branch ?? null;
   const masked = maskModels(scope, entry);
   return {
     ...view,
+    ...accountsView(
+      input.accounts,
+      unitAccounts([...runs, ...sessions]),
+      view.facts.pcts.map((part) => part.account),
+      scope,
+    ),
     change: runChange(work, scope, run.key),
     goal: listedGoal(work, scope, run.key),
     session: held && shownHeld ? { key: held.key, ...shownHeld } : null,

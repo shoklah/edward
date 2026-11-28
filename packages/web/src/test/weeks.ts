@@ -1,4 +1,5 @@
 import type { UsageWeek, WeekRow, WeeksResponse } from '@cwd/shared';
+import { NO_ACCOUNT } from './runs.ts';
 
 // Invented answers of GET /api/weeks for the Weeks page's stories: twelve weeks, oldest first as the API gives them.
 
@@ -26,7 +27,7 @@ const empty: WeekRow = {
   fablePoints: null,
   allPoints: null,
   cost: null,
-  estimates: { all: null, fable: null, notEstimated: 0 },
+  estimates: { all: null, fable: null, byAccount: [], notEstimated: 0 },
   minutesPerRun: null,
   laterFixes: 0,
 };
@@ -48,7 +49,12 @@ function week(
     allPoints: count,
     cost: count * 5.5,
     // Runs and sessions: a session's share on top of the runs'.
-    estimates: { all: count * 0.45 + 0.3, fable: count * 0.25, notEstimated: 0 },
+    estimates: {
+      all: count * 0.45 + 0.3,
+      fable: count * 0.25,
+      byAccount: [{ account: null, all: count * 0.45 + 0.3, fable: count * 0.25 }],
+      notEstimated: 0,
+    },
     minutesPerRun: 140,
     laterFixes: 0,
     ...more,
@@ -63,7 +69,7 @@ const ROWS: WeekRow[] = [
   // Before the reporter's coverage: no window, so no cost or points.
   week({ small: 1, full: 0, plan: 0 }, { critical: 0, important: 0, minor: 0, unneeded: 0 }, {
     cost: null,
-    estimates: { all: null, fable: null, notEstimated: 1 },
+    estimates: { all: null, fable: null, byAccount: [], notEstimated: 1 },
     fablePoints: null,
     allPoints: null,
     minutesPerRun: 50,
@@ -71,7 +77,7 @@ const ROWS: WeekRow[] = [
   empty,
   week({ small: 0, full: 1, plan: 0 }, { critical: 0, important: 1, minor: 2, unneeded: 0 }, {
     cost: null,
-    estimates: { all: null, fable: null, notEstimated: 1 },
+    estimates: { all: null, fable: null, byAccount: [], notEstimated: 1 },
     fablePoints: null,
     allPoints: null,
     minutesPerRun: 135,
@@ -105,6 +111,7 @@ function calibration(week: string, borrowed: string | null = null): UsageWeek {
 
 /** Full: runs in most weeks, the reporter's coverage starting in the week of Oct 11. */
 export const weeksFull: WeeksResponse = {
+  ...NO_ACCOUNT,
   weeks: WEEKS.map((w, i) => ({ week: w, ...ROWS[i] })),
   runTime: {
     withWaves: { runs: 3, timed: 3, medianMinutes: 150 },
@@ -123,6 +130,7 @@ export const weeksFull: WeeksResponse = {
 
 /** Empty: twelve weeks with no runs, and no coverage known. */
 export const weeksEmpty: WeeksResponse = {
+  ...NO_ACCOUNT,
   weeks: WEEKS.map((w) => ({ week: w, ...empty })),
   runTime: {
     withWaves: { runs: 0, timed: 0, medianMinutes: null },

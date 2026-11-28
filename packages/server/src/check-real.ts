@@ -14,6 +14,8 @@ import {
   modelsCost,
   PATHS,
   splitSessionId,
+  unitPcts,
+  type Estimates,
   type RunEntry,
   type RunsResponse,
   type SessionEntry,
@@ -110,10 +112,11 @@ differLine('reporter keys', `${compared} compared, `, compared ? keysDiffer : nu
 if (!loaded.ok) process.exitCode = 1;
 else {
   const { runs: entries, sessions: sessionEntries, totals } = loaded.report;
+  const accounts = loaded.report.accounts ?? [];
   // The app's week sums over the export's runs alone (the reporter's week rows hold no sessions) against the export's
   // totals.weeks, every field, cost to the cent with a null read as 0 on both sides, since the reporter writes 0.0
   // where the dashboard writes null.
-  const sums = weekSums(entries, []);
+  const sums = weekSums(entries, [], accounts);
   const weeks = totals.weeks ?? [];
   const differ = weeks.filter((week) => {
     const sum = sums.get(week.week ?? '');
@@ -356,19 +359,24 @@ else {
     const storedRuns = listUnits(db, 'run');
     const storedSessions = listUnits(db, 'session');
     const units = [...storedRuns, ...storedSessions];
-    const work = levels(storedRuns, storedSessions);
+    const work = levels(storedRuns, storedSessions, accounts);
 
     // Every stored unit's known usage estimate against the changes' plus the loose sessions', and against the goals'
     // pages' plus No goal's, to 0.01 points, so a unit counted twice or dropped shows; only the two sums are named.
-    const unitUsage = (unit: StoredUnit<RunEntry | SessionEntry>) => unit.merged.all_pct;
+    // Each sums its accounts' all-models parts (unitPcts, an estimate's byAccount).
+    const unitUsage = (unit: StoredUnit<RunEntry | SessionEntry>) => sum(unitPcts(unit.merged).map((part) => part.all));
+    const estimatesUsage = (estimates: Estimates | undefined) => sum((estimates?.byAccount ?? []).map((p) => p.all));
     const names = storedNames(storedRuns);
     const goalUsage = (goal: string) =>
-      goalView({ runs: storedRuns, sessions: storedSessions, key: goalKey(goal), scope: null, names })?.estimates.all;
+      estimatesUsage(
+        goalView({ runs: storedRuns, sessions: storedSessions, key: goalKey(goal), scope: null, names, accounts })
+          ?.estimates,
+      );
     const workSums = {
-      changes: sum([...work.changes.map((change) => change.estimates.all), ...work.loose.map(unitUsage)]),
+      changes: sum([...work.changes.map((change) => estimatesUsage(change.estimates)), ...work.loose.map(unitUsage)]),
       goals: sum([
         ...[...goalHomes(work).keys()].map(goalUsage),
-        ...work.changes.filter((change) => !change.goal).map((change) => change.estimates.all),
+        ...work.changes.filter((change) => !change.goal).map((change) => estimatesUsage(change.estimates)),
         ...work.loose.filter((session) => !session.merged.goal).map(unitUsage),
       ]),
     };

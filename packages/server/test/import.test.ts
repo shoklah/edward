@@ -118,7 +118,13 @@ describe('importReport', () => {
 
   test('a changed run gets a new version', () => {
     const { db } = freshDb();
-    const report = importFixture(db, 'report-full', FIRST);
+    // report-later is an export from before accounts, so report-full's runs are compared without their account keys.
+    const report = importFixture(db, 'report-full', FIRST, null, (raw) => {
+      for (const run of raw.runs) {
+        delete run.accounts;
+        delete run.pct_by_account;
+      }
+    });
     importFixture(db, 'report-later', LATER);
     const full = runKey(report.runs[4]!)!;
     const versions = versionsOf(db, 'run', full);

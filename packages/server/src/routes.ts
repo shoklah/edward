@@ -40,6 +40,7 @@ import {
   setSeenAt,
   setShowing,
   setShownProjects,
+  storedAccounts,
   type StoredUnit,
 } from './db/read.ts';
 import {
@@ -191,6 +192,7 @@ export function registerRoutes(app: Hono<AppEnv>, deps: AppDeps): void {
         seenAt: getSeenAt(c.var.db),
         now: deps.now(),
         scope: scopeFor(c, runs, sessions),
+        accounts: storedAccounts(c.var.db),
       }),
     );
   });
@@ -204,7 +206,17 @@ export function registerRoutes(app: Hono<AppEnv>, deps: AppDeps): void {
     };
     const runs = listUnits(c.var.db, 'run');
     const sessions = listUnits(c.var.db, 'session');
-    return c.json(runsList(runs, sessions, listWarnings(c.var.db), query, deps.now(), scopeFor(c, runs, sessions)));
+    return c.json(
+      runsList(
+        runs,
+        sessions,
+        listWarnings(c.var.db),
+        query,
+        deps.now(),
+        scopeFor(c, runs, sessions),
+        storedAccounts(c.var.db),
+      ),
+    );
   });
   app.get('/api/runs/:key', (c) => {
     const run = getRun(c.var.db, c.req.param('key'));
@@ -222,6 +234,7 @@ export function registerRoutes(app: Hono<AppEnv>, deps: AppDeps): void {
       scope: scopeFor(c, runs, sessions),
       labels,
       list,
+      accounts: storedAccounts(c.var.db),
     });
     // A hidden project's run is a 404, as if it weren't stored.
     return view ? c.json(view) : c.notFound();
@@ -288,6 +301,7 @@ export function registerRoutes(app: Hono<AppEnv>, deps: AppDeps): void {
         query: periodQuery(c),
         now: deps.now(),
         scope: scopeFor(c, runs, sessions),
+        accounts: storedAccounts(c.var.db),
       }),
     );
   });
@@ -380,6 +394,7 @@ export function registerRoutes(app: Hono<AppEnv>, deps: AppDeps): void {
         query,
         now: deps.now(),
         scope: scopeFor(c, runs, sessions),
+        accounts: storedAccounts(c.var.db),
       }),
     );
   });
@@ -413,6 +428,7 @@ export function registerRoutes(app: Hono<AppEnv>, deps: AppDeps): void {
         now: deps.now(),
         scope: scopeFor(c, runs, sessions),
         names: storedNames(runs),
+        accounts: storedAccounts(c.var.db),
       }),
     );
   });
@@ -423,14 +439,28 @@ export function registerRoutes(app: Hono<AppEnv>, deps: AppDeps): void {
     const runs = listUnits(c.var.db, 'run');
     const sessions = listUnits(c.var.db, 'session');
     const scope = scopeFor(c, runs, sessions);
-    const view = changeView({ runs, sessions, key: c.req.param('key'), scope, names: storedNames(runs) });
+    const view = changeView({
+      runs,
+      sessions,
+      key: c.req.param('key'),
+      scope,
+      names: storedNames(runs),
+      accounts: storedAccounts(c.var.db),
+    });
     return view ? c.json(view) : c.notFound();
   });
   app.get('/api/work/goals/:key', (c) => {
     const runs = listUnits(c.var.db, 'run');
     const sessions = listUnits(c.var.db, 'session');
     const scope = scopeFor(c, runs, sessions);
-    const view = goalView({ runs, sessions, key: c.req.param('key'), scope, names: storedNames(runs) });
+    const view = goalView({
+      runs,
+      sessions,
+      key: c.req.param('key'),
+      scope,
+      names: storedNames(runs),
+      accounts: storedAccounts(c.var.db),
+    });
     return view ? c.json(view) : c.notFound();
   });
 

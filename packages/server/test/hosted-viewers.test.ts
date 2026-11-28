@@ -9,6 +9,7 @@ import {
   type RunsResponse,
   type ShowingResponse,
   type StatusResponse,
+  type WeeksResponse,
 } from '@cwd/shared';
 import { fixture } from '../../shared/test/fixture.ts';
 import { importReport } from '../src/db/import.ts';
@@ -177,7 +178,11 @@ describe('a viewer of an account', () => {
     expect(shown.length).toBeGreaterThan(0);
     expect(viewer.runs.map((run) => run.key)).toEqual(shown.map((run) => run.key));
     expect(viewer.hidden).toBe(owner.runs.length - shown.length);
-    expect(await json('/api/weeks?weeks=52')).toEqual(await json('/api/weeks?weeks=52', ownerCookie));
+    // The viewer's account labels are masked ("Account N"); every number is the owner's.
+    const { accounts: viewerAccounts, ...viewerWeeks } = await json<WeeksResponse>('/api/weeks?weeks=52');
+    const { accounts: ownerAccounts, ...ownerWeeks } = await json<WeeksResponse>('/api/weeks?weeks=52', ownerCookie);
+    expect(viewerWeeks).toEqual(ownerWeeks);
+    expect(viewerAccounts.map((a) => a.key)).toEqual(ownerAccounts.map((a) => a.key));
     const home = await json<HomeResponse>('/api/home');
     const ownHome = await json<HomeResponse>('/api/home', ownerCookie);
     expect(home.thisWeek).toEqual(ownHome.thisWeek);

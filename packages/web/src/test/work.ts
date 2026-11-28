@@ -1,5 +1,5 @@
 import type { ChangeResponse, ChangeRow, GoalResponse, GoalSection, RunFacts, SessionGraphData, WorkResponse, WorkSessionRow } from '@cwd/shared';
-import { HTML_TEXT } from './runs.ts';
+import { HTML_TEXT, NO_ACCOUNT } from './runs.ts';
 
 // Invented answers of GET /api/work for the Work page's stories.
 
@@ -16,7 +16,7 @@ export const syncChange: ChangeRow = {
   runs: 2,
   sessions: 5,
   findings: 23,
-  estimates: { all: 4.85, fable: 2.1, notEstimated: 1 },
+  estimates: { all: 4.85, fable: 2.1, byAccount: [{ account: null, all: 4.85, fable: 2.1 }], notEstimated: 1 },
 };
 
 /** A change in one project, its headline markup that must show as text. */
@@ -32,7 +32,7 @@ export const markupChange: ChangeRow = {
   runs: 1,
   sessions: 1,
   findings: 2,
-  estimates: { all: 0.22, fable: 0, notEstimated: 0 },
+  estimates: { all: 0.22, fable: 0, byAccount: [{ account: null, all: 0.22, fable: 0 }], notEstimated: 0 },
 };
 
 /** A change still in design, in no stored run's project: no run, no findings, no known usage. */
@@ -48,7 +48,7 @@ export const designChange: ChangeRow = {
   runs: 0,
   sessions: 1,
   findings: null,
-  estimates: { all: null, fable: null, notEstimated: 1 },
+  estimates: { all: null, fable: null, byAccount: [], notEstimated: 1 },
 };
 
 const searchChange: ChangeRow = {
@@ -63,7 +63,7 @@ const searchChange: ChangeRow = {
   runs: 0,
   sessions: 2,
   findings: null,
-  estimates: { all: 0.9, fable: 0.35, notEstimated: 0 },
+  estimates: { all: 0.9, fable: 0.35, byAccount: [{ account: null, all: 0.9, fable: 0.35 }], notEstimated: 0 },
 };
 
 const looseChange: ChangeRow = {
@@ -78,7 +78,7 @@ const looseChange: ChangeRow = {
   runs: 1,
   sessions: 1,
   findings: 0,
-  estimates: { all: 0.31, fable: 0, notEstimated: 0 },
+  estimates: { all: 0.31, fable: 0, byAccount: [{ account: null, all: 0.31, fable: 0 }], notEstimated: 0 },
 };
 
 /** A goal with a change active this week: open, with a long name that wraps in its column. */
@@ -89,7 +89,7 @@ export const syncGoal: GoalSection = {
   changes: 2,
   runs: 3,
   sessions: 6,
-  estimates: { all: 5.07, fable: 2.1, notEstimated: 1 },
+  estimates: { all: 5.07, fable: 2.1, byAccount: [{ account: null, all: 5.07, fable: 2.1 }], notEstimated: 1 },
   lastActivity: '2026-11-11T17:40:00Z',
   rows: [syncChange, markupChange],
 };
@@ -102,7 +102,7 @@ export const searchGoal: GoalSection = {
   changes: 12,
   runs: 140,
   sessions: 1250,
-  estimates: { all: 96.4, fable: 41.2, notEstimated: 3 },
+  estimates: { all: 96.4, fable: 41.2, byAccount: [{ account: null, all: 96.4, fable: 41.2 }], notEstimated: 3 },
   lastActivity: '2026-11-11T11:30:00Z',
   rows: [searchChange, designChange],
 };
@@ -115,7 +115,7 @@ export const noGoal: GoalSection = {
   changes: 1,
   runs: 1,
   sessions: 1,
-  estimates: { all: null, fable: null, notEstimated: 1 },
+  estimates: { all: null, fable: null, byAccount: [], notEstimated: 1 },
   lastActivity: '2026-11-07T15:45:00Z',
   rows: [looseChange],
 };
@@ -125,13 +125,14 @@ const goalOptions = [
   { key: syncGoal.key!, name: syncGoal.name! },
 ];
 
-export const workFull: WorkResponse = { goals: [syncGoal, searchGoal, noGoal], looseSessions: 4, anyGoal: true, goalOptions, hidden: 0 };
+export const workFull: WorkResponse = { ...NO_ACCOUNT, goals: [syncGoal, searchGoal, noGoal], looseSessions: 4, anyGoal: true, goalOptions, hidden: 0 };
 
 /** Nothing imported or nothing in the period. */
-export const workEmpty: WorkResponse = { goals: [], looseSessions: 0, anyGoal: false, goalOptions: [], hidden: 0 };
+export const workEmpty: WorkResponse = { ...NO_ACCOUNT, goals: [], looseSessions: 0, anyGoal: false, goalOptions: [], hidden: 0 };
 
 /** No stored unit has a goal yet: every change under "No goal", open since one was active this week. */
 export const workNoGoals: WorkResponse = {
+  ...NO_ACCOUNT,
   goals: [{ ...noGoal, open: true }],
   looseSessions: 1,
   anyGoal: false,
@@ -140,10 +141,10 @@ export const workNoGoals: WorkResponse = {
 };
 
 /** The filters match no change, though the data has goals. */
-export const workFilteredEmpty: WorkResponse = { goals: [], looseSessions: 0, anyGoal: true, goalOptions, hidden: 0 };
+export const workFilteredEmpty: WorkResponse = { ...NO_ACCOUNT, goals: [], looseSessions: 0, anyGoal: true, goalOptions, hidden: 0 };
 
 /** Showing mode on: two changes in other projects left out. */
-export const workHidden: WorkResponse = { goals: [searchGoal], looseSessions: 0, anyGoal: true, goalOptions, hidden: 2 };
+export const workHidden: WorkResponse = { ...NO_ACCOUNT, goals: [searchGoal], looseSessions: 0, anyGoal: true, goalOptions, hidden: 2 };
 
 // Invented answers of GET /api/work/changes/:key for a change's page and its session graph.
 
@@ -242,6 +243,7 @@ const plannedRun = {
   cost: null,
   allPct: 0.42,
   fablePct: 0.2,
+  pcts: [{ account: null, all: 0.42, fable: 0.2 }],
   findings: { total: 0, actedOn: 0, notActedOn: 0, open: 0 },
   warnings: 0,
   stops: null,
@@ -266,6 +268,7 @@ const syncRuns: RunFacts[] = [
     cost: 26.9,
     allPct: 1.97,
     fablePct: 0.9,
+    pcts: [{ account: null, all: 1.97, fable: 0.9 }],
     findings: { total: 12, actedOn: 10, notActedOn: 1, open: 1 },
     tasks: 6,
     stops: 0,
@@ -285,6 +288,7 @@ const syncRuns: RunFacts[] = [
     cost: 22.15,
     allPct: 1.62,
     fablePct: 0.7,
+    pcts: [{ account: null, all: 1.62, fable: 0.7 }],
     findings: { total: 11, actedOn: 11, notActedOn: 0, open: 0 },
     tasks: 5,
     stops: 0,
@@ -304,6 +308,7 @@ const syncSessions: WorkSessionRow[] = [
     models: FABLE,
     allPct: 0.48,
     fablePct: 0.31,
+    pcts: [{ account: null, all: 0.48, fable: 0.31 }],
     step: 'design',
     startedBy: null,
     run: null,
@@ -318,6 +323,7 @@ const syncSessions: WorkSessionRow[] = [
     models: FABLE,
     allPct: 0.26,
     fablePct: 0.17,
+    pcts: [{ account: null, all: 0.26, fable: 0.17 }],
     step: 'design',
     startedBy: { key: S.design, title: 'Design offline sync' },
     run: null,
@@ -332,6 +338,7 @@ const syncSessions: WorkSessionRow[] = [
     models: FABLE,
     allPct: 0.25,
     fablePct: 0.16,
+    pcts: [{ account: null, all: 0.25, fable: 0.16 }],
     step: 'plan',
     startedBy: { key: null, title: null },
     run: null,
@@ -346,6 +353,7 @@ const syncSessions: WorkSessionRow[] = [
     models: OPUS,
     allPct: 1.62,
     fablePct: 0,
+    pcts: [{ account: null, all: 1.62, fable: 0 }],
     step: 'implementation',
     startedBy: { key: S.plan, title: 'Plan the offline queue' },
     run: queueRun,
@@ -360,6 +368,7 @@ const syncSessions: WorkSessionRow[] = [
     models: OPUS,
     allPct: 1.97,
     fablePct: 0,
+    pcts: [{ account: null, all: 1.97, fable: 0 }],
     step: 'implementation',
     startedBy: { key: S.queue, title: 'Implement the queue' },
     run: replayRun,
@@ -369,6 +378,7 @@ const syncSessions: WorkSessionRow[] = [
 
 /** The offline sync change: in two projects, with a goal, a spec, a plan record among its runs and its graph. */
 export const changeFull: ChangeResponse = {
+  ...NO_ACCOUNT,
   key: syncChange.key,
   title: syncChange.title,
   goal: { key: 'g1a2b3c4d5e6f708', name: 'Offline sync' },
@@ -382,7 +392,7 @@ export const changeFull: ChangeResponse = {
   lastActivity: '2026-11-11T17:40:00Z',
   sessionCount: 5,
   runCount: 3,
-  estimates: { all: 4.85, fable: 2.1, notEstimated: 1 },
+  estimates: { all: 4.85, fable: 2.1, byAccount: [{ account: null, all: 4.85, fable: 2.1 }], notEstimated: 1 },
   graph: syncGraph,
   runs: [...syncRuns, plannedRun],
   sessions: syncSessions,
@@ -402,7 +412,7 @@ export const changeSmall: ChangeResponse = {
   startedAt: null,
   sessionCount: 1,
   runCount: 1,
-  estimates: { all: null, fable: null, notEstimated: 1 },
+  estimates: { all: null, fable: null, byAccount: [], notEstimated: 1 },
   graph: oneGraph,
   runs: [{ ...syncRuns[1], path: 'small' }],
   sessions: [syncSessions[0]],
@@ -429,6 +439,7 @@ const goalGraph: SessionGraphData = {
 
 /** The offline sync goal, in one project: two changes, a session in no change and one of another goal in its graph. */
 export const goalFull: GoalResponse = {
+  ...NO_ACCOUNT,
   key: '843fdb9f8959fb12',
   name: 'Offline sync',
   projects: ['lantern-notes'],
@@ -438,7 +449,7 @@ export const goalFull: GoalResponse = {
   runCount: 3,
   sessionCount: 7,
   findings: 25,
-  estimates: { all: 5.07, fable: 2.1, notEstimated: 1 },
+  estimates: { all: 5.07, fable: 2.1, byAccount: [{ account: null, all: 5.07, fable: 2.1 }], notEstimated: 1 },
   graph: goalGraph,
   changes: [syncChange, markupChange],
   sessions: [
@@ -452,6 +463,7 @@ export const goalFull: GoalResponse = {
       minutes: 40,
       allPct: 0.04,
       fablePct: 0.02,
+      pcts: [{ account: null, all: 0.04, fable: 0.02 }],
       startedBy: { key: S.design, title: 'Design offline sync' },
       change: null,
     },
@@ -463,5 +475,5 @@ export const goalSeveral: GoalResponse = {
   ...goalFull,
   projects: ['lantern-notes', 'tidepool-api'],
   findings: null,
-  estimates: { all: null, fable: null, notEstimated: 7 },
+  estimates: { all: null, fable: null, byAccount: [], notEstimated: 7 },
 };

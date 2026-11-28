@@ -1,9 +1,21 @@
-import type { FindingRow, RunFacts, RunPageResponse, RunRow, RunsResponse, TimelineGroup, TimelineStep } from '@cwd/shared';
+import type {
+  AccountsView,
+  FindingRow,
+  RunFacts,
+  RunPageResponse,
+  RunRow,
+  RunsResponse,
+  TimelineGroup,
+  TimelineStep,
+} from '@cwd/shared';
 
 // Invented runs for the Runs list's and the run page's stories.
 
 /** Free text with HTML in it: it must show as text, never as markup. */
 export const HTML_TEXT = '<img src=x onerror=alert(1)>';
+
+/** The one account of an export from before accounts, unnamed: every screen reads as before accounts. */
+export const NO_ACCOUNT: AccountsView = { accounts: [{ key: null, label: 'No account', fableLimit: null }], named: false };
 
 const NO_FINDINGS = { total: 0, actedOn: 0, notActedOn: 0, open: 0 };
 
@@ -23,6 +35,7 @@ export const fullRun: RunRow = {
   cost: 7.1,
   allPct: 0.59,
   fablePct: 0.33,
+  pcts: [{ account: null, all: 0.59, fable: 0.33 }],
   findings: { total: 6, actedOn: 3, notActedOn: 2, open: 1 },
   warnings: 1,
   stops: 0,
@@ -47,6 +60,7 @@ export const smallRun: RunRow = {
   cost: 1.2,
   allPct: 0.1,
   fablePct: 0,
+  pcts: [{ account: null, all: 0.1, fable: 0 }],
   findings: { total: 1, actedOn: 1, notActedOn: 0, open: 0 },
   warnings: 0,
   stops: 0,
@@ -72,6 +86,7 @@ export const oldRun: RunRow = {
   cost: null,
   allPct: null,
   fablePct: null,
+  pcts: [{ account: null, all: null, fable: null }],
   findings: NO_FINDINGS,
   warnings: 0,
   stops: null,
@@ -81,15 +96,16 @@ export const oldRun: RunRow = {
 };
 
 export const runsFull: RunsResponse = {
+  ...NO_ACCOUNT,
   runs: [smallRun, fullRun, oldRun],
   projects: [fullRun, smallRun, oldRun].map((run) => ({ key: run.projectKey, name: run.project })),
   hidden: 0,
   goalOptions: [fullRun.goal!],
 };
-export const runsWarned: RunsResponse = { runs: [fullRun], projects: runsFull.projects, hidden: 0, goalOptions: [fullRun.goal!] };
-export const runsEmpty: RunsResponse = { runs: [], projects: [], hidden: 0, goalOptions: [] };
+export const runsWarned: RunsResponse = { ...NO_ACCOUNT, runs: [fullRun], projects: runsFull.projects, hidden: 0, goalOptions: [fullRun.goal!] };
+export const runsEmpty: RunsResponse = { ...NO_ACCOUNT, runs: [], projects: [], hidden: 0, goalOptions: [] };
 /** Showing mode on: one shown run, two runs of other projects counted only. */
-export const runsHidden: RunsResponse = { runs: [fullRun], projects: [runsFull.projects[0]], hidden: 2, goalOptions: [] };
+export const runsHidden: RunsResponse = { ...NO_ACCOUNT, runs: [fullRun], projects: [runsFull.projects[0]], hidden: 2, goalOptions: [] };
 
 /** The active list's display labels, by category id, as an invented API response carries them. */
 export const categoryLabels: Record<string, string> = {
@@ -164,6 +180,7 @@ function review(s: Partial<TimelineStep>): TimelineStep {
 }
 
 export const runFull: RunPageResponse = {
+  ...NO_ACCOUNT,
   facts: fullRun,
   timeline: [
     { kind: 'start', label: 'Start', at: fullRun.startedAt, conflicts: null, tasks: [], steps: [] },
@@ -260,6 +277,7 @@ export const leftFindings: FindingRow[] = [
 
 /** The before-steps run: its timeline is start, an empty final review, end, as the API gives it. */
 export const runBeforeSteps: RunPageResponse = {
+  ...NO_ACCOUNT,
   facts: oldRun,
   timeline: [
     { kind: 'start', label: 'Start', at: null, conflicts: null, tasks: [], steps: [] },
@@ -295,7 +313,7 @@ export const runHandedOff: RunPageResponse = { ...runFull, handoffTo: { title: '
 /** The full run alone: no time, cost, usage, session, context, related run or later fix. */
 export const runAlone: RunPageResponse = {
   ...runFull,
-  facts: { ...fullRun, startedAt: null, finishedAt: null, minutes: null, cost: null, allPct: null, fablePct: null },
+  facts: { ...fullRun, startedAt: null, finishedAt: null, minutes: null, cost: null, allPct: null, fablePct: null, pcts: [{ account: null, all: null, fable: null }] },
   timeline: runFull.timeline.map((g) => (g.kind === 'start' || g.kind === 'end' ? { ...g, at: null } : g)),
   session: null,
   context: null,

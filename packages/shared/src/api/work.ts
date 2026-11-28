@@ -1,4 +1,5 @@
 import type { Estimates, RunFacts } from '../facts.ts';
+import type { AccountsView } from '../projects.ts';
 import type { FindingsQuery } from './findings.ts';
 import type { SessionRow } from './sessions.ts';
 
@@ -45,7 +46,7 @@ export type GoalSection = {
  * The Changes view: its goal sections, most recently active first and "No goal" last; the period's sessions in no
  * change; whether any stored unit has a goal; the goal filter's options; and the changes a scope left out.
  */
-export type WorkResponse = {
+export type WorkResponse = AccountsView & {
   goals: GoalSection[];
   looseSessions: number;
   anyGoal: boolean;
@@ -95,7 +96,7 @@ export type SessionGraphData = {
  */
 export type WorkSessionRow = Pick<
   SessionRow,
-  'key' | 'title' | 'start' | 'end' | 'minutes' | 'models' | 'allPct' | 'fablePct'
+  'key' | 'title' | 'start' | 'end' | 'minutes' | 'models' | 'allPct' | 'fablePct' | 'pcts'
 > & {
   step: WorkStep;
   startedBy: { key: string | null; title: string | null } | null;
@@ -105,7 +106,7 @@ export type WorkSessionRow = Pick<
 
 /** `GET /api/work/changes/:key`: a change's facts and whole totals, its session graph, and its shown runs and
  * sessions. `project` is null for "other project"; `spec` is the spec's file name. */
-export type ChangeResponse = Omit<ChangeRow, 'runs' | 'sessions' | 'findings'> & {
+export type ChangeResponse = AccountsView & Omit<ChangeRow, 'runs' | 'sessions' | 'findings'> & {
   goal: { key: string; name: string } | null;
   spec: string | null;
   startedAt: string | null;
@@ -118,7 +119,7 @@ export type ChangeResponse = Omit<ChangeRow, 'runs' | 'sessions' | 'findings'> &
 
 /** `GET /api/work/goals/:key`: a goal's facts and whole totals (its changes plus its sessions in no change), its
  * session graph, and its shown changes and sessions. */
-export type GoalResponse = {
+export type GoalResponse = AccountsView & {
   key: string;
   name: string;
   projects: string[];

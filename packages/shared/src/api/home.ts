@@ -1,4 +1,5 @@
 import type { Estimates, FindingSplit } from '../facts.ts';
+import type { AccountsView } from '../projects.ts';
 import type { Path, StepKind } from '../report.ts';
 
 /** One week's numbers on the home screen's tiles; each is a plain sum over the week's stored runs, but `estimates`,
@@ -54,7 +55,7 @@ export type UsageRow = {
 export type Usage = { sessions: number; runs: number; rows: UsageRow[] };
 
 /** `GET /api/home`: the home screen. Weeks are their start dates (`YYYY-MM-DD`), times ISO. */
-export type HomeResponse = {
+export type HomeResponse = AccountsView & {
   thisWeek: WeekNumbers;
   lastWeek: WeekNumbers;
   diagram: {

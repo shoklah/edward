@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
-import { projectNames, projectRoot, sessionRootOf } from '../src/projects.ts';
+import { accountNames, projectNames, projectRoot, sessionRootOf } from '../src/projects.ts';
+import type { ReportAccount } from '../src/report.ts';
 
 describe('projectRoot', () => {
   test('a worktree folds into its main root', () => {
@@ -45,5 +46,34 @@ describe('projectNames', () => {
     expect(projectNames(['/Users/example/Work/lantern-notes'], alias).get('/Users/example/Work/lantern-notes')).toBe(
       'Notes app',
     );
+  });
+});
+
+describe('accountNames', () => {
+  const listed: ReportAccount[] = [
+    { key: 'a1', label: 'Kestrel', plan: 'Max', fable_limit: true },
+    { key: 'a2', label: 'Juniper', plan: 'Pro', fable_limit: false },
+  ];
+
+  test('labels in list order, an unlisted key "Unknown account", null "No account" last', () => {
+    expect(accountNames(listed, [null, 'x', 'a2', 'a1', 'a2'], false)).toEqual([
+      { key: 'a1', label: 'Kestrel', fableLimit: true },
+      { key: 'a2', label: 'Juniper', fableLimit: false },
+      { key: 'x', label: 'Unknown account', fableLimit: null },
+      { key: null, label: 'No account', fableLimit: null },
+    ]);
+  });
+
+  test('only the keys given', () => {
+    expect(accountNames(listed, ['a2'], false)).toEqual([{ key: 'a2', label: 'Juniper', fableLimit: false }]);
+  });
+
+  test('masked, an account reads "Account N" by its place in the list, and null still "No account"', () => {
+    expect(accountNames(listed, ['a2', null, 'a1'], true).map((name) => name.label)).toEqual([
+      'Account 1',
+      'Account 2',
+      'No account',
+    ]);
+    expect(accountNames(listed, ['a2'], true).map((name) => name.label)).toEqual(['Account 2']);
   });
 });

@@ -9,6 +9,7 @@ import {
   weekOf,
   type Path,
   type DiagramStep,
+  type ReportAccount,
   type FeedItem,
   type FixLine,
   type HomeResponse,
@@ -25,12 +26,14 @@ import {
 } from '@cwd/shared';
 import type { StoredUnit, StoredWarning } from '../db/read.ts';
 import {
+  accountsView,
   currentWarnings,
   period,
   periodUnits,
   sessionWarningShown,
   storedFacts,
   storedNames,
+  unitAccounts,
   unitWeeks,
 } from './runs.ts';
 import { maskText, showFacts, showWarning, type Scope } from './scope.ts';
@@ -67,7 +70,7 @@ export function emptyWeek(): WeekRow {
     fablePoints: null,
     allPoints: null,
     cost: null,
-    estimates: estimateSum([]),
+    estimates: estimateSum([], []),
     minutesPerRun: null,
     laterFixes: 0,
   };
@@ -78,10 +81,15 @@ export function emptyWeek(): WeekRow {
  * `fixRounds` and `stops`, the sums of the records' (a missing one 0); `findings`, the sum of the runs'
  * final_findings; `fablePoints` and `allPoints`, the sums of the runs' known points, null when none has them; `cost`,
  * the sum of the runs' costs (RunFacts.cost), null when no run of the week has one; `estimates`, the usage estimates of
- * the runs and the given sessions, each in its week (unitWeeks), so a week with sessions alone has a row;
+ * the runs and the given sessions, each in its week (unitWeeks), per account of `accounts`, so a week with sessions
+ * alone has a row;
  * `minutesPerRun`, the median of the runs' known minutes; `laterFixes`, the runs' later fix commits.
  */
-export function weekSums(runs: RunEntry[], sessions: SessionEntry[]): Map<string, WeekRow> {
+export function weekSums(
+  runs: RunEntry[],
+  sessions: SessionEntry[],
+  accounts: ReportAccount[],
+): Map<string, WeekRow> {
   const sums = new Map<string, WeekRow>();
   const minutes = new Map<string, (number | null)[]>();
   for (const run of runs) {
@@ -111,7 +119,7 @@ export function weekSums(runs: RunEntry[], sessions: SessionEntry[]): Map<string
   }
   for (const [week, of] of units) {
     const sum = sums.get(week) ?? emptyWeek();
-    sum.estimates = estimateSum(of);
+    sum.estimates = estimateSum(of, accounts);
     sums.set(week, sum);
   }
   for (const [week, sum] of sums) sum.minutesPerRun = median(minutes.get(week) ?? []);
@@ -222,8 +230,9 @@ export function homeView(input: {
   seenAt: Date | null;
   now: Date;
   scope: Scope | null;
+  accounts: ReportAccount[];
 }): HomeResponse {
-  const { seenAt, now, scope } = input;
+  const { seenAt, now, scope, accounts } = input;
   // Only the current warnings show (currentWarnings).
   const warnings = currentWarnings(input.runs, input.sessions, input.warnings);
   // Stored runs always have a date: the import skips a run without one.
@@ -236,6 +245,7 @@ export function homeView(input: {
   const sums = weekSums(
     runs.map((r) => r.unit.merged),
     input.sessions.map((s) => s.merged),
+    accounts,
   );
   const stepsOf = (of: Run[]) => of.flatMap((r) => r.unit.merged.steps ?? []);
 
@@ -246,7 +256,7 @@ export function homeView(input: {
   function weekNumbers(week: string, inWeek: Run[]): WeekNumbers {
     const sum = sums.get(week);
     // A limit's estimate per run: the week's runs' sum (estimateSum) over the runs with a known one.
-    const runSum = estimateSum(inWeek.map((r) => r.unit.merged));
+    const runSum = estimateSum(inWeek.map((r) => r.unit.merged), accounts);
     const perRun = (total: number | null, of: (facts: RunFacts) => number | null) =>
       total === null ? null : total / inWeek.filter((r) => of(r.facts) !== null).length;
     const sessionWarnings = warnings.filter((w) => w.kind === 'session' && weekOf(w.firstSeenAt) === week);
@@ -258,7 +268,7 @@ export function homeView(input: {
       // findings: every finding of the week's runs' steps, the sum of their RunFacts.findings.
       findings: splitFindings(stepsOf(inWeek)),
       // estimates: the week's runs' and sessions' (weekSums).
-      estimates: sum?.estimates ?? estimateSum([]),
+      estimates: sum?.estimates ?? estimateSum([], accounts),
       perRun: { all: perRun(runSum.all, (f) => f.allPct), fable: perRun(runSum.fable, (f) => f.fablePct) },
       // warnings: the week's runs' RunFacts.warnings (their latest warns), plus the session warnings first seen in the
       // week; newWarnings: those of them first seen after seenAt.
@@ -348,6 +358,12 @@ export function homeView(input: {
   };
 
   return {
+    ...accountsView(
+      accounts,
+      unitAccounts([...input.runs, ...input.sessions]),
+      numbers.flatMap((n) => n.estimates.byAccount.map((part) => part.account)),
+      scope,
+    ),
     thisWeek: numbers[CHART_WEEKS - 1],
     lastWeek: numbers[CHART_WEEKS - 2],
     diagram: {
