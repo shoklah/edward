@@ -24,8 +24,6 @@ export type SessionRow = {
   end: string | null;
   minutes: number | null;
   models: { model: string; effort: string | null }[];
-  allPct: number | null;
-  fablePct: number | null;
   pcts: AccountPct[];
   startup: boolean | null;
   warnings: number;

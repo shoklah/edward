@@ -16,7 +16,7 @@ export const syncChange: ChangeRow = {
   runs: 2,
   sessions: 5,
   findings: 23,
-  estimates: { all: 4.85, fable: 2.1, byAccount: [{ account: null, all: 4.85, fable: 2.1 }], notEstimated: 1 },
+  estimates: { byAccount: [{ account: null, all: 4.85, fable: 2.1 }], notEstimated: 1 },
 };
 
 /** A change in one project, its headline markup that must show as text. */
@@ -32,7 +32,7 @@ export const markupChange: ChangeRow = {
   runs: 1,
   sessions: 1,
   findings: 2,
-  estimates: { all: 0.22, fable: 0, byAccount: [{ account: null, all: 0.22, fable: 0 }], notEstimated: 0 },
+  estimates: { byAccount: [{ account: null, all: 0.22, fable: 0 }], notEstimated: 0 },
 };
 
 /** A change still in design, in no stored run's project: no run, no findings, no known usage. */
@@ -48,7 +48,7 @@ export const designChange: ChangeRow = {
   runs: 0,
   sessions: 1,
   findings: null,
-  estimates: { all: null, fable: null, byAccount: [], notEstimated: 1 },
+  estimates: { byAccount: [], notEstimated: 1 },
 };
 
 const searchChange: ChangeRow = {
@@ -63,7 +63,7 @@ const searchChange: ChangeRow = {
   runs: 0,
   sessions: 2,
   findings: null,
-  estimates: { all: 0.9, fable: 0.35, byAccount: [{ account: null, all: 0.9, fable: 0.35 }], notEstimated: 0 },
+  estimates: { byAccount: [{ account: null, all: 0.9, fable: 0.35 }], notEstimated: 0 },
 };
 
 const looseChange: ChangeRow = {
@@ -78,7 +78,7 @@ const looseChange: ChangeRow = {
   runs: 1,
   sessions: 1,
   findings: 0,
-  estimates: { all: 0.31, fable: 0, byAccount: [{ account: null, all: 0.31, fable: 0 }], notEstimated: 0 },
+  estimates: { byAccount: [{ account: null, all: 0.31, fable: 0 }], notEstimated: 0 },
 };
 
 /** A goal with a change active this week: open, with a long name that wraps in its column. */
@@ -89,7 +89,7 @@ export const syncGoal: GoalSection = {
   changes: 2,
   runs: 3,
   sessions: 6,
-  estimates: { all: 5.07, fable: 2.1, byAccount: [{ account: null, all: 5.07, fable: 2.1 }], notEstimated: 1 },
+  estimates: { byAccount: [{ account: null, all: 5.07, fable: 2.1 }], notEstimated: 1 },
   lastActivity: '2026-11-11T17:40:00Z',
   rows: [syncChange, markupChange],
 };
@@ -102,7 +102,7 @@ export const searchGoal: GoalSection = {
   changes: 12,
   runs: 140,
   sessions: 1250,
-  estimates: { all: 96.4, fable: 41.2, byAccount: [{ account: null, all: 96.4, fable: 41.2 }], notEstimated: 3 },
+  estimates: { byAccount: [{ account: null, all: 96.4, fable: 41.2 }], notEstimated: 3 },
   lastActivity: '2026-11-11T11:30:00Z',
   rows: [searchChange, designChange],
 };
@@ -115,7 +115,7 @@ export const noGoal: GoalSection = {
   changes: 1,
   runs: 1,
   sessions: 1,
-  estimates: { all: null, fable: null, byAccount: [], notEstimated: 1 },
+  estimates: { byAccount: [], notEstimated: 1 },
   lastActivity: '2026-11-07T15:45:00Z',
   rows: [looseChange],
 };
@@ -151,8 +151,6 @@ export const workTwoAccounts: WorkResponse = {
     {
       ...syncGoal,
       estimates: {
-        all: null,
-        fable: null,
         byAccount: [
           { account: KESTREL, all: 3.2, fable: 2.1 },
           { account: JUNIPER, all: 1.87, fable: null },
@@ -160,7 +158,7 @@ export const workTwoAccounts: WorkResponse = {
         notEstimated: 1,
       },
     },
-    { ...searchGoal, estimates: { all: null, fable: null, byAccount: [{ account: JUNIPER, all: 96.4, fable: null }], notEstimated: 0 } },
+    { ...searchGoal, estimates: { byAccount: [{ account: JUNIPER, all: 96.4, fable: null }], notEstimated: 0 } },
     noGoal,
   ],
 };
@@ -263,8 +261,6 @@ const plannedRun = {
   finishedAt: '2026-11-04T13:00:00Z',
   minutes: 120,
   cost: null,
-  allPct: 0.42,
-  fablePct: 0.2,
   pcts: [{ account: null, all: 0.42, fable: 0.2 }],
   findings: { total: 0, actedOn: 0, notActedOn: 0, open: 0 },
   warnings: 0,
@@ -288,8 +284,6 @@ const syncRuns: RunFacts[] = [
     finishedAt: '2026-11-11T17:40:00Z',
     minutes: 231,
     cost: 26.9,
-    allPct: 1.97,
-    fablePct: 0.9,
     pcts: [{ account: null, all: 1.97, fable: 0.9 }],
     findings: { total: 12, actedOn: 10, notActedOn: 1, open: 1 },
     tasks: 6,
@@ -308,8 +302,6 @@ const syncRuns: RunFacts[] = [
     finishedAt: '2026-11-08T18:10:00Z',
     minutes: 187,
     cost: 22.15,
-    allPct: 1.62,
-    fablePct: 0.7,
     pcts: [{ account: null, all: 1.62, fable: 0.7 }],
     findings: { total: 11, actedOn: 11, notActedOn: 0, open: 0 },
     tasks: 5,
@@ -328,8 +320,6 @@ const syncSessions: WorkSessionRow[] = [
     end: '2026-11-03T12:54:00Z',
     minutes: 164,
     models: FABLE,
-    allPct: 0.48,
-    fablePct: 0.31,
     pcts: [{ account: null, all: 0.48, fable: 0.31 }],
     step: 'design',
     startedBy: null,
@@ -343,8 +333,6 @@ const syncSessions: WorkSessionRow[] = [
     end: '2026-11-03T15:55:00Z',
     minutes: 95,
     models: FABLE,
-    allPct: 0.26,
-    fablePct: 0.17,
     pcts: [{ account: null, all: 0.26, fable: 0.17 }],
     step: 'design',
     startedBy: { key: S.design, title: 'Design offline sync' },
@@ -358,8 +346,6 @@ const syncSessions: WorkSessionRow[] = [
     end: '2026-11-04T13:00:00Z',
     minutes: 120,
     models: FABLE,
-    allPct: 0.25,
-    fablePct: 0.16,
     pcts: [{ account: null, all: 0.25, fable: 0.16 }],
     step: 'plan',
     startedBy: { key: null, title: null },
@@ -373,8 +359,6 @@ const syncSessions: WorkSessionRow[] = [
     end: '2026-11-08T18:22:00Z',
     minutes: 212,
     models: OPUS,
-    allPct: 1.62,
-    fablePct: 0,
     pcts: [{ account: null, all: 1.62, fable: 0 }],
     step: 'implementation',
     startedBy: { key: S.plan, title: 'Plan the offline queue' },
@@ -388,8 +372,6 @@ const syncSessions: WorkSessionRow[] = [
     end: '2026-11-11T17:48:00Z',
     minutes: 248,
     models: OPUS,
-    allPct: 1.97,
-    fablePct: 0,
     pcts: [{ account: null, all: 1.97, fable: 0 }],
     step: 'implementation',
     startedBy: { key: S.queue, title: 'Implement the queue' },
@@ -414,7 +396,7 @@ export const changeFull: ChangeResponse = {
   lastActivity: '2026-11-11T17:40:00Z',
   sessionCount: 5,
   runCount: 3,
-  estimates: { all: 4.85, fable: 2.1, byAccount: [{ account: null, all: 4.85, fable: 2.1 }], notEstimated: 1 },
+  estimates: { byAccount: [{ account: null, all: 4.85, fable: 2.1 }], notEstimated: 1 },
   graph: syncGraph,
   runs: [...syncRuns, plannedRun],
   sessions: syncSessions,
@@ -438,7 +420,7 @@ export const twoAccountChanges: ChangeRow[] = [
 export const changeTwoAccounts: ChangeResponse = {
   ...changeFull,
   ...TWO_ACCOUNTS,
-  estimates: { all: null, fable: null, byAccount: twoAccountChanges[0].estimates.byAccount, notEstimated: 1 },
+  estimates: { byAccount: twoAccountChanges[0].estimates.byAccount, notEstimated: 1 },
   sessions: [
     { ...syncSessions[0], pcts: [{ account: KESTREL, all: 0.48, fable: 0.31 }] },
     { ...syncSessions[1], pcts: [{ account: JUNIPER, all: 0.26, fable: null }] },
@@ -459,7 +441,7 @@ export const changeSmall: ChangeResponse = {
   startedAt: null,
   sessionCount: 1,
   runCount: 1,
-  estimates: { all: null, fable: null, byAccount: [], notEstimated: 1 },
+  estimates: { byAccount: [], notEstimated: 1 },
   graph: oneGraph,
   runs: [{ ...syncRuns[1], path: 'small' }],
   sessions: [syncSessions[0]],
@@ -496,7 +478,7 @@ export const goalFull: GoalResponse = {
   runCount: 3,
   sessionCount: 7,
   findings: 25,
-  estimates: { all: 5.07, fable: 2.1, byAccount: [{ account: null, all: 5.07, fable: 2.1 }], notEstimated: 1 },
+  estimates: { byAccount: [{ account: null, all: 5.07, fable: 2.1 }], notEstimated: 1 },
   graph: goalGraph,
   changes: [syncChange, markupChange],
   sessions: [
@@ -508,8 +490,6 @@ export const goalFull: GoalResponse = {
       start: '2026-11-05T09:00:00Z',
       end: '2026-11-05T09:40:00Z',
       minutes: 40,
-      allPct: 0.04,
-      fablePct: 0.02,
       pcts: [{ account: null, all: 0.04, fable: 0.02 }],
       startedBy: { key: S.design, title: 'Design offline sync' },
       change: null,
@@ -522,5 +502,5 @@ export const goalSeveral: GoalResponse = {
   ...goalFull,
   projects: ['lantern-notes', 'tidepool-api'],
   findings: null,
-  estimates: { all: null, fable: null, byAccount: [], notEstimated: 7 },
+  estimates: { byAccount: [], notEstimated: 7 },
 };

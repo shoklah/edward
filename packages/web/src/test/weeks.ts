@@ -25,7 +25,7 @@ const empty: WeekRow = {
   fixRounds: 0,
   stops: 0,
   cost: null,
-  estimates: { all: null, fable: null, byAccount: [], notEstimated: 0 },
+  estimates: { byAccount: [], notEstimated: 0 },
   minutesPerRun: null,
   laterFixes: 0,
 };
@@ -46,8 +46,6 @@ function week(
     cost: count * 5.5,
     // Runs and sessions: a session's share on top of the runs'.
     estimates: {
-      all: count * 0.45 + 0.3,
-      fable: count * 0.25,
       byAccount: [{ account: null, all: count * 0.45 + 0.3, fable: count * 0.25 }],
       notEstimated: 0,
     },
@@ -65,13 +63,13 @@ const ROWS: WeekRow[] = [
   // Before the reporter's coverage: no window, so no cost or estimate.
   week({ small: 1, full: 0, plan: 0 }, { critical: 0, important: 0, minor: 0, unneeded: 0 }, {
     cost: null,
-    estimates: { all: null, fable: null, byAccount: [], notEstimated: 1 },
+    estimates: { byAccount: [], notEstimated: 1 },
     minutesPerRun: 50,
   }),
   empty,
   week({ small: 0, full: 1, plan: 0 }, { critical: 0, important: 1, minor: 2, unneeded: 0 }, {
     cost: null,
-    estimates: { all: null, fable: null, byAccount: [], notEstimated: 1 },
+    estimates: { byAccount: [], notEstimated: 1 },
     minutesPerRun: 135,
   }),
   week({ small: 2, full: 0, plan: 0 }, { critical: 0, important: 0, minor: 1, unneeded: 0 }, { minutesPerRun: 35 }),
@@ -155,7 +153,7 @@ export const weeksTwoAccounts: WeeksResponse = {
         { account: JUNIPER, all: 1.3, fable: null },
       ],
     }[w.week];
-    return parts ? { ...w, estimates: { all: null, fable: null, byAccount: parts, notEstimated: 0 } } : w;
+    return parts ? { ...w, estimates: { byAccount: parts, notEstimated: 0 } } : w;
   }),
   // Newest first by start, the two accounts' rows interleaved as the API gives them.
   usage: [

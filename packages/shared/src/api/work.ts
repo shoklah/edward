@@ -96,7 +96,7 @@ export type SessionGraphData = {
  */
 export type WorkSessionRow = Pick<
   SessionRow,
-  'key' | 'title' | 'start' | 'end' | 'minutes' | 'models' | 'allPct' | 'fablePct' | 'pcts'
+  'key' | 'title' | 'start' | 'end' | 'minutes' | 'models' | 'pcts'
 > & {
   step: WorkStep;
   startedBy: { key: string | null; title: string | null } | null;

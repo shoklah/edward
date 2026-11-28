@@ -15,6 +15,7 @@ import {
   PATHS,
   splitSessionId,
   unitPcts,
+  type AccountPct,
   type Estimates,
   type RunEntry,
   type RunsResponse,
@@ -62,6 +63,19 @@ const sameCounts = (a: Counts, b: Counts) => keysOf(a, b).every((key) => (a?.[ke
 
 /** A cost to the cent (or a share to 0.01 points), null when unknown. */
 const cents = (cost: number | null | undefined) => (cost == null ? null : Math.round(cost * 100));
+
+/** Whether two lists of usage parts agree per account on each limit, to 0.01 points, a missing or null value being 0. */
+function sameParts(a: AccountPct[], b: AccountPct[]): boolean {
+  const sums = (parts: AccountPct[], limit: 'all' | 'fable') => {
+    const byAccount = new Map<string | null, number>();
+    for (const part of parts) byAccount.set(part.account, (byAccount.get(part.account) ?? 0) + (part[limit] ?? 0));
+    return byAccount;
+  };
+  return (['all', 'fable'] as const).every((limit) => {
+    const [x, y] = [sums(a, limit), sums(b, limit)];
+    return [...new Set([...x.keys(), ...y.keys()])].every((key) => cents(x.get(key) ?? 0) === cents(y.get(key) ?? 0));
+  });
+}
 
 /**
  * A figure's line: how many of its keys differ, then, when named, their names (never a value); null differ when the
@@ -134,7 +148,8 @@ else {
   });
   console.log(`weeks: ${weeks.length} compared, ${differ.length} differ`);
   for (const week of differ) console.log(week.week);
-  // The runs' usage estimates per week against the reporter's, to 0.01 points with a null read as 0 on both sides.
+  // The runs' usage estimates per week and account against the reporter's (a row with no pct_by_account read as one
+  // entry of the null account, as unitPcts reads a unit), and its not-estimated count; only the weeks are named.
   differLine(
     'usage',
     `${weeks.length} compared, `,
@@ -144,8 +159,7 @@ else {
             const estimates = sums.get(week.week ?? '')?.estimates;
             return (
               !estimates ||
-              cents(estimates.all ?? 0) !== cents(week.all_pct ?? 0) ||
-              cents(estimates.fable ?? 0) !== cents(week.fable_pct ?? 0) ||
+              !sameParts(estimates.byAccount, unitPcts(week)) ||
               estimates.notEstimated !== (week.pct_unknown ?? 0)
             );
           })
@@ -359,31 +373,31 @@ else {
     const units = [...storedRuns, ...storedSessions];
     const work = levels(storedRuns, storedSessions, accounts);
 
-    // Every stored unit's known usage estimate against the changes' plus the loose sessions', and against the goals'
-    // pages' plus No goal's, to 0.01 points, so a unit counted twice or dropped shows; only the two sums are named.
-    // Each sums its accounts' all-models parts (unitPcts, an estimate's byAccount).
-    const unitUsage = (unit: StoredUnit<RunEntry | SessionEntry>) => sum(unitPcts(unit.merged).map((part) => part.all));
-    const estimatesUsage = (estimates: Estimates | undefined) => sum((estimates?.byAccount ?? []).map((p) => p.all));
+    // Every stored unit's known usage estimates against the changes' plus the loose sessions', and against the goals'
+    // pages' plus No goal's, per account, to 0.01 points, so a unit counted twice or dropped shows; only the two sums
+    // are named.
+    const unitParts = (unit: StoredUnit<RunEntry | SessionEntry>) => unitPcts(unit.merged);
+    const estimateParts = (estimates: Estimates | undefined) => estimates?.byAccount ?? [];
     const names = storedNames(storedRuns);
-    const goalUsage = (goal: string) =>
-      estimatesUsage(
+    const goalParts = (goal: string) =>
+      estimateParts(
         goalView({ runs: storedRuns, sessions: storedSessions, key: goalKey(goal), scope: null, names, accounts })
           ?.estimates,
       );
-    const workSums = {
-      changes: sum([...work.changes.map((change) => estimatesUsage(change.estimates)), ...work.loose.map(unitUsage)]),
-      goals: sum([
-        ...[...goalHomes(work).keys()].map(goalUsage),
-        ...work.changes.filter((change) => !change.goal).map((change) => estimatesUsage(change.estimates)),
-        ...work.loose.filter((session) => !session.merged.goal).map(unitUsage),
-      ]),
+    const workParts = {
+      changes: [...work.changes.flatMap((change) => estimateParts(change.estimates)), ...work.loose.flatMap(unitParts)],
+      goals: [
+        ...[...goalHomes(work).keys()].flatMap(goalParts),
+        ...work.changes.filter((change) => !change.goal).flatMap((change) => estimateParts(change.estimates)),
+        ...work.loose.filter((session) => !session.merged.goal).flatMap(unitParts),
+      ],
     };
-    const unitsUsage = cents(sum(units.map(unitUsage)));
+    const unitsParts = units.flatMap(unitParts);
     differLine(
       'work',
       '2 compared, ',
-      Object.entries(workSums)
-        .filter(([, usage]) => cents(usage) !== unitsUsage)
+      Object.entries(workParts)
+        .filter(([, parts]) => !sameParts(parts, unitsParts))
         .map(([name]) => name),
     );
     // How many stored units carry each Work fact, and the starters no stored session has, so a renamed or reshaped

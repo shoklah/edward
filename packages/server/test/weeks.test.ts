@@ -92,7 +92,7 @@ test('a week with no runs has an empty row', async () => {
     fixRounds: 0,
     stops: 0,
     cost: null,
-    estimates: { all: null, fable: null, byAccount: [], notEstimated: 0 },
+    estimates: { byAccount: [], notEstimated: 0 },
     minutesPerRun: null,
     laterFixes: 0,
   });
@@ -160,7 +160,6 @@ describe('usage estimates', () => {
     expect(row.estimates).toEqual(estimateSum(units, raw().accounts));
     // The week spans both accounts: each account's sum with sessions is above its runs-only sum.
     const runsOnly = weekSums(listUnits(work, 'run').map((u) => u.merged), [], raw().accounts).get('2026-11-08')!;
-    expect(row.estimates.all).toBeNull();
     expect(row.estimates.byAccount).toHaveLength(2);
     row.estimates.byAccount.forEach((part, i) => {
       expect(part.account).toBe(runsOnly.estimates.byAccount[i].account);

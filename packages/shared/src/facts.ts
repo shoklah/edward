@@ -24,8 +24,6 @@ export type RunFacts = {
   finishedAt: string | null;
   minutes: number | null;
   cost: number | null;
-  allPct: number | null;
-  fablePct: number | null;
   pcts: AccountPct[];
   findings: FindingSplit;
   warnings: number;
@@ -101,9 +99,8 @@ export function unitPcts(unit: EstimatedUnit): AccountPct[] {
 }
 
 /** A total of units' usage estimates: per account (`byAccount`, in the stored list's order), each limit's known values
- * summed (null when none is known); `all` and `fable` the one account's sums, null with none or two or more; and the
- * units not estimated. */
-export type Estimates = { all: number | null; fable: number | null; byAccount: AccountPct[]; notEstimated: number };
+ * summed (null when none is known); and the units not estimated. */
+export type Estimates = { byAccount: AccountPct[]; notEstimated: number };
 
 /** Units' usage estimates summed per account (unitPcts), as the reporter's week_rows sums them; `notEstimated` is its
  * `pct_unknown`: a unit with no part, or a part whose all-models value is unknown, or whose Fable value is unknown on
@@ -125,8 +122,7 @@ export function estimateSum(units: EstimatedUnit[], accounts: ReportAccount[]): 
     }
   }
   const byAccount = accountOrder(accounts, sums.keys()).map((key) => sums.get(key)!);
-  const one = byAccount.length === 1 ? byAccount[0] : null;
-  return { all: one?.all ?? null, fable: one?.fable ?? null, byAccount, notEstimated };
+  return { byAccount, notEstimated };
 }
 
 /** A unit's or a week's tool results summed over every class, 0 when the map is null. */
@@ -188,10 +184,7 @@ export function runFacts(run: RunEntry): Omit<RunFacts, 'key' | 'projectKey'> {
     minutes: run.minutes ?? null,
     // cost: modelsCost, null with no models (no window) or no priced model.
     cost: modelsCost(run.models),
-    // allPct, fablePct: the reporter's usage estimates, in percent of the weekly limits.
-    allPct: run.all_pct ?? null,
-    fablePct: run.fable_pct ?? null,
-    // pcts: the run's estimates per account (unitPcts).
+    // pcts: the run's estimates per account (unitPcts), in percent of the weekly limits.
     pcts: unitPcts(run),
     findings: splitFindings(run.steps ?? []),
     // warnings: the number of the run's warns.

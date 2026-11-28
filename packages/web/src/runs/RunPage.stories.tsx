@@ -74,7 +74,7 @@ export const Zeros: Story = {
       '/api/status': status,
       [`/api/runs/${fullRun.key}`]: {
         ...runFull,
-        facts: { ...runFull.facts, minutes: 0, allPct: 0, pcts: [{ ...runFull.facts.pcts[0], all: 0 }] },
+        facts: { ...runFull.facts, minutes: 0, pcts: [{ ...runFull.facts.pcts[0], all: 0 }] },
         context: { ...runFull.context!, medianTokens: 0 },
       },
     });

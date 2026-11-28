@@ -122,8 +122,6 @@ export function sessionRow(
   | 'end'
   | 'minutes'
   | 'models'
-  | 'allPct'
-  | 'fablePct'
   | 'pcts'
 > {
   const session = unit.merged;
@@ -140,8 +138,6 @@ export function sessionRow(
     end,
     minutes: end === null ? null : (time(end) - time(start)) / 60000,
     models: models.map(([model]) => ({ model: maskText(scope, model), effort: maskText(scope, mostUsed(model)) })),
-    allPct: session.all_pct ?? null,
-    fablePct: session.fable_pct ?? null,
     pcts: unitPcts(session),
   };
 }

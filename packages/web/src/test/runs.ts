@@ -44,8 +44,6 @@ export const fullRun: RunRow = {
   finishedAt: '2026-11-09T11:22:00Z',
   minutes: 130,
   cost: 7.1,
-  allPct: 0.59,
-  fablePct: 0.33,
   pcts: [{ account: null, all: 0.59, fable: 0.33 }],
   findings: { total: 6, actedOn: 3, notActedOn: 2, open: 1 },
   warnings: 1,
@@ -69,8 +67,6 @@ export const smallRun: RunRow = {
   finishedAt: '2026-11-09T09:40:00Z',
   minutes: 25,
   cost: 1.2,
-  allPct: 0.1,
-  fablePct: 0,
   pcts: [{ account: null, all: 0.1, fable: 0 }],
   findings: { total: 1, actedOn: 1, notActedOn: 0, open: 0 },
   warnings: 0,
@@ -95,8 +91,6 @@ export const oldRun: RunRow = {
   finishedAt: '2026-10-30T15:31:00Z',
   minutes: null,
   cost: null,
-  allPct: null,
-  fablePct: null,
   pcts: [{ account: null, all: null, fable: null }],
   findings: NO_FINDINGS,
   warnings: 0,
@@ -335,7 +329,7 @@ export const runBeforeSteps: RunPageResponse = {
 export const runTwoAccounts: RunPageResponse = {
   ...runFull,
   ...TWO_ACCOUNTS,
-  facts: { ...fullRun, allPct: null, fablePct: null, pcts: runsTwoAccounts.runs[1].pcts },
+  facts: { ...fullRun, pcts: runsTwoAccounts.runs[1].pcts },
 };
 
 /** The full run with a stop. */
@@ -347,7 +341,7 @@ export const runHandedOff: RunPageResponse = { ...runFull, handoffTo: { title: '
 /** The full run alone: no time, cost, usage, session, context, related run or later fix. */
 export const runAlone: RunPageResponse = {
   ...runFull,
-  facts: { ...fullRun, startedAt: null, finishedAt: null, minutes: null, cost: null, allPct: null, fablePct: null, pcts: [{ account: null, all: null, fable: null }] },
+  facts: { ...fullRun, startedAt: null, finishedAt: null, minutes: null, cost: null, pcts: [{ account: null, all: null, fable: null }] },
   timeline: runFull.timeline.map((g) => (g.kind === 'start' || g.kind === 'end' ? { ...g, at: null } : g)),
   session: null,
   context: null,

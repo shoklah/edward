@@ -30,7 +30,7 @@ const step = (kind: StepKind, ran: number, findings: number, actedOn: number, wa
 export const emptyWeek: WeekNumbers = {
   runs: { small: 0, full: 0, plan: 0 },
   findings: { total: 0, actedOn: 0, notActedOn: 0, open: 0 },
-  estimates: { all: null, fable: null, byAccount: [], notEstimated: 0 },
+  estimates: { byAccount: [], notEstimated: 0 },
   perRun: [],
   warnings: 0,
   newWarnings: 0,
@@ -90,7 +90,7 @@ export const fullHome: HomeResponse = {
   thisWeek: {
     runs: { small: 3, full: 2, plan: 1 },
     findings: { total: 19, actedOn: 13, notActedOn: 5, open: 1 },
-    estimates: { all: 3.4, fable: 2.1, byAccount: [{ account: null, all: 3.4, fable: 2.1 }], notEstimated: 1 },
+    estimates: { byAccount: [{ account: null, all: 3.4, fable: 2.1 }], notEstimated: 1 },
     perRun: [{ account: null, all: 0.48, fable: 0.31 }],
     warnings: 12,
     newWarnings: 3,
@@ -98,7 +98,7 @@ export const fullHome: HomeResponse = {
   lastWeek: {
     runs: { small: 4, full: 3, plan: 1 },
     findings: { total: 15, actedOn: 12, notActedOn: 3, open: 0 },
-    estimates: { all: 4.2, fable: 2.6, byAccount: [{ account: null, all: 4.2, fable: 2.6 }], notEstimated: 0 },
+    estimates: { byAccount: [{ account: null, all: 4.2, fable: 2.6 }], notEstimated: 0 },
     perRun: [{ account: null, all: 0.46, fable: 0.29 }],
     warnings: 9,
     newWarnings: 0,
@@ -128,8 +128,6 @@ export const fullHome: HomeResponse = {
       kit_review: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
     },
     estimates: [null, null, null, null, null, null, 2.9, 3.8, 2.5, 4.9, 4.2, 3.4].map((all) => ({
-      all,
-      fable: all === null ? null : Math.round(all * 6) / 10,
       byAccount: all === null ? [] : [{ account: null, all, fable: Math.round(all * 6) / 10 }],
       notEstimated: all === null ? 0 : 1,
     })),
@@ -214,7 +212,7 @@ export const emptyHome: HomeResponse = {
     findingsByStep: Object.fromEntries(
       Object.keys(fullHome.charts.findingsByStep).map((kind) => [kind, zeros()]),
     ) as Record<StepKind, number[]>,
-    estimates: WEEKS.map(() => ({ all: null, fable: null, byAccount: [], notEstimated: 0 })),
+    estimates: WEEKS.map(() => ({ byAccount: [], notEstimated: 0 })),
     warnings: zeros(),
   },
   feed: [],
@@ -242,8 +240,6 @@ export const homeTwoAccounts: HomeResponse = {
   thisWeek: {
     ...fullHome.thisWeek,
     estimates: {
-      all: null,
-      fable: null,
       byAccount: [
         { account: KESTREL, all: 1.6, fable: 1.2 },
         { account: JUNIPER, all: 1.3, fable: null },
@@ -258,8 +254,6 @@ export const homeTwoAccounts: HomeResponse = {
   lastWeek: {
     ...fullHome.lastWeek,
     estimates: {
-      all: null,
-      fable: null,
       byAccount: [
         { account: KESTREL, all: 0.1, fable: 0.04 },
         { account: JUNIPER, all: 0.1, fable: null },
@@ -276,8 +270,6 @@ export const homeTwoAccounts: HomeResponse = {
     estimates: fullHome.charts.estimates.map((week, i) => {
       const juniper = [0.1, 1.3][i - (WEEKS.length - 2)];
       return {
-        all: null,
-        fable: null,
         byAccount: [
           ...week.byAccount.map((part) => ({ ...part, account: KESTREL })),
           ...(juniper === undefined ? [] : [{ account: JUNIPER, all: juniper, fable: null }]),

@@ -36,8 +36,8 @@ describe('runFacts', () => {
     expect(runFacts(run('plan')).cost).toBeNull();
   });
 
-  test("the usage estimates come from the entry, unknown as null", () => {
-    expect(runFacts({ ...run('full'), all_pct: 2.25, fable_pct: null })).toMatchObject({ allPct: 2.25, fablePct: null });
+  test("an entry with no pct_by_account reads its usage estimates as the null account, unknown as null", () => {
+    expect(runFacts({ ...run('full'), pct_by_account: null, all_pct: 2.25, fable_pct: null }).pcts).toEqual([{ account: null, all: 2.25, fable: null }]);
   });
 
   test('stops comes from the record', () => {
@@ -124,13 +124,11 @@ const part = (account: string | null, all_pct: number | null, fable_pct: number 
 
 describe('estimateSum', () => {
   test('is unknown with no units', () => {
-    expect(estimateSum([], [])).toEqual({ all: null, fable: null, byAccount: [], notEstimated: 0 });
+    expect(estimateSum([], [])).toEqual({ byAccount: [], notEstimated: 0 });
   });
 
   test('sums the known values and counts the units with either estimate unknown', () => {
     expect(estimateSum([{ all_pct: 1.5, fable_pct: 0 }, { all_pct: null, fable_pct: 0.5 }, {}], [])).toEqual({
-      all: 1.5,
-      fable: 0.5,
       byAccount: [{ account: null, all: 1.5, fable: 0.5 }],
       notEstimated: 2,
     });
@@ -142,18 +140,11 @@ describe('estimateSum', () => {
       { account: 'a1', all: 3, fable: 0.75 },
       { account: 'a2', all: 4, fable: 2 },
     ]);
-    expect(sum.all).toBeNull();
-    expect(sum.fable).toBeNull();
   });
 
   test('orders the accounts by the stored list, an unlisted key after, null last', () => {
     const sum = estimateSum([part(null, 1, 1), part('x', 1, 1), part('a2', 1, 1), part('a1', 1, 1)], [account('a1', true), account('a2', true)]);
     expect(sum.byAccount.map((p) => p.account)).toEqual(['a1', 'a2', 'x', null]);
-  });
-
-  test('keeps the single value with one account', () => {
-    const sum = estimateSum([part('a1', 1, 0.5), part('a1', 2, 0.25)], [account('a1', true)]);
-    expect(sum).toEqual({ all: 3, fable: 0.75, byAccount: [{ account: 'a1', all: 3, fable: 0.75 }], notEstimated: 0 });
   });
 
   test('a null Fable on a fable_limit false account is not "not estimated"', () => {
@@ -165,12 +156,7 @@ describe('estimateSum', () => {
   });
 
   test('a unit with an empty list counts as not estimated and adds nothing', () => {
-    expect(estimateSum([{ pct_by_account: [], all_pct: 5, fable_pct: 5 }], [])).toEqual({
-      all: null,
-      fable: null,
-      byAccount: [],
-      notEstimated: 1,
-    });
+    expect(estimateSum([{ pct_by_account: [], all_pct: 5, fable_pct: 5 }], [])).toEqual({ byAccount: [], notEstimated: 1 });
   });
 });
 

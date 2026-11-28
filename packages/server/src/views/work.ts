@@ -359,7 +359,7 @@ const shownSessions = (pages: Pages, keys: Set<string>) =>
  * shownSession hides it or when its `started_by` names no stored, dated session), its newest shown held run and its
  * listed change. */
 function workRow(pages: Pages, unit: StoredUnit<SessionEntry>): WorkSessionRow {
-  const { key, title, start, end, minutes, models, allPct, fablePct, pcts } = sessionRow(
+  const { key, title, start, end, minutes, models, pcts } = sessionRow(
     unit,
     pages.runRoots,
     pages.names,
@@ -375,8 +375,6 @@ function workRow(pages: Pages, unit: StoredUnit<SessionEntry>): WorkSessionRow {
     end,
     minutes,
     models,
-    allPct,
-    fablePct,
     pcts,
     step: stepOf(pages.held.get(unit.merged.file) ?? []),
     startedBy:

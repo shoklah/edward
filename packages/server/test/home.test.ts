@@ -440,23 +440,18 @@ test("weekSums matches the fixture's totals.weeks", () => {
       expect(sum?.runs).toEqual({ small: week.runs?.small ?? 0, full: week.runs?.full ?? 0, plan: week.runs?.plan ?? 0 });
       if (week.cost == null) expect(sum?.cost).toBeNull();
       else expect(sum?.cost).toBeCloseTo(week.cost, 10);
-      // Called with runs only, as check:real does, the estimates are the runs' alone, as the reporter's.
-      for (const [mine, theirs] of [['all', week.all_pct], ['fable', week.fable_pct]] as const) {
-        if (theirs == null) expect(sum?.estimates[mine]).toBeNull();
-        else expect(sum?.estimates[mine]).toBeCloseTo(theirs, 10);
-      }
+      // Called with runs only, as check:real does, the estimates are the runs' alone, as the reporter's: each account's
+      // sums in the export's order (a row with no pct_by_account read as the null account, as unitPcts reads a unit).
       expect(sum?.estimates.notEstimated).toBe(week.pct_unknown ?? 0);
-      // Each account's sums, in the export's order, where the export gives them.
-      if (week.pct_by_account) {
-        expect(sum?.estimates.byAccount.map((part) => part.account)).toEqual(week.pct_by_account.map((p) => p.account));
-        week.pct_by_account.forEach((theirs, i) => {
-          const mine = sum!.estimates.byAccount[i];
-          for (const [value, want] of [[mine.all, theirs.all_pct], [mine.fable, theirs.fable_pct]] as const) {
-            if (want == null) expect(value).toBeNull();
-            else expect(value).toBeCloseTo(want, 10);
-          }
-        });
-      }
+      const parts = unitPcts(week);
+      expect(sum?.estimates.byAccount.map((part) => part.account)).toEqual(parts.map((p) => p.account));
+      parts.forEach((theirs, i) => {
+        const mine = sum!.estimates.byAccount[i];
+        for (const [value, want] of [[mine.all, theirs.all], [mine.fable, theirs.fable]] as const) {
+          if (want == null) expect(value).toBeNull();
+          else expect(value).toBeCloseTo(want, 10);
+        }
+      });
     }
   }
 });
@@ -464,12 +459,7 @@ test("weekSums matches the fixture's totals.weeks", () => {
 test('a week with sessions and no runs has its estimates and no minutes', () => {
   const session = { file: 'a.jsonl', start: '2026-11-15T09:00:00Z', all_pct: 0.2, fable_pct: 0.1 };
   const row = weekSums([], [session], []).get('2026-11-15');
-  expect(row?.estimates).toEqual({
-    all: 0.2,
-    fable: 0.1,
-    byAccount: [{ account: null, all: 0.2, fable: 0.1 }],
-    notEstimated: 0,
-  });
+  expect(row?.estimates).toEqual({ byAccount: [{ account: null, all: 0.2, fable: 0.1 }], notEstimated: 0 });
   expect(row?.minutesPerRun).toBeNull();
   expect(row?.runs).toEqual({ small: 0, full: 0, plan: 0 });
 });

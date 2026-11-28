@@ -231,6 +231,28 @@ describe('check:real', () => {
     expect(status).toBe(0);
   });
 
+  test('compares usage per week and account, naming a differing week by its date only', () => {
+    expect(checkReal(['cat', fixturePath('report-work')]).stdout).toContain('\nusage: 4 compared, 0 differ\n');
+    // Juniper's part of its one week, which the week's plain all_pct (null, two accounts) doesn't show.
+    const file = changed('report-work', (raw) => {
+      const week = raw.totals.weeks.find((w: { week: string }) => w.week === '2026-11-08');
+      week.pct_by_account.find((part: { account: string }) => part.account === raw.accounts[1].key).all_pct += 0.1;
+    });
+    const { stdout, stderr } = checkReal(['cat', file]);
+    expect(stdout).toContain('\nusage: 4 compared, 1 differ\n2026-11-08\n');
+    for (const label of ['Juniper', 'Kestrel']) expect(`${stdout}${stderr}`).not.toContain(label);
+  });
+
+  test("compares a week's parts per account, so two accounts' parts never balance each other", () => {
+    const file = changed('report-work', (raw) => {
+      const week = raw.totals.weeks.find((w: { week: string }) => w.week === '2026-11-08');
+      const [kestrel, juniper] = week.pct_by_account;
+      kestrel.all_pct += 0.1;
+      juniper.all_pct -= 0.1;
+    });
+    expect(checkReal(['cat', file]).stdout).toContain('\nusage: 4 compared, 1 differ\n2026-11-08\n');
+  });
+
   test("names the goals' sum when a goal's cost drops out, printing no goal name", () => {
     // A loose session with no project: its goal has no home, so no goal page holds its cost.
     const file = changed('report-work', (raw) => {

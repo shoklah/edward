@@ -56,7 +56,7 @@ const OFFLINE_USAGE = [
   { account: KESTREL, all: expect.closeTo(0.89, 6), fable: expect.closeTo(0.74, 6) },
   { account: JUNIPER, all: expect.closeTo(0.38, 6), fable: null },
 ];
-const OFFLINE_ESTIMATES = { all: null, fable: null, byAccount: OFFLINE_USAGE, notEstimated: 1 };
+const OFFLINE_ESTIMATES = { byAccount: OFFLINE_USAGE, notEstimated: 1 };
 
 let dir: string;
 
@@ -608,8 +608,7 @@ describe('changeView', () => {
         end: listed.end,
         minutes: listed.minutes,
         models: listed.models,
-        allPct: listed.allPct,
-        fablePct: listed.fablePct,
+        pcts: listed.pcts,
       });
     }
   });

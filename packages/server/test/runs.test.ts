@@ -954,8 +954,10 @@ describe('accounts', () => {
     db = dbWith('report-v7');
     const body = await runs('?weeks=52');
     expect(body.runs.length).toBeGreaterThan(0);
+    const entries = fixture('report-v7').runs;
     for (const row of body.runs) {
-      expect(row.pcts).toEqual([{ account: null, all: row.allPct, fable: row.fablePct }]);
+      const entry = entries.find((run: { key?: string }) => runKey(run as never) === row.key);
+      expect(row.pcts).toEqual([{ account: null, all: entry.all_pct ?? null, fable: entry.fable_pct ?? null }]);
     }
     expect(body.named).toBe(false);
     expect(body.accounts).toEqual([{ key: null, label: 'No account', fableLimit: null }]);
