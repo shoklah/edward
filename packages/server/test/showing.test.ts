@@ -44,6 +44,8 @@ const SESSION_IDS = [
 const SESSION_ROOTS: string[] = RAW.sessions.flatMap((s: any) => sessionRootOf(s.project) ?? []);
 const STRINGS = forbiddenStrings(ROOTS, BRANCHES, [WORK], SESSION_IDS, SESSION_ROOTS);
 const FORBIDDEN = [...STRINGS.forbidden, '/Users/example'];
+// An invented account, as report-work's.
+const KESTREL = { key: '4b1d9e0c7a2f5e81', label: 'Kestrel', plan: 'Max' };
 
 let dir: string;
 let file: string;
@@ -161,6 +163,7 @@ test('maskText replaces only whole words', () => {
     hidden: ['api'],
     branches: [],
     goals: [],
+    accounts: [],
   };
   expect(maskText(scope, 'rapid api')).toBe('rapid another project');
   expect(maskText(scope, 'rapid-api')).toBe('rapid-another project');
@@ -184,6 +187,23 @@ test('maskText writes a hidden goal name "another goal"; a goal with one shown h
   const { forbidden, kinds } = forbiddenStrings(ROOTS, BRANCHES, [WORK], [], [], goals);
   expect(kinds.get('Ship search')).toEqual(['goal name']);
   expect(forbidden).not.toContain('Shared cleanup');
+});
+
+test('maskText writes an account label "another account"', () => {
+  const scope = scopeOf([projectKey(WORK)], BRANCHES, {}, [], new Map(), [KESTREL])!;
+  expect(maskText(scope, 'Hand off to kestrel')).toBe('Hand off to another account');
+});
+
+test('a plan-name label is neither masked nor forbidden', () => {
+  const plan = { key: '0a1b2c3d4e5f6a7b', label: 'Pro 2', plan: 'Pro' };
+  const scope = scopeOf([projectKey(WORK)], BRANCHES, {}, [], new Map(), [plan])!;
+  expect(maskText(scope, 'project Pro 2')).toBe('project Pro 2');
+  expect(forbiddenStrings(ROOTS, BRANCHES, [WORK], [], [], new Map(), [plan]).forbidden).not.toContain('Pro 2');
+});
+
+test('forbiddenStrings names account labels', () => {
+  const { kinds } = forbiddenStrings(ROOTS, BRANCHES, [WORK], [], [], new Map(), [KESTREL]);
+  expect(kinds.get('Kestrel')).toEqual(['account label']);
 });
 
 test('maskText turns a session file into "a session"', () => {

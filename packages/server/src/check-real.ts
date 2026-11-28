@@ -411,7 +411,7 @@ else {
     const sessionRoots = storedSessionRoots(storedSessions);
     const homes = goalHomes(work);
     // The home folder too, so any path under it is a leak.
-    const strings = forbiddenStrings(roots, branches, shown, sessionIds, sessionRoots, homes);
+    const strings = forbiddenStrings(roots, branches, shown, sessionIds, sessionRoots, homes, accounts);
     const forbidden = [...strings.forbidden, homedir()];
     const app = createApp({
       db,
