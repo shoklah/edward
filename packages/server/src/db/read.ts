@@ -152,12 +152,5 @@ export function lastGoodImport(
 
 /** The last good import's Claude accounts, [] when there are none. */
 export function storedAccounts(db: Db): ReportAccount[] {
-  const row = db
-    .select({ accounts: imports.accounts })
-    .from(imports)
-    .where(eq(imports.ok, true))
-    .orderBy(desc(imports.id))
-    .limit(1)
-    .get();
-  return row?.accounts ?? [];
+  return lastGoodImport(db)?.accounts ?? [];
 }

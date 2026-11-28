@@ -54,9 +54,9 @@ function SmallMultiples({ weeks, accounts }: { weeks: Week[]; accounts: Accounts
   ];
   return (
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 2xl:grid-cols-4">
-      {charts.map((chart) => (
+      {charts.map((chart, i) => (
         <Chart
-          key={chart.title}
+          key={i}
           title={chart.title}
           option={singleBars(names, chart.title, chart.data, { format: chart.format })}
           height={180}
@@ -193,8 +193,11 @@ function UsageEstimates({ usage, accounts }: { usage: UsageWeek[]; accounts: Acc
   const points = (value: number | null | undefined) => <Num value={value} format={formatUsage} />;
   const cell = cn('px-2 py-1.5', NUM);
   const named = isNamed(accounts);
-  const noFable = (u: UsageWeek) =>
-    accounts.accounts.find((account) => account.key === (u.account ?? null))?.fableLimit === false;
+  // The accounts usageEntries lists with no Fable entry.
+  const entries = usageEntries(accounts);
+  const fable = new Set(entries.filter((e) => e.limit === 'fable').map((e) => e.account.key));
+  const noFableKeys = new Set(entries.filter((e) => !fable.has(e.account.key)).map((e) => e.account.key));
+  const noFable = (u: UsageWeek) => noFableKeys.has(u.account ?? null);
   // A row's cells, its week a row header first.
   const cells = (u: UsageWeek) => (
     <>
