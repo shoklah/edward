@@ -184,6 +184,15 @@ describe('usage estimates', () => {
     work.$client.close();
   });
 
+  test("accounts names the accounts of the usage rows it lists, which follow no path filter", async () => {
+    const work = dbOf(raw());
+    const body = await weeks('?weeks=52&path=small', work);
+    const listed = new Set(body.usage.map((u) => u.account ?? null));
+    expect(listed.has('4b1d9e0c7a2f5e81')).toBe(true);
+    for (const key of listed) expect(body.accounts.map((a) => a.key)).toContain(key);
+    work.$client.close();
+  });
+
   test('an export with no usage totals has no usage', async () => {
     const old = raw();
     delete old.totals.usage;

@@ -29,7 +29,8 @@ export function runTime(runs: RunEntry[]): RunTime {
  * The Weeks page: over the stored runs and sessions in the query's period (periodUnits), each of its weeks' sums
  * (weekSums), oldest first, a week with no units empty, and the Full runs' run time; and the reporter's calibration
  * (`totals.usage`) of the period's weeks, newest first, which follows no filter. It holds no project text, so the scope
- * changes only its project filter (period): its sums count every project, as every page's do.
+ * changes only its project filter (period): its sums count every project, as every page's do. Its accounts are those
+ * its weeks' estimates and its listed usage rows name.
  */
 export function weeksView(input: {
   runs: StoredUnit<RunEntry>[];
@@ -42,18 +43,22 @@ export function weeksView(input: {
 }): WeeksResponse {
   const { weeks, runs, sessions } = periodUnits(input.runs, input.sessions, input.query, input.now, input.scope);
   const sums = weekSums(runs, sessions, input.accounts);
-  const usage = reporterTotals(input.totals)?.usage ?? [];
+  const totalsUsage = reporterTotals(input.totals)?.usage ?? [];
+  const usage = weeks.toReversed().flatMap((week) => totalsUsage.filter((row) => row.week === week));
   return {
     ...accountsView(
       input.accounts,
       unitAccounts([...input.runs, ...input.sessions]),
-      [...sums.values()].flatMap((sum) => sum.estimates.byAccount.map((part) => part.account)),
+      [
+        ...[...sums.values()].flatMap((sum) => sum.estimates.byAccount.map((part) => part.account)),
+        ...usage.map((row) => row.account ?? null),
+      ],
       input.scope,
     ),
     weeks: weeks.map((week) => ({ week, ...(sums.get(week) ?? emptyWeek()) })),
     runTime: runTime(runs),
     coverageFrom: coverageFrom(input.runs),
-    usage: weeks.toReversed().flatMap((week) => usage.filter((row) => row.week === week)),
+    usage,
     usageSource: 'reporter',
   };
 }
