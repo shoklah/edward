@@ -21,12 +21,16 @@ const COUNT_MAPS: Whole = {
  * The known facts after a new export: a null or missing value in `next` keeps the value in `prev`, since the
  * reporter's null means it couldn't read the fact, not that the fact changed. Objects merge key by key, but the
  * count maps in `COUNT_MAPS` and any other non-null value in `next`, arrays included, replace. A version whose
- * `tool_results` isn't null read the transcript, so its `context`, `goal`, `spec`, `fable_pct` and `all_pct` replace
- * the stored ones, null included.
+ * `tool_results` isn't null read the transcript, so its `context`, `goal`, `spec`, `fable_pct`, `all_pct`, `accounts`
+ * and `pct_by_account` replace the stored ones, null included; a version that didn't read it keeps the stored
+ * `accounts` and `pct_by_account` whatever it sends (the reporter sends `[]` parts for a unit it couldn't read).
  */
 export function mergeKnown(prev: unknown, next: unknown): unknown {
   const merged = merge(prev, next, COUNT_MAPS);
-  if (!isObject(merged) || !isObject(next) || next.tool_results == null) return merged;
+  if (!isObject(merged) || !isObject(next)) return merged;
+  if (next.tool_results == null) {
+    return isObject(prev) ? { ...merged, accounts: prev.accounts, pct_by_account: prev.pct_by_account } : merged;
+  }
   return {
     ...merged,
     context: next.context ?? null,
@@ -34,6 +38,8 @@ export function mergeKnown(prev: unknown, next: unknown): unknown {
     spec: next.spec,
     fable_pct: next.fable_pct,
     all_pct: next.all_pct,
+    accounts: next.accounts,
+    pct_by_account: next.pct_by_account,
   };
 }
 

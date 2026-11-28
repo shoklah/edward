@@ -1,5 +1,14 @@
-import { useMemo } from 'react';
-import { closedFindings, foundFindings, parseTime, type RunFacts, type RunRow } from '@cwd/shared';
+import { useMemo, type ReactNode } from 'react';
+import {
+  closedFindings,
+  foundFindings,
+  parseTime,
+  type AccountName,
+  type AccountPct,
+  type AccountsView,
+  type RunFacts,
+  type RunRow,
+} from '@cwd/shared';
 import { ChangeLink } from '../components/ChangeLink.tsx';
 import { DataList, type ListColumn, type ListFact } from '../components/DataList.tsx';
 import { Num, Text } from '../components/Num.tsx';
@@ -19,7 +28,8 @@ export const CHANGE_FACT: ListFact<Partial<Pick<RunRow, 'change'>>> = [
 /** A unit's Change and Goal facts, the Runs and Sessions lists' alike, its goal's name left out without one. */
 export const CHANGE_FACTS: ListFact<Partial<Pick<RunRow, 'change' | 'goal'>>>[] = [CHANGE_FACT, ['Goal', (u) => u.goal?.name ?? null]];
 
-const COLUMNS: ListColumn<ListedRun>[] = [
+/** The Runs list's columns, one usage column per account of `accounts`. */
+const columnsOf = (accounts: AccountsView): ListColumn<ListedRun>[] => [
   {
     id: 'run',
     header: 'Run',
@@ -43,7 +53,7 @@ const COLUMNS: ListColumn<ListedRun>[] = [
     cell: (r) => (r.finishedAt === null ? <Text value={null} /> : <Time iso={r.finishedAt} />),
   },
   { id: 'found', header: 'Found', num: true, value: foundFindings, cell: (r) => <Num value={foundFindings(r)} /> },
-  usageColumn((r) => r.allPct),
+  ...usageColumns(accounts, (r: ListedRun) => r.pcts),
   { id: 'warnings', header: 'Warnings', num: true, value: (r) => r.warnings, cell: (r) => <Num value={r.warnings} /> },
 ];
 
@@ -51,26 +61,95 @@ const COLUMNS: ListColumn<ListedRun>[] = [
 const known = (value: number | null, format?: (n: number) => string) =>
   value === null ? null : <Num value={value} format={format} />;
 
-/** A list's all-models usage column, folded when narrow, of the estimate `get` reads: the Runs, Sessions and Changes
- * lists' and a change's or goal's sessions' alike. */
-export function usageColumn<T>(get: (row: T) => number | null): ListColumn<T> {
-  return {
-    id: 'usage',
-    header: 'All models (%)',
-    num: true,
-    fold: true,
-    value: get,
-    cell: (row) => <Num value={get(row)} format={formatUsage} />,
-  };
+/** A unit's or total's estimates on one account, null when it has no part on it. */
+export const pctOn = (parts: AccountPct[], account: string | null) => parts.find((p) => p.account === account) ?? null;
+
+/** The accounts usage is shown for: the response's, else (no account, an empty list or total) one unnamed account,
+ * so it reads as before accounts. */
+export const listedAccounts = (accounts: AccountsView): AccountName[] =>
+  accounts.accounts.length > 0 ? accounts.accounts : [{ key: null, label: '', fableLimit: null }];
+
+/** Whether usage is named by account: named accounts, and at least one to name. */
+export const isNamed = (accounts: AccountsView) => accounts.named && accounts.accounts.length > 0;
+
+/** A usage limit: all models, or Fable. */
+export type Limit = 'all' | 'fable';
+
+/** A limit's name where an account's usage lines or columns list it: "All models" or "Fable". */
+export const limitLabel = (limit: Limit) => (limit === 'all' ? 'All models' : 'Fable');
+
+/** One usage value a view shows: an account (the `index`-th of `listedAccounts`) and a limit, whether accounts are
+ * named, and its value `of` a unit's or total's estimates (the dash's null when it has no part on the account). */
+export type UsageEntry = {
+  account: AccountName;
+  index: number;
+  limit: Limit;
+  named: boolean;
+  of: (parts: AccountPct[]) => number | null;
+};
+
+/** The usage values shown for `accounts`, one account after the other (`listedAccounts`): its all models, then its
+ * Fable unless it has no Fable limit; every usage fact, column, line and chart is made from them, each caller naming
+ * them its own way. */
+export function usageEntries(accounts: AccountsView): UsageEntry[] {
+  const named = isNamed(accounts);
+  return listedAccounts(accounts).flatMap((account, index) =>
+    (account.fableLimit === false ? (['all'] as const) : (['all', 'fable'] as const)).map((limit) => ({
+      account,
+      index,
+      limit,
+      named,
+      of: (parts: AccountPct[]) => pctOn(parts, account.key)?.[limit] ?? null,
+    })),
+  );
 }
 
-/** A Fable usage fact of the estimate `get` reads, an opened row's first, left out when not known. */
-export function fableFact<T>(get: (row: T) => number | null): ListFact<T> {
-  return ['Fable (%)', (row) => known(get(row), formatUsage)];
+/** A header's usage facts, of the estimates `parts` (a unit's or a total's), each value through `show`, one account
+ * after the other (`usageEntries`): "All-models usage" and "Fable usage" while accounts aren't named, else
+ * "<label>, all models" and "<label>, Fable", no Fable fact for an account with no Fable limit; the change, goal and
+ * run pages' alike. */
+export function usageFacts(
+  accounts: AccountsView,
+  parts: AccountPct[],
+  show: (value: number | null) => ReactNode,
+): [string, ReactNode][] {
+  return usageEntries(accounts).map(({ account, limit, named, of }) => [
+    named ? `${account.label}, ${limit === 'all' ? 'all models' : 'Fable'}` : limit === 'all' ? 'All-models usage' : 'Fable usage',
+    show(of(parts)),
+  ]);
 }
 
-/** A unit's Fable usage fact: the Runs and Sessions lists' and a change's or goal's sessions' alike. */
-export const FABLE_FACT: ListFact<Pick<RunFacts, 'fablePct'>> = fableFact((u) => u.fablePct);
+/** A list's usage columns, one per account of `accounts`, folded when narrow, of the estimates `get` reads: "All models
+ * (%)" while accounts aren't named, else "<label> (%)", a row's cell the dash under an account it has no part on; with no
+ * accounts (an empty list), one unnamed "All models (%)" column, so an empty list reads as before accounts; the Runs,
+ * Sessions and Changes lists' and a change's or goal's sessions' alike. */
+export function usageColumns<T>(accounts: AccountsView, get: (row: T) => AccountPct[]): ListColumn<T>[] {
+  return usageEntries(accounts)
+    .filter((entry) => entry.limit === 'all')
+    .map(({ account, index, named, of }) => {
+      const value = (row: T) => of(get(row));
+      return {
+        id: `usage-${index}`,
+        header: named ? `${account.label} (%)` : 'All models (%)',
+        num: true,
+        fold: true,
+        value,
+        cell: (row) => <Num value={value(row)} format={formatUsage} />,
+      };
+    });
+}
+
+/** A unit's Fable usage facts, an opened row's first, one per account of `accounts` with a Fable limit, of the
+ * estimates `get` reads: "Fable (%)" while accounts aren't named, else "Fable, <label> (%)", each left out when not
+ * known. */
+export function fableFacts<T>(accounts: AccountsView, get: (row: T) => AccountPct[]): ListFact<T>[] {
+  return usageEntries(accounts)
+    .filter((entry) => entry.limit === 'fable')
+    .map(({ account, named, of }) => [
+      named ? `Fable, ${account.label} (%)` : 'Fable (%)',
+      (row) => known(of(get(row)), formatUsage),
+    ]);
+}
 
 /** The branch, only when the title names the run: an untitled run's Run cell is already its branch. */
 const BRANCH: ListFact<ListedRun> = ['Branch', (r) => (r.headline ? r.branch : null)];
@@ -80,8 +159,8 @@ const COUNTS: ListFact<ListedRun>[] = [
 ];
 const CLOSED: ListFact<ListedRun> = ['Closed findings', (r) => known(closedFindings(r))];
 
-const FACTS: ListFact<ListedRun>[] = [
-  FABLE_FACT,
+const factsOf = (accounts: AccountsView): ListFact<ListedRun>[] => [
+  ...fableFacts(accounts, (r: ListedRun) => r.pcts),
   ...CHANGE_FACTS,
   BRANCH,
   ...COUNTS,
@@ -90,30 +169,44 @@ const FACTS: ListFact<ListedRun>[] = [
   ['Stops', (r) => known(r.stops)],
 ];
 /** A change's runs: no change, goal, waves or stops. */
-const CHANGE_RUN_FACTS: ListFact<ListedRun>[] = [FABLE_FACT, BRANCH, ...COUNTS, CLOSED];
+const changeRunFactsOf = (accounts: AccountsView): ListFact<ListedRun>[] => [
+  ...fableFacts(accounts, (r: ListedRun) => r.pcts),
+  BRANCH,
+  ...COUNTS,
+  CLOSED,
+];
 
 /** The Runs list: newest first as the API gives them, its title (else its branch) linking to its page, a row opening
  * to its Fable usage, change, goal, branch and other counts; one value per cell, the unit in the header. With `of`, the runs of one
  * change (a change's page): no Warnings column, no change, goal, waves or stops, and Project and Path only as `of` asks
- * (several projects, a plan record). */
-export function RunsTable({ runs, of }: { runs: ListedRun[]; of?: { project: boolean; path: boolean } }) {
+ * (several projects, a plan record). Its usage columns and Fable facts follow `accounts`, the response's. */
+export function RunsTable({
+  runs,
+  accounts,
+  of,
+}: {
+  runs: ListedRun[];
+  accounts: AccountsView;
+  of?: { project: boolean; path: boolean };
+}) {
   const all = !of;
   const project = of?.project ?? true;
   const path = of?.path ?? true;
   const columns = useMemo(
     () =>
-      COLUMNS.filter(
+      columnsOf(accounts).filter(
         (c) => (c.id !== 'project' || project) && (c.id !== 'path' || path) && (c.id !== 'warnings' || all),
       ),
-    [project, path, all],
+    [accounts, project, path, all],
   );
+  const facts = useMemo(() => (all ? factsOf(accounts) : changeRunFactsOf(accounts)), [accounts, all]);
   return (
     <DataList
       rows={runs}
       rowKey={(r) => r.key}
       name={(r) => runLabel(r.headline, r.branch)}
       columns={columns}
-      facts={all ? FACTS : CHANGE_RUN_FACTS}
+      facts={facts}
       label="Runs table"
       empty={
         all

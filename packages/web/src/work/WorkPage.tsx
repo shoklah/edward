@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { CircleAlert } from 'lucide-react';
-import type { GoalSection, WorkQuery, WorkResponse } from '@cwd/shared';
+import type { AccountsView, GoalSection, WorkQuery, WorkResponse } from '@cwd/shared';
 import { useLiveQuery } from '../api.ts';
 import { GoalLink } from '../components/GoalLink.tsx';
 import { Unknown } from '../components/Num.tsx';
@@ -12,6 +12,7 @@ import { Button } from '../components/ui/button.tsx';
 import { Time } from '../layout/StatusBanner.tsx';
 import { formatWhole, hiddenLabel, looseSessionsLabel, notEstimatedLabel } from '../lib/format.ts';
 import { ListFilters, RunsPage, listPath, useProjects } from '../runs/RunsPage.tsx';
+import { usageEntries } from '../runs/RunsTable.tsx';
 import { SessionsPage } from '../sessions/SessionsPage.tsx';
 import { ChangesTable } from './ChangesTable.tsx';
 import { backdropUsage } from './ChangePage.tsx';
@@ -25,23 +26,25 @@ const VIEWS: { view: WorkView | undefined; label: string }[] = [
   { view: 'sessions', label: 'Sessions' },
 ];
 
-/** A section title row's totals' columns from `sm`, shared by every section so the totals line up down the page. */
-const TOTAL_WIDTHS = ['sm:w-26', 'sm:w-20', 'sm:w-26', 'sm:w-34', 'sm:w-52'];
+/** A section title row's totals' columns from `sm` (Changes, Runs, Sessions, one per account, Last activity), shared
+ * by every section so the totals line up down the page. */
+const TOTAL_WIDTHS = (accounts: number) => ['sm:w-26', 'sm:w-20', 'sm:w-26', ...Array(accounts).fill('sm:w-34'), 'sm:w-52'];
 
-/** A goal section's all-models sum, the dash when none is known, after the not-estimated marker when it left units
- * out: an icon in primary ink (the row sits on the backdrop) whose tooltip and name count them. */
-function GoalUsage({ estimates }: { estimates: GoalSection['estimates'] }) {
+/** A goal section's all-models sum on one account, the dash when none is known, after the not-estimated marker when
+ * `notEstimated` counts units left out: an icon in primary ink (the row sits on the backdrop) whose tooltip and name
+ * count them. */
+function GoalUsage({ value, notEstimated }: { value: number | null; notEstimated: number }) {
   return (
     <span className="inline-flex items-center gap-1.5">
-      {estimates.notEstimated > 0 && <IconTerm icon={CircleAlert} label={notEstimatedLabel(estimates.notEstimated)} />}
-      {backdropUsage(estimates.all)}
+      {notEstimated > 0 && <IconTerm icon={CircleAlert} label={notEstimatedLabel(notEstimated)} />}
+      {backdropUsage(value)}
     </span>
   );
 }
 
 /** A goal's section: its title row (the chevron, the goal's name linking to its page, "No goal" as plain text, and its
- * totals in the shared columns), then, while open, its changes. */
-function GoalRows({ goal }: { goal: GoalSection }) {
+ * totals in the shared columns), then, while open, its changes, with a usage column per account of `accounts`. */
+function GoalRows({ goal, accounts }: { goal: GoalSection; accounts: AccountsView }) {
   const [open, setOpen] = useState(goal.open);
   const name = goal.name ?? 'No goal';
   const title = (
@@ -59,24 +62,31 @@ function GoalRows({ goal }: { goal: GoalSection }) {
       />
     </span>
   );
+  // One total per account of the page, the section's not-estimated marker on the first.
+  const usage = usageEntries(accounts)
+    .filter((entry) => entry.limit === 'all')
+    .map(({ account, index, named, of }): [string, ReactNode] => [
+      named ? account.label : 'All models',
+      <GoalUsage value={of(goal.estimates.byAccount)} notEstimated={index === 0 ? goal.estimates.notEstimated : 0} />,
+    ]);
   return (
     <Section
       title={title}
       aside={
         <Pairs
           inline="columns"
-          widths={TOTAL_WIDTHS}
+          widths={TOTAL_WIDTHS(usage.length)}
           pairs={[
             ['Changes', formatWhole(goal.changes)],
             ['Runs', formatWhole(goal.runs)],
             ['Sessions', formatWhole(goal.sessions)],
-            ['All models', <GoalUsage estimates={goal.estimates} />],
+            ...usage,
             ['Last activity', goal.lastActivity ? <Time iso={goal.lastActivity} /> : <Unknown backdrop />],
           ]}
         />
       }
     >
-      {open && <ChangesTable rows={goal.rows} project label={`${name} table`} />}
+      {open && <ChangesTable rows={goal.rows} accounts={accounts} project label={`${name} table`} />}
     </Section>
   );
 }
@@ -115,7 +125,7 @@ function ChangesView({ switcher }: { switcher: ReactNode }) {
       {work.data && work.data.goals.length === 0 && !filtered && (
         <State>No work in this period. A change shows here once one of its sessions or runs is imported.</State>
       )}
-      {work.data?.goals.map((goal) => <GoalRows key={goal.key ?? ''} goal={goal} />)}
+      {work.data?.goals.map((goal) => <GoalRows key={goal.key ?? ''} goal={goal} accounts={work.data} />)}
       {work.data && work.data.looseSessions > 0 && (
         <Line>
           {looseSessionsLabel(work.data.looseSessions)}{' '}

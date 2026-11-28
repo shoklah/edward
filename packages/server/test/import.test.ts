@@ -11,7 +11,15 @@ import { fixture } from '../../shared/test/fixture.ts';
 import { openDb, type Db } from '../src/db/open.ts';
 import { runKey, sessionKey } from '../src/keys.ts';
 import { importReport, isIncremental, rebuildDerived, recordImportFailure } from '../src/db/import.ts';
-import { getCursor, getSeenAt, lastGoodImport, lastImport, listUnits, listWarnings } from '../src/db/read.ts';
+import {
+  getCursor,
+  getSeenAt,
+  lastGoodImport,
+  lastImport,
+  listUnits,
+  listWarnings,
+  storedAccounts,
+} from '../src/db/read.ts';
 import { units, unitVersions } from '../src/db/schema.ts';
 
 const FIRST = new Date('2026-11-10T18:00:00Z');
@@ -110,7 +118,13 @@ describe('importReport', () => {
 
   test('a changed run gets a new version', () => {
     const { db } = freshDb();
-    const report = importFixture(db, 'report-full', FIRST);
+    // report-later is an export from before accounts, so report-full's runs are compared without their account keys.
+    const report = importFixture(db, 'report-full', FIRST, null, (raw) => {
+      for (const run of raw.runs) {
+        delete run.accounts;
+        delete run.pct_by_account;
+      }
+    });
     importFixture(db, 'report-later', LATER);
     const full = runKey(report.runs[4]!)!;
     const versions = versionsOf(db, 'run', full);
@@ -241,7 +255,12 @@ describe('importReport', () => {
   test('stores the export raw totals with the import', () => {
     const { db } = freshDb();
     importFixture(db, 'report-later', FIRST);
-    expect(lastGoodImport(db)).toEqual({ at: FIRST, totals: fixture('report-later').totals, categories: null });
+    expect(lastGoodImport(db)).toEqual({
+      at: FIRST,
+      totals: fixture('report-later').totals,
+      categories: null,
+      accounts: null,
+    });
     expect(lastImport(db)).toEqual({ at: FIRST, ok: true, error: null });
   });
 
@@ -256,6 +275,20 @@ describe('importReport', () => {
     });
     importFixture(db, 'report-later', LATER);
     expect(lastGoodImport(db)!.categories).toBeNull();
+  });
+
+  test("stores the export's accounts and storedAccounts reads the last good import's", () => {
+    const { db } = freshDb();
+    expect(storedAccounts(db)).toEqual([]);
+    importFixture(db, 'report-v7', FIRST, null, (raw) => {
+      raw.accounts = [
+        { key: '4b1d9e0c7a2f5e81', label: 'Kestrel', plan: 'Max', fable_limit: true },
+        { key: '9c3e6a1f0b7d2c44', label: 'Juniper', plan: 'Pro', fable_limit: false },
+      ];
+    });
+    expect(storedAccounts(db).map((a) => a.label)).toEqual(['Kestrel', 'Juniper']);
+    importFixture(db, 'report-v7', LATER);
+    expect(storedAccounts(db)).toEqual([]);
   });
 
   test('an import stored before the categories column keeps its row and its totals, with no list', () => {
@@ -277,7 +310,7 @@ describe('importReport', () => {
 
     const db = openDb(file);
     dbs.push(db);
-    expect(lastGoodImport(db)).toEqual({ at: FIRST, totals: { runs: 3 }, categories: null });
+    expect(lastGoodImport(db)).toEqual({ at: FIRST, totals: { runs: 3 }, categories: null, accounts: null });
   });
 
   test('a run with no key is skipped', () => {

@@ -1,5 +1,6 @@
 import type { Relevance } from '../categories.ts';
 import type { ContextFacts, RunFacts } from '../facts.ts';
+import type { AccountsView } from '../projects.ts';
 import type { Outcome, Path, StepKind } from '../report.ts';
 import type { AgentModels } from './models.ts';
 import type { SessionRow } from './sessions.ts';
@@ -16,9 +17,9 @@ export type RunRow = RunFacts & {
 };
 
 /** `GET /api/runs`: the runs finished in the last `weeks` weeks that match the filters, newest first, the key and
- * name of every stored run's project, by name, how many matching runs showing mode left out, and the Goal select's
- * options. */
-export type RunsResponse = {
+ * name of every stored run's project, by name, how many matching runs showing mode left out, the Goal select's
+ * options, and the accounts its runs' estimates name. */
+export type RunsResponse = AccountsView & {
   runs: RunRow[];
   projects: { key: string; name: string }[];
   hidden: number;
@@ -122,7 +123,7 @@ export type RunResponse = {
  * stored or not shown), the other runs of its project and branch, its offers, its later fixes (no sha), its agents as
  * modelSums names them, its main session's model and effort, its phases' costs, and its kits with each kit task's last
  * check result (the task null on a Small run). */
-export type RunPageResponse = RunResponse & {
+export type RunPageResponse = RunResponse & AccountsView & {
   change: RunRow['change'];
   goal: RunRow['goal'];
   session: Pick<SessionRow, 'key' | 'title' | 'sessionId'> | null;

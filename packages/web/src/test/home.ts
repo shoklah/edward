@@ -1,4 +1,5 @@
 import type { DiagramStep, HomeResponse, StepKind, Usage, UsageRow, WeekNumbers } from '@cwd/shared';
+import { JUNIPER, KESTREL, NO_ACCOUNT, TWO_ACCOUNTS } from './runs.ts';
 
 // Invented home screens for the home stories: a full one, as in the approved mockup, and an empty one.
 
@@ -29,8 +30,8 @@ const step = (kind: StepKind, ran: number, findings: number, actedOn: number, wa
 export const emptyWeek: WeekNumbers = {
   runs: { small: 0, full: 0, plan: 0 },
   findings: { total: 0, actedOn: 0, notActedOn: 0, open: 0 },
-  estimates: { all: null, fable: null, notEstimated: 0 },
-  perRun: { all: null, fable: null },
+  estimates: { byAccount: [], notEstimated: 0 },
+  perRun: [],
   warnings: 0,
   newWarnings: 0,
 };
@@ -85,19 +86,20 @@ export const fullUsage: HomeResponse['usage'] = {
 };
 
 export const fullHome: HomeResponse = {
+  ...NO_ACCOUNT,
   thisWeek: {
     runs: { small: 3, full: 2, plan: 1 },
     findings: { total: 19, actedOn: 13, notActedOn: 5, open: 1 },
-    estimates: { all: 3.4, fable: 2.1, notEstimated: 1 },
-    perRun: { all: 0.48, fable: 0.31 },
+    estimates: { byAccount: [{ account: null, all: 3.4, fable: 2.1 }], notEstimated: 1 },
+    perRun: [{ account: null, all: 0.48, fable: 0.31 }],
     warnings: 12,
     newWarnings: 3,
   },
   lastWeek: {
     runs: { small: 4, full: 3, plan: 1 },
     findings: { total: 15, actedOn: 12, notActedOn: 3, open: 0 },
-    estimates: { all: 4.2, fable: 2.6, notEstimated: 0 },
-    perRun: { all: 0.46, fable: 0.29 },
+    estimates: { byAccount: [{ account: null, all: 4.2, fable: 2.6 }], notEstimated: 0 },
+    perRun: [{ account: null, all: 0.46, fable: 0.29 }],
     warnings: 9,
     newWarnings: 0,
   },
@@ -126,8 +128,7 @@ export const fullHome: HomeResponse = {
       kit_review: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
     },
     estimates: [null, null, null, null, null, null, 2.9, 3.8, 2.5, 4.9, 4.2, 3.4].map((all) => ({
-      all,
-      fable: all === null ? null : Math.round(all * 6) / 10,
+      byAccount: all === null ? [] : [{ account: null, all, fable: Math.round(all * 6) / 10 }],
       notEstimated: all === null ? 0 : 1,
     })),
     warnings: [0, 0, 0, 0, 0, 0, 7, 11, 6, 8, 9, 12],
@@ -145,7 +146,7 @@ export const fullHome: HomeResponse = {
       sessionId: null,
       findings: { total: 6, actedOn: 5, notActedOn: 1, open: 0 },
       minutes: 130,
-      allPct: 1.12,
+      pcts: [{ account: null, all: 1.12, fable: 0.6 }],
     },
     {
       at: '2026-11-12T10:10:00.000Z',
@@ -159,7 +160,7 @@ export const fullHome: HomeResponse = {
       sessionId: '3f9a0c1e-5b7d-4e2f-8a6c-9d0b1e2f3a4b',
       findings: null,
       minutes: null,
-      allPct: null,
+      pcts: [],
     },
     {
       at: '2026-11-12T09:55:00.000Z',
@@ -173,7 +174,7 @@ export const fullHome: HomeResponse = {
       sessionId: null,
       findings: null,
       minutes: null,
-      allPct: null,
+      pcts: [],
     },
     {
       at: '2026-11-12T08:30:00.000Z',
@@ -187,7 +188,7 @@ export const fullHome: HomeResponse = {
       sessionId: null,
       findings: { total: 1, actedOn: 1, notActedOn: 0, open: 0 },
       minutes: 25,
-      allPct: null,
+      pcts: [{ account: null, all: null, fable: null }],
     },
   ],
   coverageFrom: '2026-10-05T09:30:00Z',
@@ -195,6 +196,9 @@ export const fullHome: HomeResponse = {
 };
 
 export const emptyHome: HomeResponse = {
+  // Nothing is estimated, so the response names no account.
+  accounts: [],
+  named: false,
   thisWeek: emptyWeek,
   lastWeek: emptyWeek,
   diagram: {
@@ -208,7 +212,7 @@ export const emptyHome: HomeResponse = {
     findingsByStep: Object.fromEntries(
       Object.keys(fullHome.charts.findingsByStep).map((kind) => [kind, zeros()]),
     ) as Record<StepKind, number[]>,
-    estimates: WEEKS.map(() => ({ all: null, fable: null, notEstimated: 0 })),
+    estimates: WEEKS.map(() => ({ byAccount: [], notEstimated: 0 })),
     warnings: zeros(),
   },
   feed: [],
@@ -225,5 +229,62 @@ export const warnedDiagram: HomeResponse['diagram'] = {
     step('task_review', 11, 9, 8, 2),
     step('simplify', 2, 6, 6),
     step('final_review', 2, 5, 4, 1),
+  ],
+};
+
+/** Two accounts: the finished run on both, Juniper with no Fable limit, so it has no Fable value; Juniper started in
+ * the last two charted weeks. */
+export const homeTwoAccounts: HomeResponse = {
+  ...fullHome,
+  ...TWO_ACCOUNTS,
+  thisWeek: {
+    ...fullHome.thisWeek,
+    estimates: {
+      byAccount: [
+        { account: KESTREL, all: 1.6, fable: 1.2 },
+        { account: JUNIPER, all: 1.3, fable: null },
+      ],
+      notEstimated: 1,
+    },
+    perRun: [
+      { account: KESTREL, all: 0.5, fable: 0.4 },
+      { account: JUNIPER, all: 0.4, fable: null },
+    ],
+  },
+  lastWeek: {
+    ...fullHome.lastWeek,
+    estimates: {
+      byAccount: [
+        { account: KESTREL, all: 0.1, fable: 0.04 },
+        { account: JUNIPER, all: 0.1, fable: null },
+      ],
+      notEstimated: 0,
+    },
+    perRun: [
+      { account: KESTREL, all: 0.1, fable: 0.04 },
+      { account: JUNIPER, all: 0.2, fable: null },
+    ],
+  },
+  charts: {
+    ...fullHome.charts,
+    estimates: fullHome.charts.estimates.map((week, i) => {
+      const juniper = [0.1, 1.3][i - (WEEKS.length - 2)];
+      return {
+        byAccount: [
+          ...week.byAccount.map((part) => ({ ...part, account: KESTREL })),
+          ...(juniper === undefined ? [] : [{ account: JUNIPER, all: juniper, fable: null }]),
+        ],
+        notEstimated: week.notEstimated,
+      };
+    }),
+  },
+  feed: [
+    {
+      ...fullHome.feed[0],
+      pcts: [
+        { account: KESTREL, all: 0.9, fable: 0.48 },
+        { account: JUNIPER, all: 0.22, fable: null },
+      ],
+    },
   ],
 };

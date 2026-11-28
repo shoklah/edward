@@ -254,9 +254,10 @@ test.describe('the page switch', () => {
       await expect(copy(page)).toHaveCount(1);
       if (late) await rested(page);
       release();
-      const table = page.getByRole('region', { name: 'By week table', exact: true });
-      await expect(table).toBeAttached();
-      const moving = await table.evaluate((el) => (window as unknown as { condensed: Element[] }).condensed.some((block) => block.contains(el)));
+      // The first chart, in view at every width: what lands below the fold doesn't condense.
+      const chart = page.getByRole('img', { name: /^Runs: bars by week/ });
+      await expect(chart).toBeAttached();
+      const moving = await chart.evaluate((el) => (window as unknown as { condensed: Element[] }).condensed.some((block) => block.contains(el)));
       await page.unroute('**/api/weeks*');
       return moving;
     };
@@ -686,6 +687,9 @@ test.describe('an import', () => {
       const size = () => page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.scrollHeight]);
       const rest = await size();
       expect(rest[0]).toBe(width);
+      // The By week table, where the edited numbers are (Tasks, before the account columns), in view, so the import's
+      // wave starts.
+      if (path === '/weeks') await page.getByRole('region', { name: 'By week table', exact: true }).scrollIntoViewIfNeeded();
       const sizes = page.evaluate(async () => {
         const bobs = () => document.getAnimations().filter((a) => a.id === 'ripple' && a.effect!.getTiming().duration === 1200);
         while (bobs().length === 0) await new Promise(requestAnimationFrame);
@@ -701,7 +705,7 @@ test.describe('an import', () => {
         for (const bob of all) bob.finish();
         return [...seen].map((s) => JSON.parse(s));
       });
-      await landImport(page, { '/api/home': moreRuns, '/api/weeks': (weeks) => { for (const w of weeks.weeks) w.laterFixes += 1; } });
+      await landImport(page, { '/api/home': moreRuns, '/api/weeks': (weeks) => { for (const w of weeks.weeks) w.tasks += 1; } });
       expect(await sizes, `${path} at ${width} px`).toEqual([rest]);
       await expect.poll(() => page.evaluate(() => getComputedStyle(document.getElementById('root')!).overflow)).toBe('visible');
       await page.unrouteAll();

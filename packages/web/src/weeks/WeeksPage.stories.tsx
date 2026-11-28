@@ -3,9 +3,9 @@ import { expect, within } from 'storybook/test';
 import type { StatusResponse } from '@cwd/shared';
 import { mockApi } from '../test/mock-api.ts';
 import { runsFull } from '../test/runs.ts';
-import { weeksEmpty, weeksFull } from '../test/weeks.ts';
+import { weeksEmpty, weeksFull, weeksTwoAccounts } from '../test/weeks.ts';
 import { WeeksPage } from './WeeksPage.tsx';
-import { cells, expectNoJoined } from '../test/table.ts';
+import { cells, expectColgroups, expectNoJoined } from '../test/table.ts';
 
 const meta = { component: WeeksPage } satisfies Meta<typeof WeeksPage>;
 export default meta;
@@ -15,7 +15,7 @@ const AT = '2026-11-12T10:00:00.000Z';
 const status: StatusResponse = { lastImportAt: AT, lastGoodImportAt: AT, error: null, importing: false };
 // The project filter's options: every project of the last 52 weeks.
 const projects = { '/api/runs?weeks=52': runsFull };
-const CHARTS = ['Runs', 'Final review findings', 'All-models usage (%)', 'Time per run (min)'];
+const CHARTS = ['Runs', 'Final review findings', 'All-models usage by week (%)', 'Time per run (min)'];
 const EMPTY = 'No runs in this period. A week fills once a run that finished in it is imported.';
 const HEADERS = [
   'Week', 'Runs', 'Tasks', 'Final review findings', 'Fix rounds', 'Stops', 'Est. usage (%)', 'Time per run (min)',
@@ -178,6 +178,64 @@ export const Full: Story = {
     }
     await expect(canvas.queryByText(NO_USAGE)).toBeNull();
     await expect(canvas.queryByText(EMPTY)).toBeNull();
+    await expectNoJoined(canvasElement);
+  },
+};
+
+/**
+ * Two accounts: a usage chart per account, titled by its label; By week's usage in a group per account (Juniper, with
+ * no Fable limit, all models only), then Not estimated; the borrowed marker on Kestrel's Sunday weeks only; Usage
+ * estimates' rows grouped by account, its label a row header over its weeks, newest first, Juniper's Fable group one
+ * cell.
+ */
+export const TwoAccounts: Story = {
+  beforeEach: () => {
+    mockApi({ '/api/status': status, ...projects, '/api/weeks?weeks=12': weeksTwoAccounts });
+  },
+  play: async ({ canvas, canvasElement }) => {
+    await canvas.findByRole('region', { name: 'By week table' });
+    const weeks = table(canvasElement, 'By week table');
+    for (const title of ['Kestrel, all-models usage by week (%)', 'Juniper, all-models usage by week (%)']) {
+      await expect(canvas.getByRole('heading', { name: title })).toBeVisible();
+    }
+    await expect(canvas.queryByRole('heading', { name: 'All-models usage by week (%)' })).toBeNull();
+    await expect(canvas.getAllByRole('img')).toHaveLength(5);
+
+    await expect(weeks.getAllByRole('columnheader').map((h) => h.textContent)).toEqual([
+      'Week', 'Runs', 'Tasks', 'Final review findings', 'Fix rounds', 'Stops', 'Kestrel (%)', 'Juniper (%)',
+      'Not estimated', 'Time per run (min)', 'Later fix commits',
+      'Small', 'Full', 'Plan', 'Critical', 'Important', 'Minor', 'Not required', 'All models', 'Fable', 'All models',
+    ]);
+    await expectColgroups(canvasElement);
+    const [, , newest, previous] = weeks.getAllByRole('row');
+    await expect(cells(newest)).toEqual([
+      '4', '2', '1', '12', '0', '3', '8', '0', '8', '0', '1.6', '1.2', '1.3', '0', '140', '1',
+    ]);
+    // Kestrel's week of Nov 1 borrowed its all-models rates: the marker on its value only; Juniper's borrowed week
+    // starts on a Tuesday, which no row of By week names.
+    const [kestrel, fable, juniper] = within(previous).getAllByRole('cell').slice(10, 13);
+    await expect(kestrel).toHaveTextContent(`${BORROWED}0.1`);
+    await expect(fable).toHaveTextContent('<0.1');
+    await expect(juniper).toHaveTextContent(/^0\.1$/);
+    await expect(canvas.getAllByText(BORROWED)).toHaveLength(1);
+    await expect(canvas.queryByText('Rates borrowed from the week of Oct 27')).toBeNull();
+
+    const usage = table(canvasElement, 'Usage estimates table');
+    await expect(usage.getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Account', ...USAGE_HEADERS]);
+    const usageRows = usage.getAllByRole('row').slice(2);
+    await expect(usageRows.map((row) => within(row).getAllByRole('rowheader').map((h) => h.textContent))).toEqual([
+      ['Kestrel', 'Nov 8'],
+      ['Nov 1'],
+      ['Oct 25'],
+      ['Juniper', 'Nov 10'],
+      ['Nov 3'],
+    ]);
+    await expect(cells(usageRows[1])).toEqual([
+      '3', '9.0', '5.80', '1.1', '–not borrowed', '7.2', '12.50', '25.00', '–not known', 'Oct 25',
+    ]);
+    // A Pro account has no Fable limit: one cell across the Fable group says so, not four dashes.
+    await expect(cells(usageRows[4])).toEqual(['2', 'No Fable limit', '7.2', '12.50', '25.00', '–not known', 'Oct 27']);
+    await expect(within(usageRows[4]).getByText('No Fable limit')).toHaveAttribute('colspan', '4');
     await expectNoJoined(canvasElement);
   },
 };

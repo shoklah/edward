@@ -1,4 +1,5 @@
 import type { UsageWeek, WeekRow, WeeksResponse } from '@cwd/shared';
+import { JUNIPER, KESTREL, NO_ACCOUNT, TWO_ACCOUNTS } from './runs.ts';
 
 // Invented answers of GET /api/weeks for the Weeks page's stories: twelve weeks, oldest first as the API gives them.
 
@@ -23,10 +24,8 @@ const empty: WeekRow = {
   findings: { critical: 0, important: 0, minor: 0, unneeded: 0 },
   fixRounds: 0,
   stops: 0,
-  fablePoints: null,
-  allPoints: null,
   cost: null,
-  estimates: { all: null, fable: null, notEstimated: 0 },
+  estimates: { byAccount: [], notEstimated: 0 },
   minutesPerRun: null,
   laterFixes: 0,
 };
@@ -44,11 +43,12 @@ function week(
     findings,
     fixRounds: runs.full * 2 + runs.small,
     stops: 0,
-    fablePoints: count * 2,
-    allPoints: count,
     cost: count * 5.5,
     // Runs and sessions: a session's share on top of the runs'.
-    estimates: { all: count * 0.45 + 0.3, fable: count * 0.25, notEstimated: 0 },
+    estimates: {
+      byAccount: [{ account: null, all: count * 0.45 + 0.3, fable: count * 0.25 }],
+      notEstimated: 0,
+    },
     minutesPerRun: 140,
     laterFixes: 0,
     ...more,
@@ -60,20 +60,16 @@ const ROWS: WeekRow[] = [
   empty,
   empty,
   empty,
-  // Before the reporter's coverage: no window, so no cost or points.
+  // Before the reporter's coverage: no window, so no cost or estimate.
   week({ small: 1, full: 0, plan: 0 }, { critical: 0, important: 0, minor: 0, unneeded: 0 }, {
     cost: null,
-    estimates: { all: null, fable: null, notEstimated: 1 },
-    fablePoints: null,
-    allPoints: null,
+    estimates: { byAccount: [], notEstimated: 1 },
     minutesPerRun: 50,
   }),
   empty,
   week({ small: 0, full: 1, plan: 0 }, { critical: 0, important: 1, minor: 2, unneeded: 0 }, {
     cost: null,
-    estimates: { all: null, fable: null, notEstimated: 1 },
-    fablePoints: null,
-    allPoints: null,
+    estimates: { byAccount: [], notEstimated: 1 },
     minutesPerRun: 135,
   }),
   week({ small: 2, full: 0, plan: 0 }, { critical: 0, important: 0, minor: 1, unneeded: 0 }, { minutesPerRun: 35 }),
@@ -105,6 +101,7 @@ function calibration(week: string, borrowed: string | null = null): UsageWeek {
 
 /** Full: runs in most weeks, the reporter's coverage starting in the week of Oct 11. */
 export const weeksFull: WeeksResponse = {
+  ...NO_ACCOUNT,
   weeks: WEEKS.map((w, i) => ({ week: w, ...ROWS[i] })),
   runTime: {
     withWaves: { runs: 3, timed: 3, medianMinutes: 150 },
@@ -123,6 +120,7 @@ export const weeksFull: WeeksResponse = {
 
 /** Empty: twelve weeks with no runs, and no coverage known. */
 export const weeksEmpty: WeeksResponse = {
+  ...NO_ACCOUNT,
   weeks: WEEKS.map((w) => ({ week: w, ...empty })),
   runTime: {
     withWaves: { runs: 0, timed: 0, medianMinutes: null },
@@ -131,4 +129,38 @@ export const weeksEmpty: WeeksResponse = {
   coverageFrom: null,
   usage: [],
   usageSource: 'reporter',
+};
+
+/** A Juniper week's calibration: a Pro account, so no Fable rates, its week starting on its Tuesday 21:00 UTC reset. */
+function juniper(week: string, borrowed: string | null = null): UsageWeek {
+  const { fable: _, ...rest } = calibration(week, borrowed);
+  return { ...rest, account: JUNIPER, start: `${week}T21:00:00Z`, fable: null, readings: borrowed ? 2 : 10 };
+}
+
+/** Two accounts: Kestrel (Max, a Fable limit) and Juniper (Pro, none) in the last two weeks; Kestrel's week of Nov 1
+ * borrowed its all-models rates, and so did Juniper's week of Nov 3, which no Sunday week names. */
+export const weeksTwoAccounts: WeeksResponse = {
+  ...weeksFull,
+  ...TWO_ACCOUNTS,
+  weeks: weeksFull.weeks.map((w) => {
+    const parts = {
+      '2026-11-01': [
+        { account: KESTREL, all: 0.1, fable: 0.04 },
+        { account: JUNIPER, all: 0.1, fable: null },
+      ],
+      '2026-11-08': [
+        { account: KESTREL, all: 1.6, fable: 1.2 },
+        { account: JUNIPER, all: 1.3, fable: null },
+      ],
+    }[w.week];
+    return parts ? { ...w, estimates: { byAccount: parts, notEstimated: 0 } } : w;
+  }),
+  // Newest first by start, the two accounts' rows interleaved as the API gives them.
+  usage: [
+    juniper('2026-11-10'),
+    { ...calibration('2026-11-08'), account: KESTREL, start: '2026-11-08T07:00:00Z' },
+    juniper('2026-11-03', '2026-10-27'),
+    { ...calibration('2026-11-01', '2026-10-25'), account: KESTREL, start: '2026-11-01T07:00:00Z' },
+    { ...calibration('2026-10-25'), account: KESTREL, start: '2026-10-25T07:00:00Z' },
+  ],
 };

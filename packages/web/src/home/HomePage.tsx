@@ -19,9 +19,9 @@ export function HomePage() {
         {home.isError && <State error>Can't load the home screen.</State>}
         {home.data && (
           <div className="flex min-w-0 flex-col gap-6">
-            <WeekTiles thisWeek={home.data.thisWeek} lastWeek={home.data.lastWeek} />
+            <WeekTiles thisWeek={home.data.thisWeek} lastWeek={home.data.lastWeek} accounts={home.data} />
             <WorkflowDiagram diagram={home.data.diagram} />
-            <WeeklyCharts charts={home.data.charts} coverageFrom={home.data.coverageFrom} />
+            <WeeklyCharts charts={home.data.charts} coverageFrom={home.data.coverageFrom} accounts={home.data} />
             <SkillsAndCommands usage={home.data.usage} />
           </div>
         )}
@@ -29,7 +29,7 @@ export function HomePage() {
       {home.data && (
         // -my-1: the shell's content padding is 4 px deeper than the rail's margin.
         <div className="lg:sticky lg:top-3 lg:-my-1 lg:flex lg:max-h-[calc(100dvh-1.5rem)] lg:w-72 lg:flex-none lg:flex-col">
-          <Feed items={home.data.feed} />
+          <Feed items={home.data.feed} accounts={home.data} />
         </div>
       )}
     </div>

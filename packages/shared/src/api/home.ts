@@ -1,14 +1,15 @@
-import type { Estimates, FindingSplit } from '../facts.ts';
+import type { AccountPct, Estimates, FindingSplit } from '../facts.ts';
+import type { AccountsView } from '../projects.ts';
 import type { Path, StepKind } from '../report.ts';
 
 /** One week's numbers on the home screen's tiles; each is a plain sum over the week's stored runs, but `estimates`,
- * over its runs and its sessions. `perRun`, per limit, the mean of the week's runs' known estimates, over the runs
- * with a known one, null when none has one. */
+ * over its runs and its sessions. `perRun`, per account (in `estimates`' order) and limit, the mean of the week's
+ * runs' known estimates on that account, over the runs with a known one on it, null when none has one. */
 export type WeekNumbers = {
   runs: Record<Path, number>;
   findings: FindingSplit;
   estimates: Estimates;
-  perRun: { all: number | null; fable: number | null };
+  perRun: AccountPct[];
   warnings: number;
   newWarnings: number;
 };
@@ -32,7 +33,8 @@ export type FeedItem = {
   sessionId: string | null;
   findings: FindingSplit | null;
   minutes: number | null;
-  allPct: number | null;
+  /** A finished run's usage estimates per account; none for a warning. */
+  pcts: AccountPct[];
 };
 
 /**
@@ -54,7 +56,7 @@ export type UsageRow = {
 export type Usage = { sessions: number; runs: number; rows: UsageRow[] };
 
 /** `GET /api/home`: the home screen. Weeks are their start dates (`YYYY-MM-DD`), times ISO. */
-export type HomeResponse = {
+export type HomeResponse = AccountsView & {
   thisWeek: WeekNumbers;
   lastWeek: WeekNumbers;
   diagram: {

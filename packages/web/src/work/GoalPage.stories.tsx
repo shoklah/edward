@@ -4,7 +4,8 @@ import { parseTime, type StatusResponse } from '@cwd/shared';
 import { formatDayTime } from '../lib/format.ts';
 import { mockApi } from '../test/mock-api.ts';
 import { openedRow, visibleFact, visibleTerms } from '../test/table.ts';
-import { goalFull, goalSeveral } from '../test/work.ts';
+import { TWO_ACCOUNTS } from '../test/runs.ts';
+import { changeTwoAccounts, goalFull, goalSeveral } from '../test/work.ts';
 import { GoalPage } from './GoalPage.tsx';
 
 const meta = { component: GoalPage, args: { goalKey: goalFull.key } } satisfies Meta<typeof GoalPage>;
@@ -129,5 +130,23 @@ export const Several: Story = {
     await expect(fact(header, 'Not estimated')).toHaveTextContent('7 units');
     const changes = canvas.getByRole('region', { name: 'Changes table' });
     await expect(within(changes).getAllByRole('columnheader').map((th) => th.textContent)).toContain('Project');
+  },
+};
+
+/** Two accounts: the header's usage facts per account, all models then Fable, none for Juniper's Fable (no limit). */
+export const TwoAccounts: Story = {
+  beforeEach: () => {
+    mockApi({ '/api/status': status, [GOAL]: { ...goalFull, ...TWO_ACCOUNTS, estimates: changeTwoAccounts.estimates } });
+  },
+  play: async ({ canvas }) => {
+    await canvas.findByRole('heading', { name: goalFull.name, level: 1 });
+    const header = canvas.getByRole('heading', { level: 1 }).parentElement!.querySelector('dl')!;
+    const terms = [...header.querySelectorAll('dt')].map((dt) => dt.textContent);
+    await expect(terms.slice(terms.indexOf('Findings') + 1)).toEqual([
+      'Kestrel, all models',
+      'Kestrel, Fable',
+      'Juniper, all models',
+      'Not estimated',
+    ]);
   },
 };

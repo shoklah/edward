@@ -14,6 +14,7 @@ import {
   weekOf,
   type HomeResponse,
   type UsageRow,
+  unitPcts,
 } from '@cwd/shared';
 import { fixture, reportFixtures } from '../../shared/test/fixture.ts';
 import { createApp } from '../src/app.ts';
@@ -225,7 +226,7 @@ describe('the feed', () => {
       sessionId: null,
       findings: { total: 0, actedOn: 0, notActedOn: 0, open: 0 },
       minutes: 30,
-      allPct: 0.06,
+      pcts: [{ account: null, all: 0.06, fable: expect.anything() }],
     });
   });
 
@@ -430,7 +431,7 @@ test("weekSums matches the fixture's totals.weeks", () => {
   for (const name of reportFixtures().filter((n) => n !== 'report-shape')) {
     const loaded = loadReport(fixture(name));
     if (!loaded.ok) throw new Error(`fixture ${name} does not load`);
-    const sums = weekSums(loaded.report.runs, []);
+    const sums = weekSums(loaded.report.runs, [], loaded.report.accounts ?? []);
     const weeks = loaded.report.totals.weeks ?? [];
     expect(weeks.length).toBeGreaterThan(0);
     expect(sums.size).toBe(weeks.length);
@@ -439,20 +440,26 @@ test("weekSums matches the fixture's totals.weeks", () => {
       expect(sum?.runs).toEqual({ small: week.runs?.small ?? 0, full: week.runs?.full ?? 0, plan: week.runs?.plan ?? 0 });
       if (week.cost == null) expect(sum?.cost).toBeNull();
       else expect(sum?.cost).toBeCloseTo(week.cost, 10);
-      // Called with runs only, as check:real does, the estimates are the runs' alone, as the reporter's.
-      for (const [mine, theirs] of [['all', week.all_pct], ['fable', week.fable_pct]] as const) {
-        if (theirs == null) expect(sum?.estimates[mine]).toBeNull();
-        else expect(sum?.estimates[mine]).toBeCloseTo(theirs, 10);
-      }
+      // Called with runs only, as check:real does, the estimates are the runs' alone, as the reporter's: each account's
+      // sums in the export's order (a row with no pct_by_account read as the null account, as unitPcts reads a unit).
       expect(sum?.estimates.notEstimated).toBe(week.pct_unknown ?? 0);
+      const parts = unitPcts(week);
+      expect(sum?.estimates.byAccount.map((part) => part.account)).toEqual(parts.map((p) => p.account));
+      parts.forEach((theirs, i) => {
+        const mine = sum!.estimates.byAccount[i];
+        for (const [value, want] of [[mine.all, theirs.all], [mine.fable, theirs.fable]] as const) {
+          if (want == null) expect(value).toBeNull();
+          else expect(value).toBeCloseTo(want, 10);
+        }
+      });
     }
   }
 });
 
 test('a week with sessions and no runs has its estimates and no minutes', () => {
   const session = { file: 'a.jsonl', start: '2026-11-15T09:00:00Z', all_pct: 0.2, fable_pct: 0.1 };
-  const row = weekSums([], [session]).get('2026-11-15');
-  expect(row?.estimates).toEqual({ all: 0.2, fable: 0.1, notEstimated: 0 });
+  const row = weekSums([], [session], []).get('2026-11-15');
+  expect(row?.estimates).toEqual({ byAccount: [{ account: null, all: 0.2, fable: 0.1 }], notEstimated: 0 });
   expect(row?.minutesPerRun).toBeNull();
   expect(row?.runs).toEqual({ small: 0, full: 0, plan: 0 });
 });
@@ -467,40 +474,65 @@ describe('usage estimates', () => {
     const runs = thisWeek(raw.runs, (r) => r.record?.date);
     const sessions = thisWeek(raw.sessions, (s) => s.start);
     expect(sessions.length).toBeGreaterThan(0);
-    expect(body.thisWeek.estimates).toEqual(estimateSum([...runs, ...sessions]));
+    expect(body.thisWeek.estimates).toEqual(estimateSum([...runs, ...sessions], raw.accounts));
   });
 
   test("usage per run is the week's runs' known sum over the runs that have one", async () => {
-    const raw = fixture('report-work');
+    const raw = fixture('report-full');
     const body = await home(dbWith(raw));
     const runs = thisWeek(raw.runs, (r) => r.record?.date);
     const known = (key: 'all_pct' | 'fable_pct') => runs.filter((r) => r[key] != null);
     expect(known('all_pct').length).toBeLessThan(runs.length);
     const sum = (key: 'all_pct' | 'fable_pct') => known(key).reduce((n, r) => n + r[key], 0);
-    expect(body.thisWeek.perRun.all).toBeCloseTo(sum('all_pct') / known('all_pct').length, 10);
-    expect(body.thisWeek.perRun.fable).toBeCloseTo(sum('fable_pct') / known('fable_pct').length, 10);
-    // A week with no known estimate has none per run.
-    expect(body.lastWeek.perRun).toEqual({ all: null, fable: null });
+    expect(body.thisWeek.perRun).toHaveLength(1);
+    expect(body.thisWeek.perRun[0].account).toBe(raw.accounts[0].key);
+    expect(body.thisWeek.perRun[0].all).toBeCloseTo(sum('all_pct') / known('all_pct').length, 10);
+    expect(body.thisWeek.perRun[0].fable).toBeCloseTo(sum('fable_pct') / known('fable_pct').length, 10);
   });
 
-  test('a feed run carries its all-models estimate', async () => {
+  test("perRun sums each account over the week's runs with a known value on it", async () => {
+    const raw = fixture('report-work');
+    const body = await home(dbWith(raw));
+    const runs = thisWeek(raw.runs, (r) => r.record?.date);
+    // The week holds both accounts.
+    expect(body.thisWeek.perRun.map((part) => part.account)).toEqual(raw.accounts.map((a: any) => a.key));
+    for (const part of body.thisWeek.perRun) {
+      const on = runs.flatMap((r) => (r.pct_by_account ?? []).filter((p: any) => p.account === part.account));
+      const mean = (key: 'all_pct' | 'fable_pct') => {
+        const values = on.map((p: any) => p[key]).filter((v: any) => v != null);
+        return values.length === 0 ? null : values.reduce((n: number, v: number) => n + v, 0) / values.length;
+      };
+      expect(part.all).toBeCloseTo(mean('all_pct')!, 10);
+      if (mean('fable_pct') === null) expect(part.fable).toBeNull();
+      else expect(part.fable).toBeCloseTo(mean('fable_pct')!, 10);
+    }
+    // Juniper has no Fable limit, so no Fable value per run.
+    expect(body.thisWeek.perRun[1].fable).toBeNull();
+    // A week with no known estimate has none per run.
+    expect(body.lastWeek.perRun).toEqual([]);
+  });
+
+  test('a feed run carries its estimates per account, each account named in the response', async () => {
     const db = dbWith(fixture('report-work'));
     setSeenAt(db, new Date(0));
-    const runs = (await home(db)).feed.filter((i) => i.type === 'run');
-    const byKey = new Map(listUnits(db, 'run').map((u) => [u.key, u.merged.all_pct ?? null]));
-    expect(runs.some((i) => i.allPct !== null)).toBe(true);
-    for (const item of runs) expect(item.allPct).toBe(byKey.get(item.runKey!));
+    const body = await home(db);
+    const runs = body.feed.filter((i) => i.type === 'run');
+    const byKey = new Map(listUnits(db, 'run').map((u) => [u.key, unitPcts(u.merged)]));
+    for (const item of runs) expect(item.pcts).toEqual(byKey.get(item.runKey!));
+    expect(runs.find((i) => i.runKey === '97d6367dec7d9739')?.pcts).toHaveLength(2);
+    const named = new Set(body.accounts.map((a) => a.key));
+    for (const item of runs) for (const part of item.pcts) expect(named.has(part.account)).toBe(true);
   });
 
   test('the charts have one estimate per week', async () => {
     const { charts } = await home(dbWith(fixture('report-work')));
     expect(charts.estimates).toHaveLength(charts.weeks.length);
-    expect(charts.estimates.at(-1)!.all).not.toBeNull();
+    expect(charts.estimates.at(-1)!.byAccount.map((part) => part.all)).not.toContain(null);
   });
 });
 
 test('a run date with no zone is UTC, so Sunday 07:00 starts its week', () => {
-  expect([...weekSums([{ record: { date: '2026-11-08T07:00:00' } }], []).keys()]).toEqual(['2026-11-08']);
+  expect([...weekSums([{ record: { date: '2026-11-08T07:00:00' } }], [], []).keys()]).toEqual(['2026-11-08']);
 });
 
 test('no response field holds a slash-containing project or a transcript path', async () => {

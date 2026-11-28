@@ -1,9 +1,32 @@
-import type { FindingRow, RunFacts, RunPageResponse, RunRow, RunsResponse, TimelineGroup, TimelineStep } from '@cwd/shared';
+import type {
+  AccountsView,
+  FindingRow,
+  RunFacts,
+  RunPageResponse,
+  RunRow,
+  RunsResponse,
+  TimelineGroup,
+  TimelineStep,
+} from '@cwd/shared';
 
 // Invented runs for the Runs list's and the run page's stories.
 
 /** Free text with HTML in it: it must show as text, never as markup. */
 export const HTML_TEXT = '<img src=x onerror=alert(1)>';
+
+/** The one account of an export from before accounts, unnamed: every screen reads as before accounts. */
+export const NO_ACCOUNT: AccountsView = { accounts: [{ key: null, label: 'No account', fableLimit: null }], named: false };
+
+/** Two stored accounts, named by their labels: Kestrel with a Fable limit, Juniper with none. */
+export const KESTREL = '4b1d9e0c7a2f5e81';
+export const JUNIPER = '9c3e6a1f0b7d2c44';
+export const TWO_ACCOUNTS: AccountsView = {
+  accounts: [
+    { key: KESTREL, label: 'Kestrel', fableLimit: true },
+    { key: JUNIPER, label: 'Juniper', fableLimit: false },
+  ],
+  named: true,
+};
 
 const NO_FINDINGS = { total: 0, actedOn: 0, notActedOn: 0, open: 0 };
 
@@ -21,8 +44,7 @@ export const fullRun: RunRow = {
   finishedAt: '2026-11-09T11:22:00Z',
   minutes: 130,
   cost: 7.1,
-  allPct: 0.59,
-  fablePct: 0.33,
+  pcts: [{ account: null, all: 0.59, fable: 0.33 }],
   findings: { total: 6, actedOn: 3, notActedOn: 2, open: 1 },
   warnings: 1,
   stops: 0,
@@ -45,8 +67,7 @@ export const smallRun: RunRow = {
   finishedAt: '2026-11-09T09:40:00Z',
   minutes: 25,
   cost: 1.2,
-  allPct: 0.1,
-  fablePct: 0,
+  pcts: [{ account: null, all: 0.1, fable: 0 }],
   findings: { total: 1, actedOn: 1, notActedOn: 0, open: 0 },
   warnings: 0,
   stops: 0,
@@ -70,8 +91,7 @@ export const oldRun: RunRow = {
   finishedAt: '2026-10-30T15:31:00Z',
   minutes: null,
   cost: null,
-  allPct: null,
-  fablePct: null,
+  pcts: [{ account: null, all: null, fable: null }],
   findings: NO_FINDINGS,
   warnings: 0,
   stops: null,
@@ -81,15 +101,32 @@ export const oldRun: RunRow = {
 };
 
 export const runsFull: RunsResponse = {
+  ...NO_ACCOUNT,
   runs: [smallRun, fullRun, oldRun],
   projects: [fullRun, smallRun, oldRun].map((run) => ({ key: run.projectKey, name: run.project })),
   hidden: 0,
   goalOptions: [fullRun.goal!],
 };
-export const runsWarned: RunsResponse = { runs: [fullRun], projects: runsFull.projects, hidden: 0, goalOptions: [fullRun.goal!] };
-export const runsEmpty: RunsResponse = { runs: [], projects: [], hidden: 0, goalOptions: [] };
+/** Two accounts: the untitled run on Juniper only, the titled one on both, the old one on none known. */
+export const runsTwoAccounts: RunsResponse = {
+  ...runsFull,
+  ...TWO_ACCOUNTS,
+  runs: [
+    { ...smallRun, pcts: [{ account: JUNIPER, all: 0.1, fable: null }] },
+    {
+      ...fullRun,
+      pcts: [
+        { account: KESTREL, all: 0.59, fable: 0.33 },
+        { account: JUNIPER, all: 0.2, fable: null },
+      ],
+    },
+    oldRun,
+  ],
+};
+export const runsWarned: RunsResponse = { ...NO_ACCOUNT, runs: [fullRun], projects: runsFull.projects, hidden: 0, goalOptions: [fullRun.goal!] };
+export const runsEmpty: RunsResponse = { accounts: [], named: false, runs: [], projects: [], hidden: 0, goalOptions: [] };
 /** Showing mode on: one shown run, two runs of other projects counted only. */
-export const runsHidden: RunsResponse = { runs: [fullRun], projects: [runsFull.projects[0]], hidden: 2, goalOptions: [] };
+export const runsHidden: RunsResponse = { ...NO_ACCOUNT, runs: [fullRun], projects: [runsFull.projects[0]], hidden: 2, goalOptions: [] };
 
 /** The active list's display labels, by category id, as an invented API response carries them. */
 export const categoryLabels: Record<string, string> = {
@@ -173,6 +210,7 @@ function review(s: Partial<TimelineStep>): TimelineStep {
 }
 
 export const runFull: RunPageResponse = {
+  ...NO_ACCOUNT,
   facts: fullRun,
   timeline: numbered([
     { kind: 'start', label: 'Start', at: fullRun.startedAt, conflicts: null, tasks: [], steps: [] },
@@ -271,6 +309,7 @@ export const leftFindings: FindingRow[] = [
 
 /** The before-steps run: its timeline is start, an empty final review, end, as the API gives it. */
 export const runBeforeSteps: RunPageResponse = {
+  ...NO_ACCOUNT,
   facts: oldRun,
   timeline: [
     { kind: 'start', label: 'Start', at: null, conflicts: null, tasks: [], steps: [] },
@@ -299,6 +338,13 @@ export const runBeforeSteps: RunPageResponse = {
   kitChecks: [],
 };
 
+/** The full run on two accounts: Kestrel's and Juniper's estimates, Juniper with no Fable limit. */
+export const runTwoAccounts: RunPageResponse = {
+  ...runFull,
+  ...TWO_ACCOUNTS,
+  facts: { ...fullRun, pcts: runsTwoAccounts.runs[1].pcts },
+};
+
 /** The full run with a stop. */
 export const runStopped: RunPageResponse = { ...runFull, facts: { ...fullRun, stops: 1 } };
 
@@ -308,7 +354,7 @@ export const runHandedOff: RunPageResponse = { ...runFull, handoffTo: { title: '
 /** The full run alone: no time, cost, usage, session, context, related run or later fix. */
 export const runAlone: RunPageResponse = {
   ...runFull,
-  facts: { ...fullRun, startedAt: null, finishedAt: null, minutes: null, cost: null, allPct: null, fablePct: null },
+  facts: { ...fullRun, startedAt: null, finishedAt: null, minutes: null, cost: null, pcts: [{ account: null, all: null, fable: null }] },
   timeline: runFull.timeline.map((g) => (g.kind === 'start' || g.kind === 'end' ? { ...g, at: null } : g)),
   session: null,
   context: null,

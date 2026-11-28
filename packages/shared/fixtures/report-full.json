@@ -3,6 +3,16 @@
   "generated": "2026-11-10T17:00:05.120394+00:00",
   "since": null,
   "now": "2026-11-10T17:00:05.120394+00:00",
+  "accounts": [
+    {
+      "key": "4b1d9e0c7a2f5e81",
+      "label": "Kestrel",
+      "plan": "Max",
+      "fable_limit": true,
+      "first": "2026-10-06T13:05:00Z",
+      "last": "2026-11-12T08:00:00Z"
+    }
+  ],
   "runs": [
     {
       "record": {
@@ -48,6 +58,8 @@
       "all_points": null,
       "fable_pct": null,
       "all_pct": null,
+      "accounts": [],
+      "pct_by_account": [],
       "minutes": 135,
       "window": null,
       "warns": [],
@@ -290,6 +302,8 @@
       "all_points": 1,
       "fable_pct": null,
       "all_pct": null,
+      "accounts": [],
+      "pct_by_account": [],
       "minutes": 150,
       "window": null,
       "warns": [
@@ -583,6 +597,16 @@
       "all_points": 1,
       "fable_pct": 0.02,
       "all_pct": 0.07,
+      "accounts": [
+        "4b1d9e0c7a2f5e81"
+      ],
+      "pct_by_account": [
+        {
+          "account": "4b1d9e0c7a2f5e81",
+          "fable_pct": 0.02,
+          "all_pct": 0.07
+        }
+      ],
       "minutes": 45,
       "window": {
         "transcript": "/Users/example/.claude/projects/-Users-example-Work-lantern-notes/2b8e5c71-9d4f-4a3b-8e6c-5f1a7d2c9b04.jsonl",
@@ -868,6 +892,16 @@
       "all_points": 2,
       "fable_pct": null,
       "all_pct": null,
+      "accounts": [
+        "4b1d9e0c7a2f5e81"
+      ],
+      "pct_by_account": [
+        {
+          "account": "4b1d9e0c7a2f5e81",
+          "fable_pct": null,
+          "all_pct": null
+        }
+      ],
       "minutes": 80,
       "window": {
         "transcript": "/Users/example/.claude/projects/-Users-example-Work-lantern-notes/5a9d3f12-6e8b-4c7a-9f2d-3b1e0c8a4d56.jsonl",
@@ -1780,6 +1814,16 @@
       "all_points": 5,
       "fable_pct": 0.74,
       "all_pct": 1.15,
+      "accounts": [
+        "4b1d9e0c7a2f5e81"
+      ],
+      "pct_by_account": [
+        {
+          "account": "4b1d9e0c7a2f5e81",
+          "fable_pct": 0.74,
+          "all_pct": 1.15
+        }
+      ],
       "minutes": 460,
       "window": {
         "transcript": "/Users/example/.claude/projects/-Users-example-Work-lantern-notes/7d1e4b90-3c2a-4f6e-8b5d-1a9c0e2f6b47.jsonl",
@@ -1953,6 +1997,16 @@
       },
       "fable_pct": 0,
       "all_pct": 0.09,
+      "accounts": [
+        "4b1d9e0c7a2f5e81"
+      ],
+      "pct_by_account": [
+        {
+          "account": "4b1d9e0c7a2f5e81",
+          "fable_pct": 0,
+          "all_pct": 0.09
+        }
+      ],
       "efforts": {
         "claude-opus-5-5": {
           "medium": 12
@@ -1988,6 +2042,16 @@
       },
       "fable_pct": 0,
       "all_pct": 0.03,
+      "accounts": [
+        "4b1d9e0c7a2f5e81"
+      ],
+      "pct_by_account": [
+        {
+          "account": "4b1d9e0c7a2f5e81",
+          "fable_pct": 0,
+          "all_pct": 0.03
+        }
+      ],
       "efforts": {
         "claude-opus-5-5": {
           "medium": 6
@@ -2020,6 +2084,7 @@
         "cost": null,
         "fable_pct": null,
         "all_pct": null,
+        "pct_by_account": [],
         "pct_unknown": 1,
         "minutes_per_run": 135,
         "later_fixes": 0
@@ -2043,6 +2108,7 @@
         "cost": null,
         "fable_pct": null,
         "all_pct": null,
+        "pct_by_account": [],
         "pct_unknown": 1,
         "minutes_per_run": 150,
         "later_fixes": 0
@@ -2066,6 +2132,13 @@
         "cost": 0.7929999999999999,
         "fable_pct": 0.02,
         "all_pct": 0.07,
+        "pct_by_account": [
+          {
+            "account": "4b1d9e0c7a2f5e81",
+            "fable_pct": 0.02,
+            "all_pct": 0.07
+          }
+        ],
         "pct_unknown": 0,
         "minutes_per_run": 45,
         "later_fixes": 0
@@ -2090,6 +2163,13 @@
         "cost": 13.795,
         "fable_pct": 0.74,
         "all_pct": 1.15,
+        "pct_by_account": [
+          {
+            "account": "4b1d9e0c7a2f5e81",
+            "fable_pct": 0.74,
+            "all_pct": 1.15
+          }
+        ],
         "pct_unknown": 1,
         "minutes_per_run": 270,
         "later_fixes": 0

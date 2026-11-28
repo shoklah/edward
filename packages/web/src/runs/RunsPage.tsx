@@ -147,7 +147,7 @@ export function RunsPage({ switcher }: { switcher?: ReactNode }) {
       </div>
       {runs.isPending && <State>Loading the runs…</State>}
       {runs.isError && <State error>Couldn't load the runs.</State>}
-      {runs.data && <RunsTable runs={runs.data.runs} />}
+      {runs.data && <RunsTable runs={runs.data.runs} accounts={runs.data} />}
       {runs.data && runs.data.hidden > 0 && <Line>{hiddenLabel(runs.data.hidden, 'run')}</Line>}
     </div>
   );

@@ -1,9 +1,9 @@
 import type { SessionRow, SessionsResponse } from '@cwd/shared';
-import { fullRun, smallRun } from './runs.ts';
+import { fullRun, JUNIPER, KESTREL, NO_ACCOUNT, smallRun, TWO_ACCOUNTS } from './runs.ts';
 
 // Invented answers of GET /api/sessions for the Sessions page's stories.
 
-export const sessionsEmpty: SessionsResponse = { sessions: [], hidden: 0, goalOptions: [] };
+export const sessionsEmpty: SessionsResponse = { accounts: [], named: false, sessions: [], hidden: 0, goalOptions: [] };
 
 /** A session whose transcript holds two runs, with a /grill-me whose skill never loaded. */
 export const twoRunSession: SessionRow = {
@@ -16,8 +16,7 @@ export const twoRunSession: SessionRow = {
   end: '2026-11-10T11:47:00Z',
   minutes: 160,
   models: [{ model: 'claude-opus-5-5', effort: 'medium' }],
-  allPct: 0.08,
-  fablePct: 0,
+  pcts: [{ account: null, all: 0.08, fable: 0 }],
   startup: true,
   warnings: 1,
   change: fullRun.change,
@@ -47,8 +46,7 @@ export const otherSession: SessionRow = {
   end: '2026-11-08T18:14:00Z',
   minutes: 12,
   models: [{ model: 'claude-sonnet-5-5', effort: 'high' }],
-  allPct: 0.01,
-  fablePct: 0,
+  pcts: [{ account: null, all: 0.01, fable: 0 }],
   startup: false,
   warnings: 1,
   change: null,
@@ -68,8 +66,7 @@ export const quietSession: SessionRow = {
   end: '2026-11-06T12:35:00Z',
   minutes: 65,
   models: [{ model: 'claude-opus-5-5', effort: 'high' }],
-  allPct: 0.19,
-  fablePct: 0.11,
+  pcts: [{ account: null, all: 0.19, fable: 0.11 }],
   startup: true,
   warnings: 0,
   change: null,
@@ -91,8 +88,7 @@ export const longSession: SessionRow = {
   end: '2026-11-06T09:31:00Z',
   minutes: 4997,
   models: [{ model: 'claude-opus-5-5', effort: 'medium' }],
-  allPct: null,
-  fablePct: null,
+  pcts: [{ account: null, all: null, fable: null }],
   startup: true,
   warnings: 0,
   change: null,
@@ -115,8 +111,7 @@ export const twoModelSession: SessionRow = {
     { model: 'claude-opus-5-5', effort: 'high' },
     { model: 'claude-sonnet-5-5', effort: null },
   ],
-  allPct: 0.03,
-  fablePct: 0.02,
+  pcts: [{ account: null, all: 0.03, fable: 0.02 }],
   startup: null,
   warnings: 0,
   change: null,
@@ -126,6 +121,7 @@ export const twoModelSession: SessionRow = {
 };
 
 export const sessionsFull: SessionsResponse = {
+  ...NO_ACCOUNT,
   sessions: [twoRunSession, otherSession, quietSession, longSession, twoModelSession],
   hidden: 0,
   goalOptions: [fullRun.goal!],
@@ -133,6 +129,7 @@ export const sessionsFull: SessionsResponse = {
 
 /** Showing mode on: no session ID, and two sessions in other projects left out. */
 export const sessionsHidden: SessionsResponse = {
+  ...NO_ACCOUNT,
   sessions: [
     {
       ...twoRunSession,
@@ -143,4 +140,14 @@ export const sessionsHidden: SessionsResponse = {
   ],
   hidden: 2,
   goalOptions: [],
+};
+
+/** Two accounts: the first session on Kestrel, the second on Juniper only. */
+export const sessionsTwoAccounts: SessionsResponse = {
+  ...sessionsFull,
+  ...TWO_ACCOUNTS,
+  sessions: [
+    { ...twoRunSession, pcts: [{ account: KESTREL, all: 0.3, fable: 0.2 }] },
+    { ...otherSession, pcts: [{ account: JUNIPER, all: 0.01, fable: null }] },
+  ],
 };

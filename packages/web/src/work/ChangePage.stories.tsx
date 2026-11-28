@@ -4,7 +4,7 @@ import { parseTime, type StatusResponse } from '@cwd/shared';
 import { formatDayTime } from '../lib/format.ts';
 import { mockApi } from '../test/mock-api.ts';
 import { cells, expectNoJoined, openedRow, visibleTerms, visibleValues } from '../test/table.ts';
-import { changeFull, changeSmall } from '../test/work.ts';
+import { changeFull, changeSmall, changeTwoAccounts } from '../test/work.ts';
 import { ChangePage } from './ChangePage.tsx';
 
 const meta = { component: ChangePage, args: { changeKey: changeFull.key } } satisfies Meta<typeof ChangePage>;
@@ -142,5 +142,26 @@ export const Small: Story = {
     const heads = within(runs).getAllByRole('columnheader').map((th) => th.textContent);
     await expect(heads).not.toContain('Project');
     await expect(heads).not.toContain('Path');
+  },
+};
+
+/** Two accounts: the header's usage facts per account, all models then Fable, none for Juniper's Fable (no limit). */
+export const TwoAccounts: Story = {
+  beforeEach: () => {
+    mockApi({ '/api/status': status, [CHANGE]: changeTwoAccounts });
+  },
+  play: async ({ canvas }) => {
+    await canvas.findByRole('heading', { name: changeTwoAccounts.title, level: 1 });
+    const header = canvas.getByRole('heading', { level: 1 }).parentElement!.querySelector('dl')!;
+    const terms = [...header.querySelectorAll('dt')].map((dt) => dt.textContent);
+    await expect(terms.slice(terms.indexOf('Runs') + 1, terms.indexOf('Spec'))).toEqual([
+      'Kestrel, all models',
+      'Kestrel, Fable',
+      'Juniper, all models',
+      'Not estimated',
+    ]);
+    await expect(fact(header, 'Kestrel, all models')).toHaveTextContent('3.2%');
+    await expect(fact(header, 'Kestrel, Fable')).toHaveTextContent('2.1%');
+    await expect(fact(header, 'Juniper, all models')).toHaveTextContent('1.7%');
   },
 };

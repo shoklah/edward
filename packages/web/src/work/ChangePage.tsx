@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
 import { cn } from 'cn';
-import type { ChangeResponse, Estimates } from '@cwd/shared';
+import type { AccountsView, ChangeResponse, Estimates } from '@cwd/shared';
 import { ApiError, useLiveQuery } from '../api.ts';
 import { GoalLink } from '../components/GoalLink.tsx';
 import { Unknown } from '../components/Num.tsx';
@@ -16,7 +16,7 @@ import {
   plural,
   projectLabel,
 } from '../lib/format.ts';
-import { RunsTable } from '../runs/RunsTable.tsx';
+import { RunsTable, usageFacts } from '../runs/RunsTable.tsx';
 import { SessionGraph } from './SessionGraph.tsx';
 import { SessionsByWork } from './SessionsByWork.tsx';
 
@@ -25,12 +25,11 @@ export function backdropUsage(value: number | null): ReactNode {
   return value === null ? <Unknown backdrop /> : formatUsagePercent(value);
 }
 
-/** A change's or goal's usage facts on the backdrop: its all-models and Fable sums, then the units it left out, left
- * out at 0. */
-export function estimateFacts(estimates: Estimates): [string, ReactNode][] {
+/** A change's or goal's usage facts on the backdrop: its sums per account of `accounts` (`usageFacts`), then the units
+ * it left out, left out at 0. */
+export function estimateFacts(estimates: Estimates, accounts: AccountsView): [string, ReactNode][] {
   return [
-    ['All-models usage', backdropUsage(estimates.all)],
-    ['Fable usage', backdropUsage(estimates.fable)],
+    ...usageFacts(accounts, estimates.byAccount, backdropUsage),
     ...(estimates.notEstimated > 0
       ? [['Not estimated', plural(estimates.notEstimated, 'unit')] as [string, ReactNode]]
       : []),
@@ -59,7 +58,7 @@ function Facts({ change }: { change: ChangeResponse }) {
     ['Last activity', time(change.lastActivity)],
     ['Sessions', formatWhole(change.sessionCount)],
     ['Runs', formatWhole(change.runCount)],
-    ...estimateFacts(change.estimates),
+    ...estimateFacts(change.estimates, change),
     ...(change.spec ? [['Spec', change.spec] as [string, ReactNode]] : []),
   ];
   return <Pairs inline="over" backdrop className="gap-x-10 gap-y-3" pairs={pairs} />;
@@ -95,10 +94,10 @@ export function ChangePage({ changeKey }: { changeKey: string }) {
       </div>
       <SessionGraph graph={data.graph} label="change" />
       <Section title="Runs">
-        <RunsTable runs={data.runs} of={{ project: data.otherCount > 0, path: data.runs.some((run) => run.path === 'plan') }} />
+        <RunsTable runs={data.runs} accounts={data} of={{ project: data.otherCount > 0, path: data.runs.some((run) => run.path === 'plan') }} />
       </Section>
       <Section title="Sessions">
-        <SessionsByWork sessions={data.sessions} change={false} />
+        <SessionsByWork sessions={data.sessions} accounts={data} change={false} />
       </Section>
     </div>
   );

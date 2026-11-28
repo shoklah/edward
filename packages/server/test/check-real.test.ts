@@ -231,6 +231,28 @@ describe('check:real', () => {
     expect(status).toBe(0);
   });
 
+  test('compares usage per week and account, naming a differing week by its date only', () => {
+    expect(checkReal(['cat', fixturePath('report-work')]).stdout).toContain('\nusage: 4 compared, 0 differ\n');
+    // Juniper's part of its one week, which the week's plain all_pct (null, two accounts) doesn't show.
+    const file = changed('report-work', (raw) => {
+      const week = raw.totals.weeks.find((w: { week: string }) => w.week === '2026-11-08');
+      week.pct_by_account.find((part: { account: string }) => part.account === raw.accounts[1].key).all_pct += 0.1;
+    });
+    const { stdout, stderr } = checkReal(['cat', file]);
+    expect(stdout).toContain('\nusage: 4 compared, 1 differ\n2026-11-08\n');
+    for (const label of ['Juniper', 'Kestrel']) expect(`${stdout}${stderr}`).not.toContain(label);
+  });
+
+  test("compares a week's parts per account, so two accounts' parts never balance each other", () => {
+    const file = changed('report-work', (raw) => {
+      const week = raw.totals.weeks.find((w: { week: string }) => w.week === '2026-11-08');
+      const [kestrel, juniper] = week.pct_by_account;
+      kestrel.all_pct += 0.1;
+      juniper.all_pct -= 0.1;
+    });
+    expect(checkReal(['cat', file]).stdout).toContain('\nusage: 4 compared, 1 differ\n2026-11-08\n');
+  });
+
   test("report-kits' totals agree with its runs", () => {
     const { stdout, status } = checkReal(['cat', fixturePath('report-kits')]);
     expect(stdout).toContain('\nreporter keys: 4 compared, 0 differ\n');
@@ -409,6 +431,18 @@ describe('check:real', () => {
     expect(checkReal(['cat', file]).stdout).toBe(
       `version: 1\nfields: none\nrun keys: 1 duplicates, 1 missing\nreporter keys: not in the export\nweeks: 4 compared, 2 differ\n2026-10-04\n2026-10-18\nusage: 4 compared, 2 differ\n2026-10-04\n2026-10-18\n${OLD_TOTALS}${WORK}showing: pass\n`,
     );
+  });
+
+  test("check:real doesn't compare a week's points", () => {
+    const report = fixture('report-full');
+    const week = report.totals.weeks.find((w: { week: string }) => w.week === '2026-11-01');
+    week.fable_points = (week.fable_points ?? 0) + 1;
+    week.all_points = (week.all_points ?? 0) + 1;
+    const dir = mkdtempSync(join(tmpdir(), 'cwd check real '));
+    dirs.push(dir);
+    const file = join(dir, 'report points.json');
+    writeFileSync(file, JSON.stringify(report));
+    expect(checkReal(['cat', file]).stdout).toContain('\nweeks: 4 compared, 0 differ\nusage: 4 compared, 0 differ\n');
   });
 
   test('check:real reports a differing week', () => {

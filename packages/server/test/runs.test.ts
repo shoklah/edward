@@ -8,6 +8,7 @@ import {
   projectRoot,
   type HomeResponse,
   type Relevance,
+  type RunEntry,
   type RunPageResponse,
   type RunsResponse,
 } from '@cwd/shared';
@@ -18,10 +19,10 @@ import { importReport } from '../src/db/import.ts';
 import { changeKey, goalKey, projectKey, runKey, sessionKey } from '../src/keys.ts';
 import { listUnits, setShowing } from '../src/db/read.ts';
 import { labelInputs, saveBatch } from '../src/db/labels.ts';
-import { runView, skillOutcomeLabel, storedBranches, storedSessionRoots } from '../src/views/runs.ts';
+import { accountsView, runView, skillOutcomeLabel, storedBranches, storedSessionRoots } from '../src/views/runs.ts';
 import { modelSums } from '../src/views/models.ts';
 import { runPageView } from '../src/views/run.ts';
-import { forbiddenStrings, leaks } from '../src/views/scope.ts';
+import { forbiddenStrings, leaks, scopeOf } from '../src/views/scope.ts';
 import { goalHomes, levels } from '../src/views/work.ts';
 
 const PORT = 4317;
@@ -614,6 +615,7 @@ describe("the run's surroundings", () => {
       scope: null,
       labels: new Map(),
       list: null,
+      accounts: [],
     });
     expect(view!.related.map((r) => r.key)).toEqual([keys[3], keys[0], keys[5], keys[1], keys[2]]);
   });
@@ -967,6 +969,56 @@ describe('titles, changes and goals', () => {
     const { forbidden: hidden, shown } = forbidden();
     expect(leaks(list, hidden, shown)).toEqual([]);
     expect(leaks(page, hidden, shown)).toEqual([]);
+  });
+});
+
+describe('accounts', () => {
+  const kestrel = { key: 'a1', label: 'Kestrel', plan: 'Max', fable_limit: true };
+  const juniper = { key: 'a2', label: 'Juniper', plan: 'Pro', fable_limit: false };
+
+  // Stored units whose estimates are on these accounts, one each.
+  const units = (keys: (string | null)[]) =>
+    keys.map((account) => ({ merged: { pct_by_account: [{ account, all_pct: 1, fable_pct: null }] } as RunEntry }));
+
+  test('accountsView is named only with two or more accounts', () => {
+    expect(accountsView([kestrel], units(['a1']), ['a1'], null).named).toBe(false);
+    expect(accountsView([kestrel, juniper], units(['a1']), ['a1'], null).named).toBe(true);
+    expect(accountsView([kestrel], units(['a1', null]), ['a1'], null).named).toBe(true);
+    expect(accountsView([], units([null, null]), [null], null).named).toBe(false);
+  });
+
+  test("accountsView names the shown keys, masked with a scope", () => {
+    expect(accountsView([kestrel, juniper], units(['a1', 'a2']), ['a2'], null).accounts).toEqual([
+      { key: 'a2', label: 'Juniper', fableLimit: false },
+    ]);
+    const scope = scopeOf([], new Map(), {}, [])!;
+    expect(accountsView([kestrel, juniper], units(['a1', 'a2']), ['a2', 'a1'], scope).accounts.map((a) => a.label)).toEqual([
+      'Account 1',
+      'Account 2',
+    ]);
+  });
+
+  test("an older export's runs each read as the null account, unnamed", async () => {
+    db.$client.close();
+    db = dbWith('report-v7');
+    const body = await runs('?weeks=52');
+    expect(body.runs.length).toBeGreaterThan(0);
+    const entries = fixture('report-v7').runs;
+    for (const row of body.runs) {
+      const entry = entries.find((run: { key?: string }) => runKey(run as never) === row.key);
+      expect(row.pcts).toEqual([{ account: null, all: entry.all_pct ?? null, fable: entry.fable_pct ?? null }]);
+    }
+    expect(body.named).toBe(false);
+    expect(body.accounts).toEqual([{ key: null, label: 'No account', fableLimit: null }]);
+  });
+
+  test('a two-account export names its accounts on the run page', async () => {
+    db.$client.close();
+    db = dbWith('report-work');
+    const page = await run('97d6367dec7d9739');
+    expect(page.facts.pcts.map((p) => p.account)).toEqual(['4b1d9e0c7a2f5e81', '9c3e6a1f0b7d2c44']);
+    expect(page.named).toBe(true);
+    expect(page.accounts.map((a) => a.label)).toEqual(['Kestrel', 'Juniper']);
   });
 });
 

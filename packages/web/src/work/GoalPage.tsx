@@ -23,7 +23,7 @@ function Facts({ goal }: { goal: GoalResponse }) {
     ['Runs', formatWhole(goal.runCount)],
     ['Sessions', formatWhole(goal.sessionCount)],
     ['Findings', goal.findings === null ? <Unknown backdrop /> : formatWhole(goal.findings)],
-    ...estimateFacts(goal.estimates),
+    ...estimateFacts(goal.estimates, goal),
   ];
   return <Pairs inline="over" backdrop className="gap-x-10 gap-y-3" pairs={pairs} />;
 }
@@ -58,10 +58,10 @@ export function GoalPage({ goalKey }: { goalKey: string }) {
       </div>
       <SessionGraph graph={data.graph} label="goal" />
       <Section title="Changes">
-        <ChangesTable rows={data.changes} project={data.projects.length > 1} label="Changes table" />
+        <ChangesTable rows={data.changes} accounts={data} project={data.projects.length > 1} label="Changes table" />
       </Section>
       <Section title="Sessions">
-        <SessionsByWork sessions={data.sessions} change />
+        <SessionsByWork sessions={data.sessions} accounts={data} change />
       </Section>
     </div>
   );

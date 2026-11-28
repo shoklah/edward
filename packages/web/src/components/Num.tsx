@@ -142,6 +142,38 @@ export function Lines({
   ));
 }
 
+/**
+ * `Lines`' form for a plain in-panel table (Home's "This week", Weeks' Usage estimates): an item's rows, one per line
+ * (at least one), its name a row header (`scope="row"`, as `Lines`') spanning them; `line(i)` gives a line's cells.
+ * `className` restyles the name's cell, to its table's cell padding.
+ */
+export function PlainLines({
+  name,
+  lines,
+  line,
+  className,
+}: {
+  name: ReactNode;
+  lines: number;
+  line: (i: number) => ReactNode;
+  className?: string;
+}) {
+  return Array.from({ length: lines }, (_, i) => (
+    <tr key={i}>
+      {i === 0 && (
+        <th
+          scope="row"
+          rowSpan={lines}
+          className={cn('py-0.5 pr-3 text-left align-top font-normal whitespace-nowrap', className)}
+        >
+          {name}
+        </th>
+      )}
+      {line(i)}
+    </tr>
+  ));
+}
+
 /** One side of a line: a model, its effort and how many ran so; past the list's end an empty cell, or `none` on the
  * first line of an empty list. */
 export function PairCells({ pairs, line, unset, none }: { pairs: Pair[]; line: number; unset: string; none: string }) {

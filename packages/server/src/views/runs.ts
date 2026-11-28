@@ -1,4 +1,5 @@
 import {
+  accountNames,
   contextFacts,
   isKitStep,
   modelsCost,
@@ -8,10 +9,13 @@ import {
   runFacts,
   sessionRootOf,
   toolCharacters,
+  unitPcts,
   weekOf,
   weekStart,
+  type AccountsView,
   type Finding,
   type FindingRow,
+  type ReportAccount,
   type RunEntry,
   type RunFacts,
   type RunResponse,
@@ -96,6 +100,22 @@ export function storedSessionRoots(sessions: StoredUnit<SessionEntry>[]): string
 export function storedFacts(unit: StoredUnit<RunEntry>, names: Map<string, string>): RunFacts {
   const root = rootOf(unit);
   return { ...runFacts(unit.merged), key: unit.key, projectKey: projectKey(root), project: names.get(root) ?? '' };
+}
+
+/** A response's accounts: accountNames of the keys it shows, masked with a scope; and `named` when the stored list and
+ * the account keys of every stored unit's estimates (unitPcts, an older unit's null) hold two or more distinct
+ * accounts. */
+export function accountsView(
+  listed: ReportAccount[],
+  stored: { merged: RunEntry | SessionEntry }[],
+  shownKeys: Iterable<string | null>,
+  scope: Scope | null,
+): AccountsView {
+  const keys = new Set([
+    ...listed.map((account) => account.key),
+    ...stored.flatMap((unit) => unitPcts(unit.merged).map((part) => part.account)),
+  ]);
+  return { accounts: accountNames(listed, shownKeys, scope !== null), named: keys.size >= 2 };
 }
 
 /**
@@ -246,9 +266,10 @@ export function runsList(
   query: RunsQuery,
   now: Date,
   scope: Scope | null,
+  accounts: ReportAccount[],
 ): RunsResponse {
   const names = storedNames(runs);
-  const work = levels(runs, sessions);
+  const work = levels(runs, sessions, accounts);
   const all = runs.map((run) => storedFacts(run, names));
   const rows = all.flatMap((row) => showFacts(scope, row) ?? []);
   const inPeriod = period(query, now, scope).matches;
@@ -258,6 +279,12 @@ export function runsList(
     inPeriod(row) && (!query.warnings || warned.has(row.key)) && inGoal(work, scope, row.key, query.goal);
   const shown = rows.filter(matches);
   return {
+    ...accountsView(
+      accounts,
+      [...runs, ...sessions],
+      shown.flatMap((row) => row.pcts.map((part) => part.account)),
+      scope,
+    ),
     runs: shown
       .sort((a, b) => finishTime(b) - finishTime(a))
       .map((row) => ({ ...row, change: runChange(work, scope, row.key), goal: listedGoal(work, scope, row.key) })),
