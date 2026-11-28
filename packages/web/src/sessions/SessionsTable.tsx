@@ -1,11 +1,12 @@
+import { useMemo } from 'react';
 import { cn } from 'cn';
-import { parseTime, type SessionRow } from '@cwd/shared';
+import { parseTime, type AccountsView, type SessionRow } from '@cwd/shared';
 import { DataList, type ListColumn, type ListFact } from '../components/DataList.tsx';
 import { Num, Text, Unknown } from '../components/Num.tsx';
 import { ColumnHead, ScrollTable } from '../components/Panel.tsx';
 import { RunLink } from '../components/RunLink.tsx';
 import { SessionChip } from '../components/SessionChip.tsx';
-import { CHANGE_FACTS, FABLE_FACT, usageColumn } from '../runs/RunsTable.tsx';
+import { CHANGE_FACTS, fableFacts, usageColumns } from '../runs/RunsTable.tsx';
 import { Time } from '../layout/StatusBanner.tsx';
 import {
   UNNAMED,
@@ -87,7 +88,8 @@ function Timeline({ session, name }: { session: SessionRow; name: string }) {
 const count = (s: SessionRow, kind: string) => new Set(s.timeline.filter((t) => t.kind === kind).map((t) => t.name)).size;
 const neverLoaded = (s: SessionRow) => new Set(s.timeline.filter((t) => t.neverLoaded).map((t) => t.name)).size;
 
-const COLUMNS: ListColumn<SessionRow>[] = [
+/** The Sessions list's columns, one usage column per account of `accounts`. */
+const columnsOf = (accounts: AccountsView): ListColumn<SessionRow>[] => [
   {
     id: 'session',
     header: 'Session',
@@ -107,7 +109,7 @@ const COLUMNS: ListColumn<SessionRow>[] = [
     cell: (s) => <Time iso={s.start} />,
   },
   { id: 'length', header: 'Length', num: true, value: (s) => s.minutes, cell: (s) => <Num value={s.minutes} format={formatLength} /> },
-  usageColumn((s) => s.allPct),
+  ...usageColumns(accounts, (s: SessionRow) => s.pcts),
   {
     id: 'warnings',
     header: 'Warnings',
@@ -134,8 +136,8 @@ export const MODEL_FACT: ListFact<Pick<SessionRow, 'models'>> = [
         )),
 ];
 
-const FACTS: ListFact<SessionRow>[] = [
-  FABLE_FACT,
+const factsOf = (accounts: AccountsView): ListFact<SessionRow>[] => [
+  ...fableFacts(accounts, (s: SessionRow) => s.pcts),
   ...CHANGE_FACTS,
   ['ID', (s) => (s.sessionId === null ? null : <SessionChip id={s.sessionId} />)],
   MODEL_FACT,
@@ -165,15 +167,26 @@ const FACTS: ListFact<SessionRow>[] = [
 ];
 
 /** The Sessions list: a row per session, newest start first as the API gives them; a row's title opens its facts, then
- * its timeline, and with `open` every row starts open. */
-export function SessionsTable({ sessions, open = false }: { sessions: SessionRow[]; open?: boolean }) {
+ * its timeline, and with `open` every row starts open; its usage columns and Fable facts follow `accounts`, the
+ * response's. */
+export function SessionsTable({
+  sessions,
+  accounts,
+  open = false,
+}: {
+  sessions: SessionRow[];
+  accounts: AccountsView;
+  open?: boolean;
+}) {
+  const columns = useMemo(() => columnsOf(accounts), [accounts]);
+  const facts = useMemo(() => factsOf(accounts), [accounts]);
   return (
     <DataList
       rows={sessions}
       rowKey={(s) => s.key}
       name={(s) => sessionName(s.title)}
-      columns={COLUMNS}
-      facts={FACTS}
+      columns={columns}
+      facts={facts}
       extra={(s) => <Timeline session={s} name={sessionName(s.title)} />}
       label="Sessions"
       open={open}

@@ -1,5 +1,5 @@
 import type { ChangeResponse, ChangeRow, GoalResponse, GoalSection, RunFacts, SessionGraphData, WorkResponse, WorkSessionRow } from '@cwd/shared';
-import { HTML_TEXT, NO_ACCOUNT } from './runs.ts';
+import { HTML_TEXT, JUNIPER, KESTREL, NO_ACCOUNT, TWO_ACCOUNTS } from './runs.ts';
 
 // Invented answers of GET /api/work for the Work page's stories.
 
@@ -396,6 +396,30 @@ export const changeFull: ChangeResponse = {
   graph: syncGraph,
   runs: [...syncRuns, plannedRun],
   sessions: syncSessions,
+};
+
+/** Two accounts: changes and sessions on Kestrel, on Juniper or on both; a change with no known usage on neither. */
+export const twoAccountChanges: ChangeRow[] = [
+  {
+    ...syncChange,
+    estimates: {
+      ...syncChange.estimates,
+      byAccount: [
+        { account: KESTREL, all: 3.2, fable: 2.1 },
+        { account: JUNIPER, all: 1.7, fable: null },
+      ],
+    },
+  },
+  { ...markupChange, estimates: { ...markupChange.estimates, byAccount: [{ account: JUNIPER, all: 0.22, fable: null }] } },
+  designChange,
+];
+export const changeTwoAccounts: ChangeResponse = {
+  ...changeFull,
+  ...TWO_ACCOUNTS,
+  sessions: [
+    { ...syncSessions[0], pcts: [{ account: KESTREL, all: 0.48, fable: 0.31 }] },
+    { ...syncSessions[1], pcts: [{ account: JUNIPER, all: 0.26, fable: null }] },
+  ],
 };
 
 /** A change of one project and one run with no spec, no goal and no known usage: no Project, Other projects, Path

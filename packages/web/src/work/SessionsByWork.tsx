@@ -1,11 +1,12 @@
-import { parseTime, type WorkSessionRow } from '@cwd/shared';
+import { useMemo } from 'react';
+import { parseTime, type AccountsView, type WorkSessionRow } from '@cwd/shared';
 import { DataList, type ListColumn, type ListFact } from '../components/DataList.tsx';
 import { Num, Unknown } from '../components/Num.tsx';
 import { RunLink } from '../components/RunLink.tsx';
 import { SessionLink } from '../components/SessionLink.tsx';
 import { Time } from '../layout/StatusBanner.tsx';
 import { STAGE_LABELS, formatLength, sessionName } from '../lib/format.ts';
-import { CHANGE_FACT, FABLE_FACT, usageColumn } from '../runs/RunsTable.tsx';
+import { CHANGE_FACT, fableFacts, usageColumns } from '../runs/RunsTable.tsx';
 import { ALIGNED } from './ChangesTable.tsx';
 import { MODEL_FACT } from '../sessions/SessionsTable.tsx';
 
@@ -16,7 +17,8 @@ function StartedBy({ by }: { by: WorkSessionRow['startedBy'] }) {
   return <>{by.key === null ? 'Another session' : sessionName(by.title)}</>;
 }
 
-const COLUMNS: ListColumn<WorkSessionRow>[] = [
+/** A change's or goal's sessions' columns, one usage column per account of `accounts`. */
+const columnsOf = (accounts: AccountsView): ListColumn<WorkSessionRow>[] => [
   {
     id: 'session',
     header: 'Session',
@@ -35,7 +37,7 @@ const COLUMNS: ListColumn<WorkSessionRow>[] = [
     cell: (s) => <Time iso={s.start} />,
   },
   { id: 'length', header: 'Length', num: true, width: ALIGNED.count, value: (s) => s.minutes, cell: (s) => <Num value={s.minutes} format={formatLength} /> },
-  usageColumn((s) => s.allPct),
+  ...usageColumns(accounts, (s: WorkSessionRow) => s.pcts),
 ];
 
 /** Who started it, its models and its held run, after its Fable usage (and, on a goal's page, its change). */
@@ -44,21 +46,35 @@ const SESSION_FACTS: ListFact<WorkSessionRow>[] = [
   MODEL_FACT,
   ['Run', (s) => (s.run ? <RunLink runKey={s.run.key} branch={s.run.branch} title={s.run.title} /> : null)],
 ];
-const FACTS: ListFact<WorkSessionRow>[] = [FABLE_FACT, ...SESSION_FACTS];
-/** On a goal's page, its change after its Fable usage, linking to the change's page, as the Runs and Sessions lists show it. */
-const GOAL_FACTS: ListFact<WorkSessionRow>[] = [FABLE_FACT, CHANGE_FACT, ...SESSION_FACTS];
+/** Its Fable usage first, then (with `change`, on a goal's page) its change, linking to the change's page, as the Runs and
+ * Sessions lists show it. */
+const factsOf = (accounts: AccountsView, change: boolean): ListFact<WorkSessionRow>[] => [
+  ...fableFacts(accounts, (s: WorkSessionRow) => s.pcts),
+  ...(change ? [CHANGE_FACT] : []),
+  ...SESSION_FACTS,
+];
 
 /** A change's or goal's Sessions list, as the API orders them: each title linking to the session in the Sessions
  * view, its step, start, length and all-models usage, a row opening to its Fable usage, (with `change`) its change, its
- * starter, models and held run. */
-export function SessionsByWork({ sessions, change }: { sessions: WorkSessionRow[]; change: boolean }) {
+ * starter, models and held run; its usage columns and Fable facts follow `accounts`, the response's. */
+export function SessionsByWork({
+  sessions,
+  accounts,
+  change,
+}: {
+  sessions: WorkSessionRow[];
+  accounts: AccountsView;
+  change: boolean;
+}) {
+  const columns = useMemo(() => columnsOf(accounts), [accounts]);
+  const facts = useMemo(() => factsOf(accounts, change), [accounts, change]);
   return (
     <DataList
       rows={sessions}
       rowKey={(s) => s.key}
       name={(s) => sessionName(s.title)}
-      columns={COLUMNS}
-      facts={change ? GOAL_FACTS : FACTS}
+      columns={columns}
+      facts={facts}
       label="Sessions table"
       empty="No sessions here yet. A session shows here once its transcript is imported."
     />

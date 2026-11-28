@@ -83,7 +83,7 @@ export const HasWarnings: Story = {
       '/api/status': status,
       [PROJECTS]: runsFull,
       '/api/sessions?weeks=4': sessionsFull,
-      '/api/sessions?weeks=4&warnings=1': { sessions: [twoRunSession, otherSession], hidden: 0 },
+      '/api/sessions?weeks=4&warnings=1': { ...sessionsFull, sessions: [twoRunSession, otherSession] },
     });
   },
   play: async ({ canvas, userEvent }) => {

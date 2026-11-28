@@ -2,12 +2,12 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
 import { parseTime } from '@cwd/shared';
 import { formatDayTime } from '../lib/format.ts';
-import { HTML_TEXT } from '../test/runs.ts';
+import { HTML_TEXT, NO_ACCOUNT, TWO_ACCOUNTS } from '../test/runs.ts';
 import { cells, expectNoJoined, openedRow, visibleTerms, visibleValues, width } from '../test/table.ts';
-import { designChange, markupChange, syncChange } from '../test/work.ts';
+import { designChange, markupChange, syncChange, twoAccountChanges } from '../test/work.ts';
 import { ChangesTable } from './ChangesTable.tsx';
 
-const meta = { component: ChangesTable, args: { label: 'Offline sync table', rows: [], project: true } } satisfies Meta<
+const meta = { component: ChangesTable, args: { label: 'Offline sync table', rows: [], project: true, accounts: NO_ACCOUNT } } satisfies Meta<
   typeof ChangesTable
 >;
 export default meta;
@@ -74,6 +74,39 @@ export const Full: Story = {
     const markupOpened = openedRow(markupToggle);
     await expect(visibleTerms(markupOpened)).toEqual(['Fable (%)', 'Runs', 'Sessions']);
     await expect(visibleValues(markupOpened)).toEqual(['0.0', '1', '1']);
+  },
+};
+
+/** Two accounts: one usage column per account, named by its label, a change's cell the dash under an account it
+ * didn't use; an opened row's Fable fact names its account, and an account with no Fable limit has none. */
+export const TwoAccounts: Story = {
+  args: { rows: twoAccountChanges, accounts: TWO_ACCOUNTS },
+  decorators: [width(1000)],
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const [head, sync, markup, design] = canvas.getAllByRole('row');
+    await expect(within(head).getAllByRole('columnheader').map((th) => th.textContent).slice(6)).toEqual(['Kestrel (%)', 'Juniper (%)']);
+    await expect(cells(sync).slice(6)).toEqual(['3.2', '1.7']);
+    await expect(cells(markup).slice(6)).toEqual(['–not known', '0.2']);
+    await expect(cells(design).slice(6)).toEqual(['–not known', '–not known']);
+    await expectNoJoined(canvasElement);
+
+    const toggle = canvas.getByRole('button', { name: `Details of ${syncChange.title}` });
+    await userEvent.click(toggle);
+    await expect(visibleTerms(openedRow(toggle))).toEqual(['Fable, Kestrel (%)', 'Not estimated', 'Runs', 'Sessions']);
+    await expect(visibleValues(openedRow(toggle))[0]).toBe('2.1');
+  },
+};
+
+/** Two accounts, narrow: under 768 px both account columns fold into the opened row, before its Fable fact. */
+export const TwoAccountsNarrow: Story = {
+  args: { rows: twoAccountChanges, accounts: TWO_ACCOUNTS },
+  decorators: [width(375)],
+  play: async ({ canvas, userEvent }) => {
+    const head = canvas.getAllByRole('row')[0];
+    for (const name of ['Kestrel (%)', 'Juniper (%)']) await expect(within(head).getByText(name).closest('th')).not.toBeVisible();
+    const toggle = canvas.getByRole('button', { name: `Details of ${syncChange.title}` });
+    await userEvent.click(toggle);
+    await expect(visibleTerms(openedRow(toggle)).slice(3, 6)).toEqual(['Kestrel (%)', 'Juniper (%)', 'Fable, Kestrel (%)']);
   },
 };
 

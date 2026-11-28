@@ -2,12 +2,12 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
 import { parseTime } from '@cwd/shared';
 import { formatDayTime } from '../lib/format.ts';
-import { fullRun, smallRun } from '../test/runs.ts';
-import { otherSession, sessionsFull, twoRunSession } from '../test/sessions.ts';
+import { NO_ACCOUNT, fullRun, smallRun } from '../test/runs.ts';
+import { otherSession, sessionsFull, sessionsTwoAccounts, twoRunSession } from '../test/sessions.ts';
 import { expectNoJoined, visibleFact, visibleTerms, width, openedRow } from '../test/table.ts';
 import { SessionsTable } from './SessionsTable.tsx';
 
-const meta = { component: SessionsTable, decorators: [width(1000)] } satisfies Meta<typeof SessionsTable>;
+const meta = { component: SessionsTable, args: { accounts: NO_ACCOUNT }, decorators: [width(1000)] } satisfies Meta<typeof SessionsTable>;
 export default meta;
 type Story = StoryObj<typeof meta>;
 
@@ -160,6 +160,53 @@ export const Full: Story = {
     await expect([...visibleFact(twoOpened, 'Model').children].map((line) => line.textContent)).toEqual(['Opus 5.5', 'Sonnet 5.5']);
     await expect([...visibleFact(twoOpened, 'Effort').children].map((line) => line.textContent)).toEqual(['high', '–not known']);
     await expect(visibleTerms(twoOpened)).not.toContain('Startup');
+  },
+};
+
+/** Two accounts: one usage column per account, named by its label, a session's cell the dash under an account it
+ * didn't use; an opened row's Fable fact names its account, and an account with no Fable limit has none. */
+export const TwoAccounts: Story = {
+  args: { sessions: sessionsTwoAccounts.sessions, accounts: sessionsTwoAccounts },
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    await expect(canvas.getAllByRole('columnheader').map((th) => th.textContent)).toEqual([
+      'Session',
+      'Project',
+      'Started',
+      'Length',
+      'Kestrel (%)',
+      'Juniper (%)',
+      'Warnings',
+    ]);
+    const [kestrel, juniper] = cells(canvas.getByRole('table'));
+    await expect(kestrel.slice(4, 6)).toEqual(['0.3', '–not known']);
+    await expect(juniper.slice(4, 6)).toEqual(['–not known', '<0.1']);
+    await expectNoJoined(canvasElement);
+
+    const toggle = canvas.getByRole('button', { name: 'Plan the search index' });
+    await userEvent.click(toggle);
+    const terms = visibleTerms(openedRow(toggle));
+    await expect(terms[0]).toBe('Fable, Kestrel (%)');
+    await expect(visibleFact(openedRow(toggle), 'Fable, Kestrel (%)')).toHaveTextContent('0.2');
+    await expect(terms).not.toContain('Fable, Juniper (%)');
+    await expect(terms).not.toContain('Fable (%)');
+  },
+};
+
+/** Two accounts, narrow: under 768 px both account columns fold into the opened row, before its Fable fact. */
+export const TwoAccountsNarrow: Story = {
+  args: { sessions: sessionsTwoAccounts.sessions, accounts: sessionsTwoAccounts },
+  decorators: [width(375)],
+  play: async ({ canvas, userEvent }) => {
+    for (const name of ['Kestrel (%)', 'Juniper (%)']) await expect(canvas.getByText(name).closest('th')).not.toBeVisible();
+    const toggle = canvas.getByRole('button', { name: 'Plan the search index' });
+    await userEvent.click(toggle);
+    await expect(visibleTerms(openedRow(toggle)).slice(0, 5)).toEqual([
+      'Project',
+      'Started',
+      'Kestrel (%)',
+      'Juniper (%)',
+      'Fable, Kestrel (%)',
+    ]);
   },
 };
 

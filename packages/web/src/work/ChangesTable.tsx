@@ -1,11 +1,11 @@
 import { useMemo } from 'react';
-import { parseTime, type ChangeRow } from '@cwd/shared';
+import { parseTime, type AccountsView, type ChangeRow } from '@cwd/shared';
 import { ChangeLink } from '../components/ChangeLink.tsx';
 import { DataList, type ListColumn, type ListFact } from '../components/DataList.tsx';
 import { Num, Unknown } from '../components/Num.tsx';
 import { Term } from '../components/Panel.tsx';
 import { Time } from '../layout/StatusBanner.tsx';
-import { fableFact, usageColumn } from '../runs/RunsTable.tsx';
+import { fableFacts, usageColumns } from '../runs/RunsTable.tsx';
 import {
   STAGE_LABELS,
   otherCountLabel,
@@ -19,7 +19,8 @@ import {
  * Changes (Project too, its cell wrapping a longer name and its "+N"). */
 export const ALIGNED = { project: 'min-w-36', stage: 'min-w-29', time: 'min-w-28', count: 'min-w-22' };
 
-const COLUMNS: ListColumn<ChangeRow>[] = [
+/** The Changes list's columns, one usage column per account of `accounts`. */
+const columnsOf = (accounts: AccountsView): ListColumn<ChangeRow>[] => [
   {
     id: 'change',
     header: 'Change',
@@ -57,11 +58,11 @@ const COLUMNS: ListColumn<ChangeRow>[] = [
     cell: (c) => (c.lastActivity ? <Time iso={c.lastActivity} /> : <Unknown />),
   },
   { id: 'findings', header: 'Findings', num: true, width: ALIGNED.count, value: (c) => c.findings, cell: (c) => <Num value={c.findings} /> },
-  usageColumn((c) => c.estimates.all),
+  ...usageColumns(accounts, (c: ChangeRow) => c.estimates.byAccount),
 ];
 
-const FACTS: ListFact<ChangeRow>[] = [
-  fableFact((c) => c.estimates.fable),
+const factsOf = (accounts: AccountsView): ListFact<ChangeRow>[] => [
+  ...fableFacts(accounts, (c: ChangeRow) => c.estimates.byAccount),
   ['Not estimated', (c) => (c.estimates.notEstimated === 0 ? null : <Num value={c.estimates.notEstimated} />)],
   ['Runs', (c) => <Num value={c.runs} />],
   ['Sessions', (c) => <Num value={c.sessions} />],
@@ -70,16 +71,30 @@ const FACTS: ListFact<ChangeRow>[] = [
 /** A list of changes, as the API orders them, in a region named `label`: each title linking to its change's page, then
  * (with `project`) its home project with "+N" for its other projects, its path, stage, last activity, findings and
  * all-models usage, a row opening to its Fable usage, the units not estimated (left out at 0), its runs and sessions;
- * every number a whole change's. */
-export function ChangesTable({ rows, project, label }: { rows: ChangeRow[]; project: boolean; label: string }) {
-  const columns = useMemo(() => (project ? COLUMNS : COLUMNS.filter((c) => c.id !== 'project')), [project]);
+ * every number a whole change's; its usage columns and Fable facts follow `accounts`, the response's. */
+export function ChangesTable({
+  rows,
+  accounts,
+  project,
+  label,
+}: {
+  rows: ChangeRow[];
+  accounts: AccountsView;
+  project: boolean;
+  label: string;
+}) {
+  const columns = useMemo(
+    () => columnsOf(accounts).filter((c) => project || c.id !== 'project'),
+    [accounts, project],
+  );
+  const facts = useMemo(() => factsOf(accounts), [accounts]);
   return (
     <DataList
       rows={rows}
       rowKey={(c) => c.key}
       name={(c) => c.title || 'no branch'}
       columns={columns}
-      facts={FACTS}
+      facts={facts}
       label={label}
       empty="No changes in this period."
     />
