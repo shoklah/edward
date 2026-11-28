@@ -31,7 +31,7 @@ export const emptyWeek: WeekNumbers = {
   runs: { small: 0, full: 0, plan: 0 },
   findings: { total: 0, actedOn: 0, notActedOn: 0, open: 0 },
   estimates: { all: null, fable: null, byAccount: [], notEstimated: 0 },
-  perRun: { all: null, fable: null },
+  perRun: [],
   warnings: 0,
   newWarnings: 0,
 };
@@ -91,7 +91,7 @@ export const fullHome: HomeResponse = {
     runs: { small: 3, full: 2, plan: 1 },
     findings: { total: 19, actedOn: 13, notActedOn: 5, open: 1 },
     estimates: { all: 3.4, fable: 2.1, byAccount: [{ account: null, all: 3.4, fable: 2.1 }], notEstimated: 1 },
-    perRun: { all: 0.48, fable: 0.31 },
+    perRun: [{ account: null, all: 0.48, fable: 0.31 }],
     warnings: 12,
     newWarnings: 3,
   },
@@ -99,7 +99,7 @@ export const fullHome: HomeResponse = {
     runs: { small: 4, full: 3, plan: 1 },
     findings: { total: 15, actedOn: 12, notActedOn: 3, open: 0 },
     estimates: { all: 4.2, fable: 2.6, byAccount: [{ account: null, all: 4.2, fable: 2.6 }], notEstimated: 0 },
-    perRun: { all: 0.46, fable: 0.29 },
+    perRun: [{ account: null, all: 0.46, fable: 0.29 }],
     warnings: 9,
     newWarnings: 0,
   },
@@ -198,7 +198,9 @@ export const fullHome: HomeResponse = {
 };
 
 export const emptyHome: HomeResponse = {
-  ...NO_ACCOUNT,
+  // Nothing is estimated, so the response names no account.
+  accounts: [],
+  named: false,
   thisWeek: emptyWeek,
   lastWeek: emptyWeek,
   diagram: {
@@ -232,10 +234,58 @@ export const warnedDiagram: HomeResponse['diagram'] = {
   ],
 };
 
-/** Two accounts: the finished run on both, Juniper with no Fable limit. */
+/** Two accounts: the finished run on both, Juniper with no Fable limit, so it has no Fable value; Juniper started in
+ * the last two charted weeks. */
 export const homeTwoAccounts: HomeResponse = {
   ...fullHome,
   ...TWO_ACCOUNTS,
+  thisWeek: {
+    ...fullHome.thisWeek,
+    estimates: {
+      all: null,
+      fable: null,
+      byAccount: [
+        { account: KESTREL, all: 1.6, fable: 1.2 },
+        { account: JUNIPER, all: 1.3, fable: null },
+      ],
+      notEstimated: 1,
+    },
+    perRun: [
+      { account: KESTREL, all: 0.5, fable: 0.4 },
+      { account: JUNIPER, all: 0.4, fable: null },
+    ],
+  },
+  lastWeek: {
+    ...fullHome.lastWeek,
+    estimates: {
+      all: null,
+      fable: null,
+      byAccount: [
+        { account: KESTREL, all: 0.1, fable: 0.04 },
+        { account: JUNIPER, all: 0.1, fable: null },
+      ],
+      notEstimated: 0,
+    },
+    perRun: [
+      { account: KESTREL, all: 0.1, fable: 0.04 },
+      { account: JUNIPER, all: 0.2, fable: null },
+    ],
+  },
+  charts: {
+    ...fullHome.charts,
+    estimates: fullHome.charts.estimates.map((week, i) => {
+      const juniper = [0.1, 1.3][i - (WEEKS.length - 2)];
+      return {
+        all: null,
+        fable: null,
+        byAccount: [
+          ...week.byAccount.map((part) => ({ ...part, account: KESTREL })),
+          ...(juniper === undefined ? [] : [{ account: JUNIPER, all: juniper, fable: null }]),
+        ],
+        notEstimated: week.notEstimated,
+      };
+    }),
+  },
   feed: [
     {
       ...fullHome.feed[0],

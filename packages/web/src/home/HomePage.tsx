@@ -19,9 +19,9 @@ export function HomePage() {
         {home.isError && <State error>Can't load the home screen.</State>}
         {home.data && (
           <div className="flex min-w-0 flex-col gap-6">
-            <WeekTiles thisWeek={home.data.thisWeek} lastWeek={home.data.lastWeek} />
+            <WeekTiles thisWeek={home.data.thisWeek} lastWeek={home.data.lastWeek} accounts={home.data} />
             <WorkflowDiagram diagram={home.data.diagram} />
-            <WeeklyCharts charts={home.data.charts} coverageFrom={home.data.coverageFrom} />
+            <WeeklyCharts charts={home.data.charts} coverageFrom={home.data.coverageFrom} accounts={home.data} />
             <SkillsAndCommands usage={home.data.usage} />
           </div>
         )}

@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect } from 'storybook/test';
 import { Table, TableBody, TableCell, TableHeader, TableRow } from './ui/table.tsx';
-import { EmptyRow, GroupHead, Lines, Num, Text, Unknown } from './Num.tsx';
+import { EmptyRow, GroupHead, Lines, Num, PlainLines, Text, Unknown } from './Num.tsx';
 
 const meta = {
   component: Num,
@@ -141,5 +141,42 @@ export const ItemLines: Story = {
     await expect(canvas.getByText('whole')).toHaveClass('align-top');
     await expect(rows[0]).toHaveClass('border-b-0');
     await expect(rows[1]).not.toHaveClass('border-b-0');
+  },
+};
+
+/** An item's lines in a plain table: its name a row group header spanning them, each line its own row header and
+ * cells; with no lines, the `none` word across `span` columns. */
+export const PlainItemLines: Story = {
+  render: () => (
+    <table aria-label="Usage">
+      <tbody>
+        <PlainLines
+          name="Kestrel"
+          lines={2}
+          line={(i) => (
+            <>
+              <th scope="row">{['All models', 'Fable'][i]}</th>
+              <td>{[1.6, 1.2][i]}</td>
+            </>
+          )}
+          span={2}
+        />
+        <PlainLines name="Juniper" lines={0} line={() => null} none="No weeks" span={2} />
+      </tbody>
+    </table>
+  ),
+  play: async ({ canvasElement }) => {
+    const rows = [...canvasElement.querySelectorAll('tr')];
+    await expect(rows.map((row) => [...row.children].map((cell) => cell.textContent))).toEqual([
+      ['Kestrel', 'All models', '1.6'],
+      ['Fable', '1.2'],
+      ['Juniper', 'No weeks'],
+    ]);
+    const [kestrel, juniper] = canvasElement.querySelectorAll('th[scope="rowgroup"]');
+    await expect(kestrel).toHaveAttribute('rowspan', '2');
+    await expect(kestrel).toHaveClass('align-top');
+    await expect(juniper).toHaveAttribute('rowspan', '1');
+    await expect(rows[2].querySelector('td')).toHaveAttribute('colspan', '2');
+    await expect(rows[2].querySelector('td')).toHaveClass('text-muted-foreground');
   },
 };

@@ -488,19 +488,38 @@ describe('usage estimates', () => {
   });
 
   test("usage per run is the week's runs' known sum over the runs that have one", async () => {
-    // report-full's week has one account; report-work's, two, has none per run until it is shown per account.
-    const work = await home(dbWith(fixture('report-work')));
-    expect(work.thisWeek.perRun).toEqual({ all: null, fable: null });
     const raw = fixture('report-full');
     const body = await home(dbWith(raw));
     const runs = thisWeek(raw.runs, (r) => r.record?.date);
     const known = (key: 'all_pct' | 'fable_pct') => runs.filter((r) => r[key] != null);
     expect(known('all_pct').length).toBeLessThan(runs.length);
     const sum = (key: 'all_pct' | 'fable_pct') => known(key).reduce((n, r) => n + r[key], 0);
-    expect(body.thisWeek.perRun.all).toBeCloseTo(sum('all_pct') / known('all_pct').length, 10);
-    expect(body.thisWeek.perRun.fable).toBeCloseTo(sum('fable_pct') / known('fable_pct').length, 10);
+    expect(body.thisWeek.perRun).toHaveLength(1);
+    expect(body.thisWeek.perRun[0].account).toBe(raw.accounts[0].key);
+    expect(body.thisWeek.perRun[0].all).toBeCloseTo(sum('all_pct') / known('all_pct').length, 10);
+    expect(body.thisWeek.perRun[0].fable).toBeCloseTo(sum('fable_pct') / known('fable_pct').length, 10);
+  });
+
+  test("perRun sums each account over the week's runs with a known value on it", async () => {
+    const raw = fixture('report-work');
+    const body = await home(dbWith(raw));
+    const runs = thisWeek(raw.runs, (r) => r.record?.date);
+    // The week holds both accounts.
+    expect(body.thisWeek.perRun.map((part) => part.account)).toEqual(raw.accounts.map((a: any) => a.key));
+    for (const part of body.thisWeek.perRun) {
+      const on = runs.flatMap((r) => (r.pct_by_account ?? []).filter((p: any) => p.account === part.account));
+      const mean = (key: 'all_pct' | 'fable_pct') => {
+        const values = on.map((p: any) => p[key]).filter((v: any) => v != null);
+        return values.length === 0 ? null : values.reduce((n: number, v: number) => n + v, 0) / values.length;
+      };
+      expect(part.all).toBeCloseTo(mean('all_pct')!, 10);
+      if (mean('fable_pct') === null) expect(part.fable).toBeNull();
+      else expect(part.fable).toBeCloseTo(mean('fable_pct')!, 10);
+    }
+    // Juniper has no Fable limit, so no Fable value per run.
+    expect(body.thisWeek.perRun[1].fable).toBeNull();
     // A week with no known estimate has none per run.
-    expect(work.lastWeek.perRun).toEqual({ all: null, fable: null });
+    expect(body.lastWeek.perRun).toEqual([]);
   });
 
   test('a feed run carries its estimates per account, each account named in the response', async () => {

@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
-import { emptyHome, fullHome } from '../test/home.ts';
+import { emptyHome, fullHome, homeTwoAccounts } from '../test/home.ts';
 import { WeeklyCharts } from './WeeklyCharts.tsx';
 
 const meta = { component: WeeklyCharts } satisfies Meta<typeof WeeklyCharts>;
@@ -11,7 +11,7 @@ const NOTE = /show what was stored; the reporter can no longer read them/;
 
 /** Empty: twelve weeks of nothing, no coverage known, so no note. */
 export const Empty: Story = {
-  args: { charts: emptyHome.charts, coverageFrom: null },
+  args: { charts: emptyHome.charts, coverageFrom: null, accounts: emptyHome },
   play: async ({ canvas }) => {
     await expect(canvas.getByRole('heading', { name: 'Findings by week, by step' })).toBeVisible();
     await expect(canvas.getByRole('heading', { name: 'All-models usage by week (%)' })).toBeVisible();
@@ -30,7 +30,7 @@ export const Empty: Story = {
 
 /** Full: the reporter's coverage starts after the first charted week, so the page says so. */
 export const Full: Story = {
-  args: { charts: fullHome.charts, coverageFrom: fullHome.coverageFrom },
+  args: { charts: fullHome.charts, coverageFrom: fullHome.coverageFrom, accounts: fullHome },
   play: async ({ canvas, userEvent }) => {
     await expect(canvas.getByText(NOTE)).toHaveTextContent(
       'Weeks before Oct 5 show what was stored; the reporter can no longer read them.',
@@ -64,9 +64,55 @@ export const Full: Story = {
 
 /** Coverage from inside the first charted week: every charted week is the reporter's, so no note. */
 export const CoveredFromTheFirstWeek: Story = {
-  args: { charts: fullHome.charts, coverageFrom: '2026-08-25T10:00:00Z' },
+  args: { charts: fullHome.charts, coverageFrom: '2026-08-25T10:00:00Z', accounts: fullHome },
   play: async ({ canvas }) => {
     await expect(canvas.getByRole('heading', { name: 'All-models usage by week (%)' })).toBeVisible();
     await expect(canvas.queryByText(NOTE)).toBeNull();
+  },
+};
+
+/** Two accounts: one all-models usage chart per account, each on its own axis and named by its label, then the
+ * warnings chart; the table view has an all-models column per account and Fable for Kestrel only. */
+export const TwoAccounts: Story = {
+  args: { charts: homeTwoAccounts.charts, coverageFrom: null, accounts: homeTwoAccounts },
+  play: async ({ canvas, userEvent }) => {
+    const names = canvas.getAllByRole('img').map((img) => img.getAttribute('aria-label')!.split(':')[0]);
+    await expect(names).toEqual([
+      'Findings by week, by step',
+      'Kestrel, all-models usage by week (%)',
+      'Juniper, all-models usage by week (%)',
+      'Warnings by week',
+    ]);
+    await expect(canvas.queryByRole('heading', { name: 'All-models usage by week (%)' })).toBeNull();
+    // The charts under the findings chart share one grid, the odd one out keeping its column's width.
+    const kestrel = canvas.getByRole('region', { name: 'Kestrel, all-models usage by week (%)' });
+    const grid = kestrel.parentElement!;
+    await expect(grid).toHaveClass('grid');
+    await expect([...grid.children]).toEqual([
+      kestrel,
+      canvas.getByRole('region', { name: 'Juniper, all-models usage by week (%)' }),
+      canvas.getByRole('region', { name: 'Warnings by week' }),
+    ]);
+    const widthOf = (el: Element) => Math.round(el.getBoundingClientRect().width);
+    await expect(widthOf(grid.children[2])).toBe(widthOf(kestrel));
+
+    await userEvent.click(canvas.getByText('The charts as a table'));
+    const table = within(canvas.getByRole('table'));
+    const heads = table.getAllByRole('columnheader').map((th) => th.textContent);
+    await expect(heads.slice(-5)).toEqual([
+      'Kestrel, all models (%)',
+      'Kestrel, Fable (%)',
+      'Juniper, all models (%)',
+      'Not estimated',
+      'Warnings',
+    ]);
+    const lastWeek = table.getAllByRole('row').at(-1)!;
+    await expect(within(lastWeek).getAllByRole('cell').slice(-5).map((cell) => cell.textContent)).toEqual([
+      '3.4', '2.0', '1.3', '1', '12',
+    ]);
+    const firstWeek = table.getAllByRole('row')[1];
+    await expect(within(firstWeek).getAllByRole('cell').slice(-5).map((cell) => cell.textContent)).toEqual([
+      '–not known', '–not known', '–not known', '0', '0',
+    ]);
   },
 };

@@ -3,13 +3,13 @@ import type { AccountsView } from '../projects.ts';
 import type { Path, StepKind } from '../report.ts';
 
 /** One week's numbers on the home screen's tiles; each is a plain sum over the week's stored runs, but `estimates`,
- * over its runs and its sessions. `perRun`, per limit, the mean of the week's runs' known estimates, over the runs
- * with a known one, null when none has one. */
+ * over its runs and its sessions. `perRun`, per account (in `estimates`' order) and limit, the mean of the week's
+ * runs' known estimates on that account, over the runs with a known one on it, null when none has one. */
 export type WeekNumbers = {
   runs: Record<Path, number>;
   findings: FindingSplit;
   estimates: Estimates;
-  perRun: { all: number | null; fable: number | null };
+  perRun: AccountPct[];
   warnings: number;
   newWarnings: number;
 };
