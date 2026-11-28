@@ -141,6 +141,7 @@ export function registerRoutes(app: Hono<AppEnv>, deps: AppDeps): void {
       deps.aliases,
       storedSessionRoots(allSessions),
       goalHomes(levels(allRuns, allSessions)),
+      storedAccounts(c.var.db),
     );
   };
 

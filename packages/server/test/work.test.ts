@@ -421,7 +421,9 @@ describe('workView', () => {
       sessionIds,
       storedSessionRoots(sessions),
       goalHomes(levels(runs, sessions)),
+      raw.accounts,
     );
+    expect(strings.kinds.get('Kestrel')).toEqual(['account label']);
     expect(strings.forbidden).toContain('Webhooks');
     expect(strings.kinds.get('Webhooks')).toEqual(['goal name']);
     expect(strings.forbidden).not.toContain('Offline sync');
@@ -439,6 +441,9 @@ describe('workView', () => {
     );
     expect(scratchShown.forbidden).not.toContain('Release checklist');
     expect(leaks(body, [...strings.forbidden, '/Users/example'], strings.shown)).toEqual([]);
+    const runsBody = (await api('/api/runs?weeks=4', [LANTERN])).body;
+    expect(runsBody.accounts.map((a: { label: string }) => a.label)).toEqual(['Account 1', 'Account 2']);
+    expect(leaks(runsBody, [...strings.forbidden, '/Users/example'], strings.shown)).toEqual([]);
   });
 });
 

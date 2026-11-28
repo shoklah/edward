@@ -1,4 +1,13 @@
-import { folderName, projectNames, SESSION_ID, sessionRootOf, splitSessionId, type RunEntry, type RunFacts } from '@cwd/shared';
+import {
+  folderName,
+  projectNames,
+  SESSION_ID,
+  sessionRootOf,
+  splitSessionId,
+  type ReportAccount,
+  type RunEntry,
+  type RunFacts,
+} from '@cwd/shared';
 import { projectKey } from '../keys.ts';
 import { trimPaths } from '../text.ts';
 
@@ -6,7 +15,8 @@ import { trimPaths } from '../text.ts';
  * Showing mode's scope: the shown project keys, each one's display name (its alias, else its folder name), the shown
  * folder names (`kept`, kept whole where they hold a hidden name), and the folder names of every other root, runs' and
  * sessions' alike, the hidden runs' branches and the goal names none of whose changes' homes is shown, minus any
- * string a shown project also has (as forbiddenStrings), since those reveal nothing.
+ * string a shown project also has (as forbiddenStrings), since those reveal nothing, and the account labels
+ * (secretLabels).
  */
 export type Scope = {
   shown: Set<string>;
@@ -15,6 +25,7 @@ export type Scope = {
   hidden: string[];
   branches: string[];
   goals: string[];
+  accounts: string[];
 };
 
 // A session ID, bare or as its `<uuid>.jsonl` file.
@@ -31,9 +42,19 @@ function asWords(strings: string[]): string {
   return `(?<!\\w)${anyOf(strings)}(?!\\w)`;
 }
 
+/** The account labels showing mode hides: every label but a plan name, its account's `plan` alone or followed by a
+ * space and a number, which says nothing personal. */
+export function secretLabels(accounts: ReportAccount[]): string[] {
+  return accounts.flatMap(({ label, plan }) => {
+    if (!label) return [];
+    const isPlan = plan && new RegExp(`^${anyOf([plan])}(?: \\d+)?$`, 'i').test(label);
+    return isPlan ? [] : [label];
+  });
+}
+
 /**
  * The scope of showing mode's picked keys over the stored runs' branches by root, the stored sessions' roots and each
- * goal's changes' homes (goalHomes in views/work.ts); null while showing mode is off.
+ * goal's changes' homes (goalHomes in views/work.ts) and the stored accounts; null while showing mode is off.
  */
 export function scopeOf(
   showing: string[] | null,
@@ -41,6 +62,7 @@ export function scopeOf(
   aliases: Record<string, string>,
   sessionRoots: string[],
   goalHomes: Map<string, string[]> = new Map(),
+  accounts: ReportAccount[] = [],
 ): Scope | null {
   if (showing === null) return null;
   const roots = [...branches.keys()];
@@ -48,7 +70,7 @@ export function scopeOf(
   const shownRoots = roots.filter(isShown);
   const hiddenRoots = roots.filter((root) => !isShown(root));
   const names = projectNames(shownRoots, aliases);
-  const strings = forbiddenStrings(roots, branches, shownRoots, [], sessionRoots, goalHomes);
+  const strings = forbiddenStrings(roots, branches, shownRoots, [], sessionRoots, goalHomes, accounts);
   const forbidden = new Set(strings.forbidden);
   const hiddenOnly = (strings: string[]) => [...new Set(strings)].filter((s) => forbidden.has(s));
   return {
@@ -58,13 +80,14 @@ export function scopeOf(
     hidden: hiddenOnly([...hiddenRoots, ...sessionRoots].map(folderName)),
     branches: hiddenOnly(hiddenRoots.flatMap((root) => branches.get(root) ?? [])),
     goals: hiddenOnly([...goalHomes.keys()]),
+    accounts: hiddenOnly(secretLabels(accounts)),
   };
 }
 
 /**
  * A text as showing mode lets it out: its paths trimmed (trimPaths), each session ID, bare or as `<uuid>.jsonl`,
- * written "a session", and each whole-word hidden branch, project name and goal name, in any case, written "another
- * branch", "another project" and "another goal", unless it is part of a whole-word shown folder name (kept), which stays as it is. A word holds
+ * written "a session", and each whole-word hidden branch, project name, goal name and account label, in any case,
+ * written "another branch", "another project", "another goal" and "another account", unless it is part of a whole-word shown folder name (kept), which stays as it is. A word holds
  * letters, digits and `_`, so `-` ends one, as in a transcript folder's `-Users-me-Work-<name>`. With no scope, or no
  * text, the text as it is.
  */
@@ -75,6 +98,7 @@ export function maskText<T extends string | null | undefined>(scope: Scope | nul
   const masks = new Map<string, string | null>([
     ...scope.kept.map((word): [string, null] => [word.toLowerCase(), null]),
     ...scope.goals.map((word): [string, string] => [word.toLowerCase(), 'another goal']),
+    ...scope.accounts.map((word): [string, string] => [word.toLowerCase(), 'another account']),
     ...scope.hidden.map((word): [string, string] => [word.toLowerCase(), 'another project']),
     ...scope.branches.map((word): [string, string] => [word.toLowerCase(), 'another branch']),
   ]);
@@ -144,9 +168,9 @@ function textsOf(value: unknown): string[] {
 /**
  * What no showing-mode response may hold (`forbidden`): the hidden roots, runs' and sessions' alike, their folder
  * names and their branches (by root), and the goal names none of whose homes (goalHomes) is shown, minus any string a
- * shown root or a shown run also has, plus the session IDs. `shown` is the shown roots' folder names, which may hold a
+ * shown root or a shown run also has, plus the account labels (secretLabels) and the session IDs. `shown` is the shown roots' folder names, which may hold a
  * forbidden string without revealing it. `kinds` names what each forbidden string is (a project path, a project
- * folder name, a branch, a goal name, a session ID), for check:real's lines.
+ * folder name, a branch, a goal name, an account label, a session ID), for check:real's lines.
  */
 export function forbiddenStrings(
   roots: string[],
@@ -155,6 +179,7 @@ export function forbiddenStrings(
   sessionIds: string[],
   sessionRoots: string[],
   goalHomes: Map<string, string[]> = new Map(),
+  accounts: ReportAccount[] = [],
 ): { forbidden: string[]; shown: string[]; kinds: Map<string, string[]> } {
   const strings = (root: string): [string, string][] => [
     [root, 'project path'],
@@ -167,6 +192,7 @@ export function forbiddenStrings(
     ...[...goalHomes]
       .filter(([, homes]) => !homes.some((home) => shownRoots.includes(home)))
       .map(([goal]): [string, string] => [goal, 'goal name']),
+    ...secretLabels(accounts).map((label): [string, string] => [label, 'account label']),
     ...sessionIds.map((id): [string, string] => [id, 'session ID']),
   ].filter(([s, kind]) => s && (kind === 'session ID' || !shown.has(s)));
   const kinds = new Map<string, string[]>();
