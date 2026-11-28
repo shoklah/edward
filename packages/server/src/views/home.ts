@@ -33,7 +33,6 @@ import {
   sessionWarningShown,
   storedFacts,
   storedNames,
-  unitAccounts,
   unitWeeks,
 } from './runs.ts';
 import { maskText, showFacts, showWarning, type Scope } from './scope.ts';
@@ -359,7 +358,7 @@ export function homeView(input: {
   return {
     ...accountsView(
       accounts,
-      unitAccounts([...input.runs, ...input.sessions]),
+      [...input.runs, ...input.sessions],
       [
         ...numbers.flatMap((n) => n.estimates.byAccount.map((part) => part.account)),
         ...runItems.flatMap((item) => item.pcts.map((part) => part.account)),

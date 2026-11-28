@@ -8,6 +8,7 @@ import {
   projectRoot,
   type HomeResponse,
   type Relevance,
+  type RunEntry,
   type RunPageResponse,
   type RunsResponse,
 } from '@cwd/shared';
@@ -931,19 +932,23 @@ describe('accounts', () => {
   const kestrel = { key: 'a1', label: 'Kestrel', plan: 'Max', fable_limit: true };
   const juniper = { key: 'a2', label: 'Juniper', plan: 'Pro', fable_limit: false };
 
+  // Stored units whose estimates are on these accounts, one each.
+  const units = (keys: (string | null)[]) =>
+    keys.map((account) => ({ merged: { pct_by_account: [{ account, all_pct: 1, fable_pct: null }] } as RunEntry }));
+
   test('accountsView is named only with two or more accounts', () => {
-    expect(accountsView([kestrel], ['a1'], ['a1'], null).named).toBe(false);
-    expect(accountsView([kestrel, juniper], ['a1'], ['a1'], null).named).toBe(true);
-    expect(accountsView([kestrel], ['a1', null], ['a1'], null).named).toBe(true);
-    expect(accountsView([], [null, null], [null], null).named).toBe(false);
+    expect(accountsView([kestrel], units(['a1']), ['a1'], null).named).toBe(false);
+    expect(accountsView([kestrel, juniper], units(['a1']), ['a1'], null).named).toBe(true);
+    expect(accountsView([kestrel], units(['a1', null]), ['a1'], null).named).toBe(true);
+    expect(accountsView([], units([null, null]), [null], null).named).toBe(false);
   });
 
   test("accountsView names the shown keys, masked with a scope", () => {
-    expect(accountsView([kestrel, juniper], ['a1', 'a2'], ['a2'], null).accounts).toEqual([
+    expect(accountsView([kestrel, juniper], units(['a1', 'a2']), ['a2'], null).accounts).toEqual([
       { key: 'a2', label: 'Juniper', fableLimit: false },
     ]);
     const scope = scopeOf([], new Map(), {}, [])!;
-    expect(accountsView([kestrel, juniper], ['a1', 'a2'], ['a2', 'a1'], scope).accounts.map((a) => a.label)).toEqual([
+    expect(accountsView([kestrel, juniper], units(['a1', 'a2']), ['a2', 'a1'], scope).accounts.map((a) => a.label)).toEqual([
       'Account 1',
       'Account 2',
     ]);

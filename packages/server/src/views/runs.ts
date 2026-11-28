@@ -100,20 +100,19 @@ export function storedFacts(unit: StoredUnit<RunEntry>, names: Map<string, strin
   return { ...runFacts(unit.merged), key: unit.key, projectKey: projectKey(root), project: names.get(root) ?? '' };
 }
 
-/** The account keys of `units`' estimates (unitPcts), an older unit's null. */
-export function unitAccounts(units: { merged: RunEntry | SessionEntry }[]): (string | null)[] {
-  return units.flatMap((unit) => unitPcts(unit.merged).map((part) => part.account));
-}
-
 /** A response's accounts: accountNames of the keys it shows, masked with a scope; and `named` when the stored list and
- * every stored unit's keys (unitAccounts) hold two or more distinct accounts. */
+ * the account keys of every stored unit's estimates (unitPcts, an older unit's null) hold two or more distinct
+ * accounts. */
 export function accountsView(
   listed: ReportAccount[],
-  storedKeys: Iterable<string | null>,
+  stored: { merged: RunEntry | SessionEntry }[],
   shownKeys: Iterable<string | null>,
   scope: Scope | null,
 ): AccountsView {
-  const keys = new Set([...listed.map((account) => account.key), ...storedKeys]);
+  const keys = new Set([
+    ...listed.map((account) => account.key),
+    ...stored.flatMap((unit) => unitPcts(unit.merged).map((part) => part.account)),
+  ]);
   return { accounts: accountNames(listed, shownKeys, scope !== null), named: keys.size >= 2 };
 }
 
@@ -271,7 +270,7 @@ export function runsList(
   return {
     ...accountsView(
       accounts,
-      unitAccounts([...runs, ...sessions]),
+      [...runs, ...sessions],
       shown.flatMap((row) => row.pcts.map((part) => part.account)),
       scope,
     ),

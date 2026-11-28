@@ -100,7 +100,6 @@ function UsageGroup({
             name={account.label}
             lines={lines.length}
             line={(i) => <RowCells row={lines[i]} bold={i === 0} className={cn(i > 0 && 'text-muted-foreground')} />}
-            span={3}
           />
         );
       })}

@@ -11,7 +11,7 @@ import type { ActiveList } from '../categories.ts';
 import type { StoredLabel } from '../db/labels.ts';
 import type { StoredUnit, StoredWarning } from '../db/read.ts';
 import { agentRows, maskModels, modelSums } from './models.ts';
-import { accountsView, rootOf, runView, unitAccounts } from './runs.ts';
+import { accountsView, rootOf, runView } from './runs.ts';
 import { maskOffers, maskText, type Scope } from './scope.ts';
 import { shownSession } from './sessions.ts';
 import { levels, listedGoal, runChange } from './work.ts';
@@ -60,7 +60,7 @@ export function runPageView(input: {
     ...view,
     ...accountsView(
       input.accounts,
-      unitAccounts([...runs, ...sessions]),
+      [...runs, ...sessions],
       view.facts.pcts.map((part) => part.account),
       scope,
     ),

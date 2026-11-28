@@ -270,7 +270,6 @@ function UsageEstimates({ usage, accounts }: { usage: UsageWeek[]; accounts: Acc
                       name={account.label}
                       lines={rows.length}
                       line={(i) => cells(rows[i])}
-                      span={11}
                       className="px-2 py-1.5 font-medium"
                     />
                   </tbody>

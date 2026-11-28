@@ -28,7 +28,7 @@ import {
 } from '@cwd/shared';
 import type { StoredUnit } from '../db/read.ts';
 import { changeKey, goalKey, projectKey } from '../keys.ts';
-import { accountsView, period, periodStoredUnits, rootOf, storedFacts, unitAccounts } from './runs.ts';
+import { accountsView, period, periodStoredUnits, rootOf, storedFacts } from './runs.ts';
 import { maskText, showFacts, showSession, type Scope } from './scope.ts';
 import { heldRuns, sessionFacts, sessionRow, shownSession } from './sessions.ts';
 
@@ -483,7 +483,7 @@ export function changeView(input: {
     ...row,
     ...accountsView(
       accounts,
-      unitAccounts([...input.runs, ...input.sessions]),
+      [...input.runs, ...input.sessions],
       change.estimates.byAccount.map((part) => part.account),
       scope,
     ),
@@ -532,7 +532,7 @@ export function goalView(input: {
   return {
     ...accountsView(
       accounts,
-      unitAccounts([...input.runs, ...input.sessions]),
+      [...input.runs, ...input.sessions],
       estimates.byAccount.map((part) => part.account),
       scope,
     ),
@@ -617,7 +617,7 @@ export function workView(input: {
   return {
     ...accountsView(
       accounts,
-      unitAccounts([...input.runs, ...input.sessions]),
+      [...input.runs, ...input.sessions],
       goals.flatMap((goal) => goal.estimates.byAccount.map((part) => part.account)),
       scope,
     ),

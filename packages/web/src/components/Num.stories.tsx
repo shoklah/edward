@@ -145,7 +145,7 @@ export const ItemLines: Story = {
 };
 
 /** An item's lines in a plain table: its name a row header spanning them, each line its own row header and
- * cells; with no lines, the `none` word across `span` columns. */
+ * cells. */
 export const PlainItemLines: Story = {
   render: () => (
     <table aria-label="Usage">
@@ -159,9 +159,8 @@ export const PlainItemLines: Story = {
               <td>{[1.6, 1.2][i]}</td>
             </>
           )}
-          span={2}
         />
-        <PlainLines name="Juniper" lines={0} line={() => null} none="No weeks" span={2} />
+        <PlainLines name="Juniper" lines={1} line={() => <td>0.4</td>} />
       </tbody>
     </table>
   ),
@@ -170,14 +169,12 @@ export const PlainItemLines: Story = {
     await expect(rows.map((row) => [...row.children].map((cell) => cell.textContent))).toEqual([
       ['Kestrel', 'All models', '1.6'],
       ['Fable', '1.2'],
-      ['Juniper', 'No weeks'],
+      ['Juniper', '0.4'],
     ]);
     const [kestrel, juniper] = canvasElement.querySelectorAll('th[rowspan]');
     await expect(kestrel).toHaveAttribute('scope', 'row');
     await expect(kestrel).toHaveAttribute('rowspan', '2');
     await expect(kestrel).toHaveClass('align-top');
     await expect(juniper).toHaveAttribute('rowspan', '1');
-    await expect(rows[2].querySelector('td')).toHaveAttribute('colspan', '2');
-    await expect(rows[2].querySelector('td')).toHaveClass('text-muted-foreground');
   },
 };

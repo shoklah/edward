@@ -22,7 +22,6 @@ import {
   skillOutcomeLabel,
   storedFacts,
   storedNames,
-  unitAccounts,
 } from './runs.ts';
 import { maskText, showFacts, showSession, type Scope } from './scope.ts';
 import { commandSkill } from './skills.ts';
@@ -237,7 +236,7 @@ export function sessionsView(input: {
   return {
     ...accountsView(
       accounts,
-      unitAccounts([...input.runs, ...input.sessions]),
+      [...input.runs, ...input.sessions],
       sessions.flatMap((row) => row.pcts.map((part) => part.account)),
       scope,
     ),

@@ -12,7 +12,7 @@ import {
 } from '@cwd/shared';
 import type { StoredUnit } from '../db/read.ts';
 import { coverageFrom, emptyWeek, median, weekSums } from './home.ts';
-import { accountsView, periodUnits, unitAccounts } from './runs.ts';
+import { accountsView, periodUnits } from './runs.ts';
 import type { Scope } from './scope.ts';
 
 /** Full runs with waves and without, as the reporter's run_time: how many, how many have minutes, and their median. */
@@ -57,7 +57,7 @@ export function weeksView(input: {
   return {
     ...accountsView(
       input.accounts,
-      unitAccounts([...input.runs, ...input.sessions]),
+      [...input.runs, ...input.sessions],
       [
         ...[...sums.values()].flatMap((sum) => sum.estimates.byAccount.map((part) => part.account)),
         ...usage.map((row) => row.account ?? null),

@@ -12,7 +12,7 @@ import { Button } from '../components/ui/button.tsx';
 import { Time } from '../layout/StatusBanner.tsx';
 import { formatWhole, hiddenLabel, looseSessionsLabel, notEstimatedLabel } from '../lib/format.ts';
 import { ListFilters, RunsPage, listPath, useProjects } from '../runs/RunsPage.tsx';
-import { isNamed, listedAccounts, pctOn } from '../runs/RunsTable.tsx';
+import { usageEntries } from '../runs/RunsTable.tsx';
 import { SessionsPage } from '../sessions/SessionsPage.tsx';
 import { ChangesTable } from './ChangesTable.tsx';
 import { backdropUsage } from './ChangePage.tsx';
@@ -63,13 +63,12 @@ function GoalRows({ goal, accounts }: { goal: GoalSection; accounts: AccountsVie
     </span>
   );
   // One total per account of the page, the section's not-estimated marker on the first.
-  const usage = listedAccounts(accounts).map((account, i): [string, ReactNode] => [
-    isNamed(accounts) ? account.label : 'All models',
-    <GoalUsage
-      value={pctOn(goal.estimates.byAccount, account.key)?.all ?? null}
-      notEstimated={i === 0 ? goal.estimates.notEstimated : 0}
-    />,
-  ]);
+  const usage = usageEntries(accounts)
+    .filter((entry) => entry.limit === 'all')
+    .map(({ account, index, named, of }): [string, ReactNode] => [
+      named ? account.label : 'All models',
+      <GoalUsage value={of(goal.estimates.byAccount)} notEstimated={index === 0 ? goal.estimates.notEstimated : 0} />,
+    ]);
   return (
     <Section
       title={title}

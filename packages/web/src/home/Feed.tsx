@@ -12,7 +12,7 @@ import { RunLink } from '../components/RunLink.tsx';
 import { WarningText } from '../components/WarningText.tsx';
 import { Time } from '../layout/StatusBanner.tsx';
 import { formatMinutes, formatUsagePercent, pathLabel } from '../lib/format.ts';
-import { isNamed, listedAccounts, pctOn } from '../runs/RunsTable.tsx';
+import { pctOn, usageEntries } from '../runs/RunsTable.tsx';
 
 /** An item (docs/design/2026-11-18-feed-items): a small muted caption, its status a swatch beside the word (the
  * warning orange or the finished green) and its time; then its message in medium weight, a warning's text or a finished
@@ -65,10 +65,12 @@ function Item({ item, accounts }: { item: FeedItem; accounts: AccountsView }) {
             ['Acted on', <Num value={item.findings?.actedOn} />],
             ['Open', <Num value={item.findings?.open} />],
             ['Time', <Num value={item.minutes} format={formatMinutes} />],
-            ...listedAccounts(used).map((account): [string, ReactNode] => [
-              isNamed(used) ? account.label : 'All models',
-              <Num value={pctOn(item.pcts, account.key)?.all ?? null} format={formatUsagePercent} />,
-            ]),
+            ...usageEntries(used)
+              .filter((entry) => entry.limit === 'all')
+              .map(({ account, named, of }): [string, ReactNode] => [
+                named ? account.label : 'All models',
+                <Num value={of(item.pcts)} format={formatUsagePercent} />,
+              ]),
           ]}
         />
       )}
