@@ -265,17 +265,20 @@ test.describe('the page switch', () => {
   });
 
   test("Home reached by a press has its first load's edges", async ({ page }) => {
-    const edges = () => page.locator('.react-flow__edge-path').evaluateAll((paths) => paths.map((path) => path.getAttribute('d')));
+    // In `main`: the unseen copy that prepares the filters may still be in the page, with a diagram of its own.
+    const paths = () => page.getByRole('main').locator('.react-flow__edge-path');
+    const edges = () => paths().evaluateAll((paths) => paths.map((path) => path.getAttribute('d')));
     await page.goto('/', { waitUntil: 'networkidle' });
+    await expect(paths().first()).toBeAttached();
+    await rested(page);
     const first = await edges();
-    expect(first.length).toBeGreaterThan(0);
     // Its data not yet here, so its panels come after its loading state, then cached, so they come with the page.
     await page.goto('/weeks', { waitUntil: 'networkidle' });
     for (const back of [false, true]) {
       if (back) await rail(page).getByRole('link', { name: 'Weeks' }).click();
       await rested(page);
       await rail(page).getByRole('link', { name: 'Home' }).click();
-      await expect(page.locator('.react-flow__edge-path')).toHaveCount(first.length);
+      await expect(paths()).toHaveCount(first.length);
       await rested(page);
       expect(await edges()).toEqual(first);
     }
@@ -497,7 +500,7 @@ test.describe('a run', () => {
         await dialog.getByRole('button', { name: 'Start showing' }).click();
         await expect(dialog).toHaveCount(0);
         await page.goBack();
-        await expect(page.getByText('No run with this key.')).toBeVisible();
+        await expect(page.getByRole('main').getByText('No run with this key.')).toBeVisible();
         await rested(page);
         await takePlayed(page);
         await page.getByRole('complementary').getByRole('button', { name: 'Stop showing' }).click();
