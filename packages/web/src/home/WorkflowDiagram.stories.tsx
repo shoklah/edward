@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor, within } from 'storybook/test';
 import { emptyHome, fullHome, warnedDiagram } from '../test/home.ts';
+import { width } from '../test/table.ts';
 import { WorkflowDiagram } from './WorkflowDiagram.tsx';
 
 const meta = { component: WorkflowDiagram } satisfies Meta<typeof WorkflowDiagram>;
@@ -142,5 +143,21 @@ export const FontRaisedWhileOpen: Story = {
       expect(boxes[0].width).toBe(165);
       expect(boxes[0].left - pane.left).toBeCloseTo(pane.right - boxes.at(-1)!.right, 0);
     });
+  },
+};
+
+/** At a raised root font size in a pane narrower than the flow, the boxes keep their size and the flow scrolls: never shrunk to fit. */
+export const RaisedFontNarrow: Story = {
+  args: { diagram: fullHome.diagram },
+  decorators: [width(700)],
+  beforeEach: () => {
+    document.documentElement.style.fontSize = '20px';
+    return () => document.documentElement.style.removeProperty('font-size');
+  },
+  play: async ({ canvas }) => {
+    const boxes = (await canvas.findAllByRole('figure')).map((box) => box.firstElementChild!.getBoundingClientRect());
+    const flow = canvas.getByRole('region', { name: 'Workflow steps, Full path' }).firstElementChild!.getBoundingClientRect();
+    await expect(boxes.map((box) => box.width)).toEqual([165, 165, 165, 165, 165]);
+    await expect(flow.right - boxes.at(-1)!.right).toBeCloseTo(20, 0);
   },
 };
