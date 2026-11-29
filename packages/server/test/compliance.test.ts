@@ -247,7 +247,7 @@ test("with showing on, the list holds the shown project's session warnings, mask
   const off = await compliance('?resolved=1&weeks=52');
   setShowing(db, [projectKey(LANTERN)]);
   const body = await compliance('?resolved=1&weeks=52');
-  // The lantern-notes session's warning, masked; not the Scratch or no-project sessions'.
+  // The lantern-notes session's warning, masked; not the tidepool-api or Scratch sessions'.
   expect(body.warnings.filter((w) => w.runKey === null)).toEqual([
     expect.objectContaining({
       kind: 'typed_skill_not_loaded',
