@@ -235,6 +235,7 @@ describe('the feed', () => {
     setSeenAt(db, new Date(0));
     setShowing(db, [projectKey('/Users/example/Work/lantern-notes')]);
     const { feed } = await home(db);
+    // The lantern-notes session's two warnings share their text, so they are stored as one.
     expect(feed.filter((item) => item.type === 'warning' && item.runKey === null)).toEqual([
       expect.objectContaining({
         text: "WARN: session a session: typed 'grill-me' but grill-me never loaded",
