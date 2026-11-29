@@ -1,15 +1,9 @@
 import type { GraphEdge, GraphNode, SessionGraphData } from '@cwd/shared';
 import type { Edge } from '../runs/flow.ts';
 
-/** A box, the gap between columns and between a column's stacked boxes, a lane's label, and the gap between lanes. */
-const W = 160;
-const H = 76;
-const GX = 28;
-const GY = 12;
-const LABEL = 26;
-const GAP = 24;
-
-export type GraphLane = SessionGraphData['lanes'][number] & { y: number };
+/** A lane at `y`, its label's row from `labelTop`, `labelHeight` tall (a lane after the first starting its border half
+ * the gap above it). */
+export type GraphLane = SessionGraphData['lanes'][number] & { y: number; labelTop: number; labelHeight: number };
 export type GraphBox = { node: GraphNode; x: number; y: number; w: number; h: number };
 export type GraphLayout = {
   width: number;
@@ -49,12 +43,15 @@ type Side = 'right' | 'bottom' | 'top';
 /** Positions `n` starts spread evenly along a side of `length`. */
 const fan = (length: number, i: number, n: number) => (length * (i + 1)) / (n + 1);
 
-/** The session graph laid out at its own size: lanes top to bottom, each its label (with `labelled`, as the page says)
- * over its boxes, a box in its column with the boxes sharing its lane and column stacked; boxes in reading order (lane,
- * column, row). An edge in a lane runs from a box's right side to the next box's left; an edge between lanes
- * (`across`) runs as straight runs with rounded corners, up or down to its target's middle and into its left side. A
- * box's edges leaving one side start at points spread along it, so no two share a run. */
-export function graphLayout(graph: SessionGraphData, labelled = false): GraphLayout {
+/** The session graph laid out at its own size, in px for a root font size of `rem` px: lanes top to bottom, each its
+ * label (with `labelled`, as the page says) over its boxes, a box in its column with the boxes sharing its lane and
+ * column stacked; boxes in reading order (lane, column, row). An edge in a lane runs from a box's right side to the next
+ * box's left; an edge between lanes (`across`) runs as straight runs with rounded corners, up or down to its target's
+ * middle and into its left side. A box's edges leaving one side start at points spread along it, so no two share a run. */
+export function graphLayout(graph: SessionGraphData, labelled = false, rem = 16): GraphLayout {
+  // A box, the gap between columns and between a column's stacked boxes, a lane's label, and the gap between lanes, in
+  // rems, so the boxes grow with their text when the reader raises their browser's font size.
+  const [W, H, GX, GY, LABEL, GAP] = [10, 4.75, 1.75, 0.75, 1.625, 1.5].map((rems) => rems * rem);
   const label = labelled ? LABEL : 0;
   const column = columnsOf(graph);
   const row = new Map<string, number>();
@@ -67,7 +64,7 @@ export function graphLayout(graph: SessionGraphData, labelled = false): GraphLay
   let y = 0;
   const lanes = graph.lanes.map((lane, i) => {
     const rows = Math.max(1, ...graph.nodes.filter((n) => n.lane === i).map((n) => row.get(n.key)! + 1));
-    const placed = { ...lane, y };
+    const placed = { ...lane, y, labelTop: i > 0 ? y - GAP / 2 : y, labelHeight: LABEL };
     y += label + rows * H + (rows - 1) * GY + GAP;
     return placed;
   });

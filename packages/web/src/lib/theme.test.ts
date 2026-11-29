@@ -2,7 +2,7 @@ import { act, createElement } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { applySystemTheme, resolveVars, useDark } from './theme.ts';
+import { applySystemTheme, resolveVars, useDark, useRootFontSize } from './theme.ts';
 
 /**
  * A stand-in for `matchMedia('(prefers-color-scheme: dark)')` for the whole file, since the theme keeps the queries it
@@ -39,6 +39,7 @@ afterEach(() => {
   setDark(false);
   document.documentElement.classList.remove('dark');
   document.documentElement.style.removeProperty('--test-colour');
+  document.documentElement.style.removeProperty('font-size');
   document.body.replaceChildren();
 });
 
@@ -118,5 +119,21 @@ describe('the system turning dark while a render reads the theme', () => {
     expect(document.documentElement.classList.contains('dark')).toBe(true);
     act(() => root.unmount());
     stop();
+  });
+});
+
+describe('useRootFontSize', () => {
+  it("gives the root's font size in px and re-renders its caller when the reader's setting changes it", async () => {
+    const seen: number[] = [];
+    function Probe() {
+      seen.push(useRootFontSize());
+      return null;
+    }
+    const root = createRoot(document.body.appendChild(document.createElement('div')));
+    await act(async () => root.render(createElement(Probe)));
+    expect(seen.at(-1)).toBe(16);
+    document.documentElement.style.fontSize = '20px';
+    await vi.waitFor(() => expect(seen.at(-1)).toBe(20));
+    act(() => root.unmount());
   });
 });

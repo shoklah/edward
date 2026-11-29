@@ -94,3 +94,15 @@ export const Empty: Story = {
     await expect(canvas.queryByRole('region', { name: 'Sessions of this change, as a graph' })).toBeNull();
   },
 };
+
+/** At a raised root font size (the reader's browser setting), the boxes grow with their text: 10rem wide, 4.75rem tall. */
+export const RaisedFont: Story = {
+  beforeEach: () => {
+    document.documentElement.style.fontSize = '20px';
+    return () => document.documentElement.style.removeProperty('font-size');
+  },
+  play: async ({ canvas }) => {
+    const box = canvas.getAllByRole('link')[0].parentElement!.getBoundingClientRect();
+    await expect([box.width, box.height]).toEqual([200, 95]);
+  },
+};

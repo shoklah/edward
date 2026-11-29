@@ -1,7 +1,7 @@
 import ReactECharts from 'echarts-for-react';
 import { parseTime, weekOf, type AccountsView, type HomeResponse, type SpendGroup, type StepKind } from '@cwd/shared';
 import { STEP_LABELS, formatCompact, formatCost, formatDay, formatUsage, formatUsagePercent, weekLabel } from '../lib/format.ts';
-import { resolveVars, useDark, useFontLoaded } from '../lib/theme.ts';
+import { resolveVars, useDark, useFontLoaded, useRootFontSize } from '../lib/theme.ts';
 import { NUM, Num } from '../components/Num.tsx';
 import { Details, Line, Panel } from '../components/Panel.tsx';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../components/ui/table.tsx';
@@ -179,9 +179,13 @@ function findingsOption(charts: Charts) {
   };
 }
 
+/** A chart in its panel, drawn once the theme's font has loaded. ECharts measures and draws in px (its text at 12px), so
+ * the chart is zoomed by the root's font size over 16: at a raised browser font size it lays out at the width it would
+ * have at 16px and grows as a whole, its text, room for labels, legend breakpoints and `height` together. */
 export function Chart({ title, option, height }: { title: string; option: object; height: number }) {
   useDark();
   const fontLoaded = useFontLoaded();
+  const zoom = useRootFontSize() / 16;
   return (
     <Panel title={title} className="min-w-0 flex-1">
       {fontLoaded ? (
@@ -190,10 +194,10 @@ export function Chart({ title, option, height }: { title: string; option: object
           aria-label={`${title}: bars by week; the numbers are in the table below.`}
           option={resolveVars(option)}
           opts={{ renderer: 'svg' }}
-          style={{ height }}
+          style={{ height, zoom }}
         />
       ) : (
-        <div style={{ height }} />
+        <div style={{ height, zoom }} />
       )}
     </Panel>
   );

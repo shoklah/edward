@@ -50,6 +50,38 @@ export function resolveVars<T>(value: T): T {
   return resolve(value) as T;
 }
 
+/** The root's font size in px: 16 by default, more when the reader raises their browser's font size. */
+const rootFontSize = () => parseFloat(getComputedStyle(document.documentElement).fontSize);
+
+// The root's font size changes with no event, so one hidden box 1rem wide, there while anything listens, tells every
+// listener when it resizes.
+const fontListeners = new Set<() => void>();
+let probe: { element: HTMLElement; observer: ResizeObserver } | undefined;
+const subscribeRootFont = (onChange: () => void) => {
+  fontListeners.add(onChange);
+  if (!probe) {
+    const element = document.body.appendChild(document.createElement('div'));
+    element.setAttribute('aria-hidden', 'true');
+    element.style.cssText = 'position: absolute; top: 0; left: 0; width: 1rem; height: 0; visibility: hidden';
+    const observer = new ResizeObserver(() => fontListeners.forEach((listener) => listener()));
+    observer.observe(element);
+    probe = { element, observer };
+  }
+  return () => {
+    fontListeners.delete(onChange);
+    if (fontListeners.size || !probe) return;
+    probe.observer.disconnect();
+    probe.element.remove();
+    probe = undefined;
+  };
+};
+
+/** The root's font size in px, re-rendering its caller when it changes: what sizes in px (the session graph, the
+ * charts) follow it. */
+export function useRootFontSize(): number {
+  return useSyncExternalStore(subscribeRootFont, rootFontSize);
+}
+
 /** The theme's font (`--font-sans`) at the charts' 12px. */
 const chartFont = () => `12px ${resolveVars('var(--font-sans)')}`;
 
