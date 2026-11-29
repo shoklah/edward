@@ -24,7 +24,7 @@ import {
   storedNames,
 } from './runs.ts';
 import { maskText, showFacts, showSession, type Scope } from './scope.ts';
-import { commandSkill } from './skills.ts';
+import { commandSkill, typedAt } from './skills.ts';
 import { goalOptions, inGoal, levels, listedChange, listedGoal } from './work.ts';
 
 const time = (at: string) => parseTime(at).getTime();
@@ -48,7 +48,7 @@ function timelineOf(
   scope: Scope | null,
 ): SessionRow['timeline'] {
   const unmet = typed.filter((t) => t.met === false);
-  const neverLoaded = (name: string, at: string) => unmet.some((t) => t.skill === commandSkill(name) && t.time === at);
+  const neverLoaded = (name: string, at: string) => typedAt(unmet, commandSkill(name), at);
   const inHidden = (at: string) => hidden.some((run) => inWindow(at, run.merged.window));
   const item = (at: string, kind: 'skill' | 'command' | 'run', name: string) => ({
     at,

@@ -37,7 +37,7 @@ import {
   unitWeeks,
 } from './runs.ts';
 import { maskText, showFacts, showWarning, type Scope } from './scope.ts';
-import { commandSkill, skillSums } from './skills.ts';
+import { commandSkill, skillSums, typedAt } from './skills.ts';
 
 type Run = { unit: StoredUnit<RunEntry>; facts: RunFacts; finished: Date };
 
@@ -131,10 +131,12 @@ export function coverageFrom(runs: StoredUnit<RunEntry>[]): string | null {
  * loaded or typed skills, so a name's kind is the same in every period) or loaded or typed in the period; a command
  * `x:y` names skill `y`. A skill's row, for a skill loaded, typed or named by a command in the period: `sessions`, the
  * sessions that loaded it, typed it or typed a command naming it; `runs`, the runs that loaded it, both by skillSums;
- * `typed`, its typed triggers on runs and sessions; `typedNeverLoaded`, those never met (skillSums' missing over the
- * triggers). A command naming no skill gets a command row: the sessions that typed it and its commands. Rows are
- * ordered by sessions, most first, then by name. With a scope, every name is masked (maskText) first, so names that
- * mask alike merge and the sums still count every project.
+ * `typed`, its typed triggers on runs and sessions plus the sessions' commands naming it with no trigger of it in the
+ * period at their time (typedAt), so a typing the reporter records as both counts once, whichever unit of a handoff
+ * chain holds the trigger; `typedNeverLoaded`, the triggers never met (skillSums' missing). A command naming no skill
+ * gets a command row: the sessions that typed it and its commands. Rows are ordered by sessions, most first, then by
+ * name. With a scope, every name is masked (maskText) first, so names that mask alike merge and the sums still count
+ * every project.
  */
 export function usageSums(
   runs: RunEntry[],
@@ -167,6 +169,15 @@ export function usageSums(
       })),
     ),
   );
+  const typedNames = [
+    ...typed.map((t) => t.skill ?? ''),
+    ...sessions.flatMap((session) =>
+      (session.commands ?? []).flatMap((c) => {
+        const skill = skillOf(c);
+        return skills.has(skill) && !typedAt(typed, skill, c.time) ? [skill] : [];
+      }),
+    ),
+  ];
   const inRuns = byName(skillSums(runUnits));
   const used = new Set([...all.keys(), ...typed.map((t) => t.skill ?? ''), ...inSessions.keys()]);
   const rows: UsageRow[] = [...used].map((name) => ({
@@ -174,7 +185,7 @@ export function usageSums(
     kind: 'skill',
     sessions: inSessions.get(name)?.runs ?? 0,
     runs: inRuns.get(name)?.runs ?? 0,
-    typed: typed.filter((t) => t.skill === name).length,
+    typed: typedNames.filter((skill) => skill === name).length,
     typedNeverLoaded: all.get(name)?.missing ?? 0,
   }));
   const commands = new Map<string, UsageRow>();
