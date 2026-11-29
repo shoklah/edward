@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { TimelineGroup } from '@cwd/shared';
 import { runBeforeSteps, runFull, runKits, runLong, runPlan, runPlanPair, runPlanTwice, runSmall, runStopped, step } from '../test/runs.ts';
-import { WRAP_MIN, boxNeed, chipsOf, layout, leftOf, stagesOf, strengthsOf, stuck, unitsOf, type Layout, type Placed, type Unit } from './flow.ts';
+import { WRAP_MIN, boxNeed, chipsOf, layout, leftOf, stagesOf, strengthsOf, stuck, unitsOf, type Edge, type Layout, type Placed, type Unit } from './flow.ts';
 
 type Rect = { x: number; y: number; w: number; h: number; row: number };
 
@@ -359,6 +359,27 @@ describe('layout', () => {
       expect(new Set(boxes.map((p) => p.y)).size).toBe(2);
       expect(boxes.every((p) => p.w >= 96)).toBe(true);
       expect(clear(result)).toBe(true);
+    });
+  });
+  describe('at a 20px root', () => {
+    const scale = 20 / 16;
+    const times = (values: number[]) => values.map((v) => v * scale);
+
+    it.each(AT.flatMap((at) => [['runFull', at], ['runLong', at]] as const))(
+      'lays %s out at %i times 1.25 as at 16px, every place 1.25 times larger',
+      (name, at) => {
+        const stages = stagesOf(STORIES[name].timeline);
+        const base = layout(stages, at);
+        const result = layout(stages, at * scale, 20);
+        expect([result.shape, result.rows, result.width, result.height]).toEqual([base.shape, base.rows, base.width * scale, base.height * scale]);
+        expect(result.placed.map((p) => [p.x, p.y, p.w, p.h])).toEqual(base.placed.map((p) => times([p.x, p.y, p.w, p.h])));
+        const ends = ({ from, to }: Edge) => [from.x, from.y, from.lead ?? 0, to.x, to.y, to.lead ?? 0];
+        expect(result.edges.map(ends)).toEqual(base.edges.map((e) => times(ends(e))));
+      },
+    );
+
+    it('no longer wraps the long run at the 16px wrap width', () => {
+      expect(layout(stagesOf(runLong.timeline), WRAP_MIN, 20).shape).not.toBe('wrapped');
     });
   });
 });
