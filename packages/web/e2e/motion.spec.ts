@@ -730,8 +730,10 @@ test.describe('Mark all seen', () => {
     await answerSeen(page);
     const left = page.evaluate(async () => {
       const root = document.documentElement;
-      const region = document.querySelector('[data-scroll-cue="block"]')!.getBoundingClientRect().toJSON();
-      const shown = [...document.querySelectorAll('[data-scroll-cue="block"] li')].filter((el) => el.getBoundingClientRect().top < region.bottom).length;
+      // The page's own feed, not a copy motion prepares unseen.
+      const feed = '[data-scroll-cue="block"]:not([data-copy] *)';
+      const region = document.querySelector(feed)!.getBoundingClientRect().toJSON();
+      const shown = [...document.querySelectorAll(`${feed} li`)].filter((el) => el.getBoundingClientRect().top < region.bottom).length;
       const size = () => [root.scrollWidth, root.scrollHeight].join();
       const sizes = new Set([size()]);
       let layer: HTMLElement | null = null;
