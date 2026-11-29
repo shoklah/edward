@@ -362,6 +362,14 @@ describe('skills and commands', () => {
     expect(row(usage.thisWeek.rows, 'grill-me')).toMatchObject({ sessions: 1, typed: 3, typedNeverLoaded: 2 });
   });
 
+  test("a command whose trigger sits on a run finished in a later session of its chain still counts once", async () => {
+    const raw = fixture('report-v6');
+    // The webhooks run, holding the second /grill-me's trigger, finished in the session it handed off to.
+    raw.runs[5].window.transcript = raw.sessions[2].file;
+    const { usage } = await home(dbWith(raw));
+    expect(row(usage.thisWeek.rows, 'grill-me')).toMatchObject({ typed: 2, typedNeverLoaded: 2 });
+  });
+
   test("a session's own typed trigger counts it among the skill's sessions", async () => {
     const raw = fixture('report-v6');
     // The tidepool session of Nov 9 typed a phrase asking for systematic-debugging, which never loaded.

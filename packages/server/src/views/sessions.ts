@@ -149,8 +149,8 @@ export function sessionRow(
 }
 
 /** The runs each session holds, by its transcript file: the runs whose window is in that transcript. */
-export function heldRuns<T extends { merged: Pick<RunEntry, 'window'> }>(runs: T[]): Map<string, T[]> {
-  const byTranscript = new Map<string, T[]>();
+export function heldRuns(runs: StoredUnit<RunEntry>[]): Map<string, StoredUnit<RunEntry>[]> {
+  const byTranscript = new Map<string, StoredUnit<RunEntry>[]>();
   for (const run of runs) {
     const file = run.merged.window?.transcript;
     if (file) byTranscript.set(file, [...(byTranscript.get(file) ?? []), run]);
