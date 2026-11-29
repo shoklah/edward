@@ -198,7 +198,7 @@ test.describe('the page switch', () => {
       await page.goto('/work?view=runs', { waitUntil: 'networkidle' });
       await startShowing(page);
       await expect(page.getByRole('complementary').getByText('Showing: lantern-notes')).toBeVisible();
-      await expect(page.getByText(/in other projects, counted in totals and charts only/)).toBeVisible();
+      await expect(page.getByRole('main').getByText(/in other projects, counted in totals and charts only/)).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.innerHTML)).not.toContain('tidepool-api');
       expect(await added(page)).toMatchObject({ copies: 0, canvases: 0 });
     });
@@ -266,20 +266,20 @@ test.describe('the page switch', () => {
   });
 
   test("Home reached by a press has its first load's edges", async ({ page }) => {
-    // The page's own edges, not those of a copy motion prepares unseen.
-    const drawn = page.locator('.react-flow__edge-path:not([data-copy] *)');
-    const edges = () => drawn.evaluateAll((paths) => paths.map((path) => path.getAttribute('d')));
+    // In `main`: the unseen copy that prepares the filters may still be in the page, with a diagram of its own.
+    const paths = () => page.getByRole('main').locator('.react-flow__edge-path');
+    const edges = () => paths().evaluateAll((paths) => paths.map((path) => path.getAttribute('d')));
     await page.goto('/', { waitUntil: 'networkidle' });
-    await expect(drawn.first()).toBeAttached();
+    await expect(paths().first()).toBeAttached();
+    await rested(page);
     const first = await edges();
-    expect(first.length).toBeGreaterThan(0);
     // Its data not yet here, so its panels come after its loading state, then cached, so they come with the page.
     await page.goto('/weeks', { waitUntil: 'networkidle' });
     for (const back of [false, true]) {
       if (back) await rail(page).getByRole('link', { name: 'Weeks' }).click();
       await rested(page);
       await rail(page).getByRole('link', { name: 'Home' }).click();
-      await expect(drawn).toHaveCount(first.length);
+      await expect(paths()).toHaveCount(first.length);
       await rested(page);
       expect(await edges()).toEqual(first);
     }
@@ -501,7 +501,7 @@ test.describe('a run', () => {
         await dialog.getByRole('button', { name: 'Start showing' }).click();
         await expect(dialog).toHaveCount(0);
         await page.goBack();
-        await expect(page.getByText('No run with this key.')).toBeVisible();
+        await expect(page.getByRole('main').getByText('No run with this key.')).toBeVisible();
         await rested(page);
         await takePlayed(page);
         await page.getByRole('complementary').getByRole('button', { name: 'Stop showing' }).click();
@@ -723,17 +723,20 @@ test.describe('Mark all seen', () => {
   test.beforeEach(({ page }) => page.setViewportSize({ width: 1440, height: 900 }));
 
   const mark = (page: Page) => page.getByRole('button', { name: 'Mark all seen' });
-  const items = (page: Page) => page.getByRole('region', { name: 'Since you last looked list' }).getByRole('listitem');
+  const feed = (page: Page) => page.getByRole('region', { name: 'Since you last looked list' });
+  const items = (page: Page) => feed(page).getByRole('listitem');
 
   test('washes the items away over the list that is gone, and nothing scrolls', async ({ page }) => {
     await page.goto('/', { waitUntil: 'networkidle' });
+    // Drawn from the server's feed before the empty one answers.
+    await expect(items(page).first()).toBeVisible();
     await answerSeen(page);
-    const left = page.evaluate(async () => {
+    // The live list, found by its role: the unseen copy that prepares the filters may still be in the page, with a list
+    // of its own.
+    const left = feed(page).evaluate(async (live) => {
       const root = document.documentElement;
-      // The page's own feed, not a copy motion prepares unseen.
-      const feed = '[data-scroll-cue="block"]:not([data-copy] *)';
-      const region = document.querySelector(feed)!.getBoundingClientRect().toJSON();
-      const shown = [...document.querySelectorAll(`${feed} li`)].filter((el) => el.getBoundingClientRect().top < region.bottom).length;
+      const region = live.getBoundingClientRect().toJSON();
+      const shown = [...live.querySelectorAll('li')].filter((el) => el.getBoundingClientRect().top < region.bottom).length;
       const size = () => [root.scrollWidth, root.scrollHeight].join();
       const sizes = new Set([size()]);
       let layer: HTMLElement | null = null;
@@ -757,10 +760,10 @@ test.describe('Mark all seen', () => {
       for (const animation of all) animation.finish();
       return found;
     });
-    await expect(items(page).first()).toBeVisible();
     await mark(page).click();
     expect(await left).toEqual({ region: true, all: true, washes: true, sizes: 1 });
-    await expect(page.getByText(NOTHING)).toBeVisible();
+    // In `main`: a text match, unlike a role, would also find the unseen copy, should it be made after the press.
+    await expect(page.getByRole('main').getByText(NOTHING)).toBeVisible();
     await expect(page.locator('[data-copy]')).toHaveCount(0);
     await settled(page.getByRole('main'));
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
@@ -771,7 +774,6 @@ test.describe('Mark all seen', () => {
     await page.goto('/', { waitUntil: 'networkidle' });
     await expect(items(page).first()).toBeVisible();
     const count = await items(page).count();
-    expect(count).toBeGreaterThan(0);
     await page.route('**/api/seen', (route) => route.fulfill({ status: 500 }));
     const answered = page.waitForResponse('**/api/seen');
     await mark(page).click();
@@ -780,7 +782,7 @@ test.describe('Mark all seen', () => {
     await page.waitForTimeout(100);
     // Nor is the press still waiting for the next change of the list.
     await landImport(page, { '/api/home': (home) => (home.feed = []) });
-    await expect(page.getByText(NOTHING)).toBeAttached();
+    await expect(page.getByRole('main').getByText(NOTHING)).toBeAttached();
     expect(await added(page)).toMatchObject({ copies: 0 });
   });
 });
