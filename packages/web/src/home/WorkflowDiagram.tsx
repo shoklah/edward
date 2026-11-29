@@ -61,7 +61,8 @@ function StepBox({ data }: NodeProps<StepNode>) {
 const nodeTypes = { step: StepBox };
 
 /** One path's steps, left to right, each joined to the next; a picture, not a canvas to edit. Drawn at full size, never
- * shrunk to fit: where the boxes are wider than the panel, the flow scrolls sideways in its own focusable region. */
+ * shrunk to fit: where the boxes are wider than the panel, the flow scrolls sideways in its own focusable region, its
+ * edge fading where steps are hidden. */
 function Flow({ steps, name }: { steps: DiagramStep[]; name: string }) {
   const rem = useRootFontSize();
   const [box, gap, pad] = [BOX_WIDTH, GAP, PAD].map((rems) => rems * rem);
@@ -83,7 +84,7 @@ function Flow({ steps, name }: { steps: DiagramStep[]; name: string }) {
   // marked important, since its CSS is unlayered and would beat the utility.
   const width = steps.length * (box + gap) - gap + 2 * pad;
   return (
-    <div tabIndex={0} role="region" aria-label={`Workflow steps, ${name}`} className="overflow-x-auto">
+    <div data-scroll-cue tabIndex={0} role="region" aria-label={`Workflow steps, ${name}`} className="overflow-x-auto">
       <div style={{ minWidth: width }} className="h-40 [&_.react-flow\_\_attribution_a]:text-muted-foreground!">
         {/* Keyed by the root size, so it fits its view again when that changes: `fitView` fits only on mount. */}
         <ReactFlow
