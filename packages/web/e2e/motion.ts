@@ -79,9 +79,10 @@ export function hold(): { held: Promise<void>; release: () => void } {
   return { held, release };
 }
 
-/** Until the page has drawn its first data: `/api/status` and one of `paths` (any, since a page fetches only its own)
- * answered since its last load, then drawn. A `networkidle` load can settle before the app's first fetch on a slow
- * browser. Read from Playwright's requests, since `pinClock`'s clock empties the page's own resource timings. */
+/** Until the page has drawn its first data: `/api/status` and one of `paths` (any, since a page fetches only its own;
+ * with none, `/api/status` alone) answered since its last load, then drawn. A `networkidle` load can settle before the
+ * app's first fetch on a slow browser. Read from Playwright's requests, since `pinClock`'s clock empties the page's own
+ * resource timings. */
 export async function firstDrawn(page: Page, paths: string[]): Promise<void> {
   for (;;) {
     const requests = await page.requests();

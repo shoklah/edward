@@ -17,6 +17,7 @@ const moreRuns = (home: any) => { home.thisWeek.runs.full += 3; };
 const newWarning = (home: any) => { home.feed.unshift({ ...home.feed.find((item: any) => item.type === 'warning'), text: 'WARN: simplify never ran' }); };
 /** Mark all seen is answered here, so the server's own seen time stays. */
 const answerSeen = async (page: Page) => {
+  await firstDrawn(page, ['/api/home']);
   await page.route('**/api/seen', (route) => route.fulfill({ status: 204 }));
   await answerEdited(page, '/api/home', (home) => { home.feed = []; });
 };
@@ -265,9 +266,11 @@ test.describe('the page switch', () => {
   });
 
   test("Home reached by a press has its first load's edges", async ({ page }) => {
-    const edges = () => page.locator('.react-flow__edge-path').evaluateAll((paths) => paths.map((path) => path.getAttribute('d')));
+    // The page's own edges, not those of a copy motion prepares unseen.
+    const drawn = page.locator('.react-flow__edge-path:not([data-copy] *)');
+    const edges = () => drawn.evaluateAll((paths) => paths.map((path) => path.getAttribute('d')));
     await page.goto('/', { waitUntil: 'networkidle' });
-    await firstDrawn(page, ['/api/home']);
+    await expect(drawn.first()).toBeAttached();
     const first = await edges();
     expect(first.length).toBeGreaterThan(0);
     // Its data not yet here, so its panels come after its loading state, then cached, so they come with the page.
@@ -276,7 +279,7 @@ test.describe('the page switch', () => {
       if (back) await rail(page).getByRole('link', { name: 'Weeks' }).click();
       await rested(page);
       await rail(page).getByRole('link', { name: 'Home' }).click();
-      await expect(page.locator('.react-flow__edge-path')).toHaveCount(first.length);
+      await expect(drawn).toHaveCount(first.length);
       await rested(page);
       expect(await edges()).toEqual(first);
     }
@@ -607,6 +610,7 @@ test.describe('an import', () => {
   test('a landing of /api/showing alone starts neither', async ({ page }) => {
     await watchAdded(page);
     await page.goto('/', { waitUntil: 'networkidle' });
+    await firstDrawn(page, ['/api/home']);
     const { held, release } = hold();
     await page.route('**/api/home', async (route) => {
       await held;
@@ -763,7 +767,7 @@ test.describe('Mark all seen', () => {
   test('with a failing POST leaves the list and no copy', async ({ page }) => {
     await watchAdded(page);
     await page.goto('/', { waitUntil: 'networkidle' });
-    await firstDrawn(page, ['/api/home']);
+    await expect(items(page).first()).toBeVisible();
     const count = await items(page).count();
     expect(count).toBeGreaterThan(0);
     await page.route('**/api/seen', (route) => route.fulfill({ status: 500 }));
