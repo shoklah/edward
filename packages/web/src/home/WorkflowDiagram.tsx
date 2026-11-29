@@ -15,8 +15,6 @@ type StepNode = Node<DiagramStep, 'step'>;
 // In rems, at the root's font size: React Flow places its boxes in px, so they grow with their text.
 const BOX_WIDTH = 8.25;
 const GAP = 2;
-// The room around the flow, so a box's border is never cut at the edge.
-const PAD = 1;
 
 /**
  * A step box: the step, how many ran, their findings and how many were acted on; with current warnings naming its step,
@@ -65,7 +63,7 @@ const nodeTypes = { step: StepBox };
  * edge fading where steps are hidden. */
 function Flow({ steps, name }: { steps: DiagramStep[]; name: string }) {
   const rem = useRootFontSize();
-  const [box, gap, pad] = [BOX_WIDTH, GAP, PAD].map((rems) => rems * rem);
+  const [box, gap] = [BOX_WIDTH, GAP].map((rems) => rems * rem);
   const nodes: StepNode[] = steps.map((step, i) => ({
     id: step.step,
     type: 'step',
@@ -82,7 +80,8 @@ function Flow({ steps, name }: { steps: DiagramStep[]; name: string }) {
   }));
   // React Flow's attribution stays (it asks to be hidden only with a Pro plan), in an ink dark enough to read;
   // marked important, since its CSS is unlayered and would beat the utility.
-  const width = steps.length * (box + gap) - gap + 2 * pad;
+  // The boxes alone, with no margin round them: the region scrolls, and its edge fades, only while a box is hidden.
+  const width = steps.length * (box + gap) - gap;
   return (
     <div data-scroll-cue tabIndex={0} role="region" aria-label={`Workflow steps, ${name}`} className="overflow-x-auto">
       <div style={{ minWidth: width }} className="h-40 [&_.react-flow\_\_attribution_a]:text-muted-foreground!">
@@ -93,7 +92,7 @@ function Flow({ steps, name }: { steps: DiagramStep[]; name: string }) {
           edges={edges}
           nodeTypes={nodeTypes}
           fitView
-          fitViewOptions={{ maxZoom: 1, padding: `${pad}px` }}
+          fitViewOptions={{ maxZoom: 1, padding: 0 }}
           nodesDraggable={false}
           nodesConnectable={false}
           nodesFocusable={false}
