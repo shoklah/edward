@@ -763,6 +763,7 @@ test.describe('Mark all seen', () => {
   test('with a failing POST leaves the list and no copy', async ({ page }) => {
     await watchAdded(page);
     await page.goto('/', { waitUntil: 'networkidle' });
+    await firstDrawn(page, ['/api/home']);
     const count = await items(page).count();
     expect(count).toBeGreaterThan(0);
     await page.route('**/api/seen', (route) => route.fulfill({ status: 500 }));
