@@ -160,6 +160,7 @@ export function RunFlow({ stages, ...pick }: { stages: Stage[] } & Pick) {
   useDraw(frame, avail !== null);
   const id = useId();
   const rem = useRootFontSize();
+  const scale = rem / 16;
   const { shape, width, height, placed, edges } = useMemo(() => layout(stages, avail, rem), [stages, avail, rem]);
   const boxes = placed.filter((p): p is Of<'unit'> => p.kind === 'unit');
   const selected = boxes.find((box) => box.unit.id === pick.selected);
@@ -210,7 +211,7 @@ export function RunFlow({ stages, ...pick }: { stages: Stage[] } & Pick) {
               <path
                 key={box.unit.id}
                 className={stuck(box.unit) ? 'text-warning-edge' : 'text-success-edge'}
-                d={arcOf(box, rem / 16)}
+                d={arcOf(box, scale)}
                 fill="none"
                 stroke="currentColor"
                 strokeWidth={1.5}
@@ -219,7 +220,7 @@ export function RunFlow({ stages, ...pick }: { stages: Stage[] } & Pick) {
             ) : null,
           )}
           {boxes.flatMap((box) =>
-            exitsOf(box, chipsOf(box.unit), rem / 16).map((d, i) => (
+            exitsOf(box, chipsOf(box.unit), scale).map((d, i) => (
               <path key={`${box.unit.id}-${i}`} d={d} fill="none" stroke="currentColor" strokeWidth={1.5} strokeDasharray="3 3" />
             )),
           )}

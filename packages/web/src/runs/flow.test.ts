@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { TimelineGroup } from '@cwd/shared';
 import { runBeforeSteps, runFull, runKits, runLong, runPlan, runPlanPair, runPlanTwice, runSmall, runStopped, step } from '../test/runs.ts';
-import { WRAP_MIN, boxNeed, chipsOf, layout, leftOf, stagesOf, strengthsOf, stuck, unitsOf, type Layout, type Placed, type Unit } from './flow.ts';
+import { WRAP_MIN, boxNeed, chipsOf, layout, leftOf, stagesOf, strengthsOf, stuck, unitsOf, type Edge, type Layout, type Placed, type Unit } from './flow.ts';
 
 type Rect = { x: number; y: number; w: number; h: number; row: number };
 
@@ -373,9 +373,8 @@ describe('layout', () => {
         const result = layout(stages, at * scale, 20);
         expect([result.shape, result.rows, result.width, result.height]).toEqual([base.shape, base.rows, base.width * scale, base.height * scale]);
         expect(result.placed.map((p) => [p.x, p.y, p.w, p.h])).toEqual(base.placed.map((p) => times([p.x, p.y, p.w, p.h])));
-        expect(result.edges.map((e) => [e.from.x, e.from.y, e.to.x, e.to.y])).toEqual(
-          base.edges.map((e) => times([e.from.x, e.from.y, e.to.x, e.to.y])),
-        );
+        const ends = ({ from, to }: Edge) => [from.x, from.y, from.lead ?? 0, to.x, to.y, to.lead ?? 0];
+        expect(result.edges.map(ends)).toEqual(base.edges.map((e) => times(ends(e))));
       },
     );
 
