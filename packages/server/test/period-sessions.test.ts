@@ -48,7 +48,7 @@ test('a session counts in the week of its start, not of its end', () => {
 test('a session with no start counts in no week', () => {
   const sessions = listUnits(db, 'session');
   const noStart = sessions.find((s) => s.merged.title === null)!;
-  expect(noStart.merged.warns).toHaveLength(1);
+  expect(noStart.merged.start).toBeNull();
   const kept = periodSessions(sessions, ['2026-10-25', '2026-11-01', '2026-11-08']);
   expect(kept).toHaveLength(sessions.length - 1);
   expect(kept.map((s) => s.key)).not.toContain(noStart.key);

@@ -236,7 +236,10 @@ describe('the feed', () => {
     setShowing(db, [projectKey('/Users/example/Work/lantern-notes')]);
     const { feed } = await home(db);
     expect(feed.filter((item) => item.type === 'warning' && item.runKey === null)).toEqual([
-      expect.objectContaining({ text: 'WARN: session a session: startup guidelines missing', sessionId: null }),
+      expect.objectContaining({
+        text: "WARN: session a session: typed 'grill-me' but grill-me never loaded",
+        sessionId: null,
+      }),
     ]);
   });
   test("a run's item carries its headline, masked with showing on, and nothing leaks", async () => {

@@ -247,16 +247,16 @@ test("with showing on, the list holds the shown project's session warnings, mask
   const off = await compliance('?resolved=1&weeks=52');
   setShowing(db, [projectKey(LANTERN)]);
   const body = await compliance('?resolved=1&weeks=52');
-  // The lantern-notes session's warning, masked; not the tidepool-api, Scratch or no-project sessions'.
+  // The lantern-notes session's warning, masked; not the Scratch or no-project sessions'.
   expect(body.warnings.filter((w) => w.runKey === null)).toEqual([
     expect.objectContaining({
-      kind: 'startup_missing',
-      family: 'sessions',
-      text: 'WARN: session a session: startup guidelines missing',
+      kind: 'typed_skill_not_loaded',
+      family: 'skills_offers',
+      text: "WARN: session a session: typed 'grill-me' but grill-me never loaded",
       sessionId: null,
     }),
   ]);
-  expect(off.warnings.filter((w) => w.runKey === null)).toHaveLength(4);
+  expect(off.warnings.filter((w) => w.runKey === null)).toHaveLength(3);
   expect(body.hidden).toBe(off.warnings.length - body.warnings.length);
 });
 
