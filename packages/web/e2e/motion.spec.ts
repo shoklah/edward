@@ -717,15 +717,20 @@ test.describe('Mark all seen', () => {
   test.beforeEach(({ page }) => page.setViewportSize({ width: 1440, height: 900 }));
 
   const mark = (page: Page) => page.getByRole('button', { name: 'Mark all seen' });
-  const items = (page: Page) => page.getByRole('region', { name: 'Since you last looked list' }).getByRole('listitem');
+  const feed = (page: Page) => page.getByRole('region', { name: 'Since you last looked list' });
+  const items = (page: Page) => feed(page).getByRole('listitem');
 
   test('washes the items away over the list that is gone, and nothing scrolls', async ({ page }) => {
     await page.goto('/', { waitUntil: 'networkidle' });
+    // Drawn from the server's feed before the empty one answers.
+    await expect(items(page).first()).toBeVisible();
     await answerSeen(page);
-    const left = page.evaluate(async () => {
+    // The live list, found by its role: the unseen copy that prepares the filters may still be in the page, with a list
+    // of its own.
+    const left = feed(page).evaluate(async (live) => {
       const root = document.documentElement;
-      const region = document.querySelector('[data-scroll-cue="block"]')!.getBoundingClientRect().toJSON();
-      const shown = [...document.querySelectorAll('[data-scroll-cue="block"] li')].filter((el) => el.getBoundingClientRect().top < region.bottom).length;
+      const region = live.getBoundingClientRect().toJSON();
+      const shown = [...live.querySelectorAll('li')].filter((el) => el.getBoundingClientRect().top < region.bottom).length;
       const size = () => [root.scrollWidth, root.scrollHeight].join();
       const sizes = new Set([size()]);
       let layer: HTMLElement | null = null;
@@ -749,10 +754,10 @@ test.describe('Mark all seen', () => {
       for (const animation of all) animation.finish();
       return found;
     });
-    await expect(items(page).first()).toBeVisible();
     await mark(page).click();
     expect(await left).toEqual({ region: true, all: true, washes: true, sizes: 1 });
-    await expect(page.getByText(NOTHING)).toBeVisible();
+    // In `main`: a text match, unlike a role, would also find the unseen copy, should it be made after the press.
+    await expect(page.getByRole('main').getByText(NOTHING)).toBeVisible();
     await expect(page.locator('[data-copy]')).toHaveCount(0);
     await settled(page.getByRole('main'));
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
@@ -761,8 +766,8 @@ test.describe('Mark all seen', () => {
   test('with a failing POST leaves the list and no copy', async ({ page }) => {
     await watchAdded(page);
     await page.goto('/', { waitUntil: 'networkidle' });
+    await expect(items(page).first()).toBeVisible();
     const count = await items(page).count();
-    expect(count).toBeGreaterThan(0);
     await page.route('**/api/seen', (route) => route.fulfill({ status: 500 }));
     const answered = page.waitForResponse('**/api/seen');
     await mark(page).click();
@@ -771,7 +776,7 @@ test.describe('Mark all seen', () => {
     await page.waitForTimeout(100);
     // Nor is the press still waiting for the next change of the list.
     await landImport(page, { '/api/home': (home) => (home.feed = []) });
-    await expect(page.getByText(NOTHING)).toBeAttached();
+    await expect(page.getByRole('main').getByText(NOTHING)).toBeAttached();
     expect(await added(page)).toMatchObject({ copies: 0 });
   });
 });
