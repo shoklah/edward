@@ -37,7 +37,8 @@ import {
   unitWeeks,
 } from './runs.ts';
 import { maskText, showFacts, showWarning, type Scope } from './scope.ts';
-import { commandSkill, skillSums } from './skills.ts';
+import { heldRuns } from './sessions.ts';
+import { commandSkill, skillSums, typedAt } from './skills.ts';
 
 type Run = { unit: StoredUnit<RunEntry>; facts: RunFacts; finished: Date };
 
@@ -131,12 +132,11 @@ export function coverageFrom(runs: StoredUnit<RunEntry>[]): string | null {
  * loaded or typed skills, so a name's kind is the same in every period) or loaded or typed in the period; a command
  * `x:y` names skill `y`. A skill's row, for a skill loaded, typed or named by a command in the period: `sessions`, the
  * sessions that loaded it, typed it or typed a command naming it; `runs`, the runs that loaded it, both by skillSums;
- * `typed`, its typed triggers on runs and sessions plus the sessions' commands naming it typed at no time of such a
- * trigger on the session or a run in its transcript (the reporter records a typed `/grill-me` as both), so a typing
- * counts once; `typedNeverLoaded`, those never met (skillSums' missing over the
- * triggers). A command naming no skill gets a command row: the sessions that typed it and its commands. Rows are
- * ordered by sessions, most first, then by name. With a scope, every name is masked (maskText) first, so names that
- * mask alike merge and the sums still count every project.
+ * `typed`, its typed triggers on runs and sessions plus the sessions' commands naming it with no trigger of it at their
+ * time (typedAt) on the session or a run it holds (heldRuns), so a typing the reporter records as both counts once;
+ * `typedNeverLoaded`, the triggers never met (skillSums' missing). A command naming no skill gets a command row: the
+ * sessions that typed it and its commands. Rows are ordered by sessions, most first, then by name. With a scope, every
+ * name is masked (maskText) first, so names that mask alike merge and the sums still count every project.
  */
 export function usageSums(
   runs: RunEntry[],
@@ -169,19 +169,17 @@ export function usageSums(
       })),
     ),
   );
-  // The skills of a session's commands typed at no time of a typed trigger of that skill on the session or a run in its
-  // transcript, since the reporter records a typed `/grill-me` as both.
-  const commandTyped = sessions.flatMap((session, i) => {
-    const held = runs.flatMap((run, j) => (run.window?.transcript === session.file ? (runUnits[j].typed ?? []) : []));
-    const triggers = [...(sessionUnits[i].typed ?? []), ...held];
-    const at = (skill: string, time: string | null | undefined) =>
-      triggers.some(
-        (t) => t.skill === skill && t.time && time && parseTime(t.time).getTime() === parseTime(time).getTime(),
-      );
-    return (session.commands ?? [])
-      .filter((c) => skills.has(skillOf(c)) && !at(skillOf(c), c.time))
-      .map(skillOf);
-  });
+  const held = heldRuns(runs.map((merged, i) => ({ merged, typed: runUnits[i].typed ?? [] })));
+  const typedNames = [
+    ...typed.map((t) => t.skill ?? ''),
+    ...sessions.flatMap((session, i) => {
+      const triggers = [...(sessionUnits[i].typed ?? []), ...(held.get(session.file) ?? []).flatMap((r) => r.typed)];
+      return (session.commands ?? []).flatMap((c) => {
+        const skill = skillOf(c);
+        return skills.has(skill) && !typedAt(triggers, skill, c.time) ? [skill] : [];
+      });
+    }),
+  ];
   const inRuns = byName(skillSums(runUnits));
   const used = new Set([...all.keys(), ...typed.map((t) => t.skill ?? ''), ...inSessions.keys()]);
   const rows: UsageRow[] = [...used].map((name) => ({
@@ -189,7 +187,7 @@ export function usageSums(
     kind: 'skill',
     sessions: inSessions.get(name)?.runs ?? 0,
     runs: inRuns.get(name)?.runs ?? 0,
-    typed: typed.filter((t) => t.skill === name).length + commandTyped.filter((skill) => skill === name).length,
+    typed: typedNames.filter((skill) => skill === name).length,
     typedNeverLoaded: all.get(name)?.missing ?? 0,
   }));
   const commands = new Map<string, UsageRow>();
