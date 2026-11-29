@@ -42,6 +42,12 @@ for (const width of [375, 768, 1440]) {
       const lists = await page.evaluate(() =>
         [...document.querySelectorAll('[data-list]')].map((el) => ({ name: el.getAttribute('aria-label'), extra: el.scrollWidth - el.clientWidth })));
       for (const list of lists) if (list.extra > 0) failures.push(`${path}: the ${list.name} list scrolls sideways by ${list.extra} px`);
+      // A region that scrolls sideways fades at the edge hiding what lies beyond: a table, a graph or Home's diagram.
+      const uncued = await page.evaluate(() =>
+        [...document.querySelectorAll('main [role="region"]')]
+          .filter((el) => el.scrollWidth > el.clientWidth && getComputedStyle(el).animationName !== 'scroll-cue')
+          .map((el) => el.getAttribute('aria-label')));
+      for (const name of uncued) failures.push(`${path}: ${name} scrolls sideways with no edge cue`);
       const { violations } = await new AxeBuilder({ page }).analyze();
       for (const v of violations) failures.push(`${path}: ${v.id}`);
       // Secondary and status inks appear only on a panel: nothing in them has the backdrop as its nearest painted surface.

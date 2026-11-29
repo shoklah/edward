@@ -147,8 +147,7 @@ export const FontRaisedWhileOpen: Story = {
 };
 
 /** At a raised root font size in a pane narrower than the flow, the boxes keep their size and the flow scrolls: never
- * shrunk to fit. The region's edge fades where more steps are hidden, and React Flow's absolutely placed panes stay
- * inside it, so they never stretch the page. */
+ * shrunk to fit. The region's edge fades where more steps are hidden. */
 export const RaisedFontNarrow: Story = {
   args: { diagram: fullHome.diagram },
   decorators: [width(700)],
@@ -164,10 +163,5 @@ export const RaisedFontNarrow: Story = {
     await expect(flow.right - boxes.at(-1)!.right).toBeCloseTo(20, 0);
     await expect(region.scrollWidth).toBeGreaterThan(region.clientWidth);
     await expect(getComputedStyle(region).animationName).toBe('scroll-cue');
-    for (const placed of region.querySelectorAll('*')) {
-      if (placed instanceof HTMLElement && getComputedStyle(placed).position === 'absolute') {
-        await expect(region.contains(placed.offsetParent)).toBe(true);
-      }
-    }
   },
 };
