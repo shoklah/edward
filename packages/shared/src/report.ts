@@ -113,7 +113,7 @@ const SkillSchema = z.object({ name: str, time: str, outcome: z.unknown().option
 const TypedSchema = z.object({ skill: str, time: str, met: bool });
 
 // A unit's advisor facts (CR6's unit_advisor), which totals.advisor sums: its tokens, calls by role, failed calls by
-// error code, and its Fable dollars by week (a week's date and advisor dollars are left out: nothing reads them).
+// error code, and its Fable dollars by week.
 const UnitAdvisorSchema = z.object({
   calls: num,
   cost: num,
