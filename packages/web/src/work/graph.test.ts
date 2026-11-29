@@ -62,6 +62,7 @@ describe('graphLayout', () => {
     expect(boxOf(at20, 'c').y).toBe(boxOf(at16, 'c').y * 1.25);
     expect([at20.width, at20.height]).toEqual([at16.width * 1.25, at16.height * 1.25]);
     expect(at20.lanes[1]).toMatchObject({ labelTop: at20.lanes[1].y - 15, labelHeight: 32.5 });
+    expect(graphLayout(g, false, 20).lanes[1]).toMatchObject({ labelHeight: 0 });
   });
 
   it('stacks the nodes sharing a lane and a column', () => {

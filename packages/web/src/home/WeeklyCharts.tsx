@@ -180,25 +180,27 @@ function findingsOption(charts: Charts) {
 }
 
 /** A chart in its panel, drawn once the theme's font has loaded. ECharts measures and draws in px (its text at 12px), so
- * the chart is zoomed by the root's font size over 16: at a raised browser font size it lays out at the width it would
- * have at 16px and grows as a whole, its text, room for labels, legend breakpoints and `height` together. */
+ * the chart is scaled by the root's font size over 16: it lays out at the width it would have at 16px (the panel's over
+ * the scale) and grows as a whole, its text, room for labels, legend breakpoints and `height` together. A transform, not
+ * `zoom`, since ECharts reads the pointer from `offsetX`, which a transform maps back to the chart's own px and `zoom`
+ * doesn't; the transformed box fills the panel, so nothing overflows. */
 export function Chart({ title, option, height }: { title: string; option: object; height: number }) {
   useDark();
   const fontLoaded = useFontLoaded();
-  const zoom = useRootFontSize() / 16;
+  const scale = useRootFontSize() / 16;
   return (
     <Panel title={title} className="min-w-0 flex-1">
-      {fontLoaded ? (
-        <ReactECharts
-          role="img"
-          aria-label={`${title}: bars by week; the numbers are in the table below.`}
-          option={resolveVars(option)}
-          opts={{ renderer: 'svg' }}
-          style={{ height, zoom }}
-        />
-      ) : (
-        <div style={{ height, zoom }} />
-      )}
+      <div style={{ height: height * scale }}>
+        {fontLoaded && (
+          <ReactECharts
+            role="img"
+            aria-label={`${title}: bars by week; the numbers are in the table below.`}
+            option={resolveVars(option)}
+            opts={{ renderer: 'svg' }}
+            style={{ height, width: `${100 / scale}%`, transform: `scale(${scale})`, transformOrigin: '0 0' }}
+          />
+        )}
+      </div>
     </Panel>
   );
 }

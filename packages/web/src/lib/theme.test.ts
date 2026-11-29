@@ -136,4 +136,19 @@ describe('useRootFontSize', () => {
     await vi.waitFor(() => expect(seen.at(-1)).toBe(20));
     act(() => root.unmount());
   });
+
+  it('keeps one hidden 1rem box while anything listens, and removes it with the last listener', async () => {
+    const probes = () => document.body.querySelectorAll(':scope > [aria-hidden="true"]').length;
+    function Probe() {
+      useRootFontSize();
+      return null;
+    }
+    const root = createRoot(document.body.appendChild(document.createElement('div')));
+    await act(async () => root.render([createElement(Probe, { key: 1 }), createElement(Probe, { key: 2 })]));
+    expect(probes()).toBe(1);
+    await act(async () => root.render(createElement(Probe, { key: 1 })));
+    expect(probes()).toBe(1);
+    act(() => root.unmount());
+    expect(probes()).toBe(0);
+  });
 });

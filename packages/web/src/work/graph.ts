@@ -1,8 +1,8 @@
 import type { GraphEdge, GraphNode, SessionGraphData } from '@cwd/shared';
 import type { Edge } from '../runs/flow.ts';
 
-/** A lane at `y`, its label's row from `labelTop`, `labelHeight` tall (a lane after the first starting its border half
- * the gap above it). */
+/** A lane at `y`, its label's row from `labelTop`, `labelHeight` tall (none unlabelled; a lane after the first starts
+ * its border half the gap above it). */
 export type GraphLane = SessionGraphData['lanes'][number] & { y: number; labelTop: number; labelHeight: number };
 export type GraphBox = { node: GraphNode; x: number; y: number; w: number; h: number };
 export type GraphLayout = {
@@ -64,7 +64,7 @@ export function graphLayout(graph: SessionGraphData, labelled = false, rem = 16)
   let y = 0;
   const lanes = graph.lanes.map((lane, i) => {
     const rows = Math.max(1, ...graph.nodes.filter((n) => n.lane === i).map((n) => row.get(n.key)! + 1));
-    const placed = { ...lane, y, labelTop: i > 0 ? y - GAP / 2 : y, labelHeight: LABEL };
+    const placed = { ...lane, y, labelTop: i > 0 && labelled ? y - GAP / 2 : y, labelHeight: label };
     y += label + rows * H + (rows - 1) * GY + GAP;
     return placed;
   });
