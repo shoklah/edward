@@ -361,4 +361,28 @@ describe('layout', () => {
       expect(clear(result)).toBe(true);
     });
   });
+  describe('at a 20px root', () => {
+    const scale = 20 / 16;
+    const grown = ({ x, y, w, h }: Placed) => [x, y, w, h].map((v) => v * scale);
+
+    it.each(AT.flatMap((at) => [['runFull', at], ['runLong', at]] as const))(
+      'lays %s out at %i times 1.25 as at 16px, every place 1.25 times larger',
+      (name, at) => {
+        const stages = stagesOf(STORIES[name].timeline);
+        const base = layout(stages, at);
+        const result = layout(stages, at * scale, 20);
+        expect([result.shape, result.rows, result.width, result.height]).toEqual([base.shape, base.rows, base.width * scale, base.height * scale]);
+        expect(result.placed.map((p) => [p.x, p.y, p.w, p.h])).toEqual(base.placed.map(grown));
+        expect(result.edges.map((e) => [e.from.x, e.from.y, e.to.x, e.to.y])).toEqual(
+          base.edges.map((e) => [e.from.x, e.from.y, e.to.x, e.to.y].map((v) => v * scale)),
+        );
+      },
+    );
+
+    it('no longer wraps the long run at the 16px wrap width', () => {
+      const stages = stagesOf(runLong.timeline);
+      expect(layout(stages, WRAP_MIN).shape).toBe('wrapped');
+      expect(layout(stages, WRAP_MIN, 20).shape).not.toBe('wrapped');
+    });
+  });
 });

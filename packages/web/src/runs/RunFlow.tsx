@@ -3,6 +3,7 @@ import { CircleAlert } from 'lucide-react';
 import { cn } from 'cn';
 import { Time } from '../layout/StatusBanner.tsx';
 import { STEP_LABELS, WARNING_BORDER, WARNING_INK, formatWhole, plural, roundsLabel } from '../lib/format.ts';
+import { useRootFontSize } from '../lib/theme.ts';
 import { flow, useDraw } from '../motion/index.ts';
 import { layout, stuck, type Anchor, type Edge, type Placed, type Shape, type Stage, type Unit } from './flow.ts';
 
@@ -157,7 +158,8 @@ export function RunFlow({ stages, ...pick }: { stages: Stage[] } & Pick) {
   }, []);
   useDraw(frame, avail !== null);
   const id = useId();
-  const { shape, width, height, placed, edges } = useMemo(() => layout(stages, avail), [stages, avail]);
+  const rem = useRootFontSize();
+  const { shape, width, height, placed, edges } = useMemo(() => layout(stages, avail, rem), [stages, avail, rem]);
   const boxes = placed.filter((p): p is Of<'unit'> => p.kind === 'unit');
   const selected = boxes.find((box) => box.unit.id === pick.selected);
   const last = useRef<Of<'unit'> | undefined>(undefined);

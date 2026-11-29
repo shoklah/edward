@@ -482,8 +482,23 @@ function upright(ranks: Rank[], avail: number): Layout {
 
 /** The run's graph by the panel's width: flat when it fits (or before the panel is measured), wrapped when four boxes
  * fit a row, below that flat with narrower pills, then narrower boxes, while every box keeps its `boxNeed`, else
- * upright, so it never scrolls sideways. */
-export function layout(stages: Stage[], avail: number | null): Layout {
+ * upright, so it never scrolls sideways. Laid out for a 16px root font size, then grown to `rem`: the panel's width is
+ * read at 16px first, so the boxes grow with their text and the shapes' breakpoints move with them. */
+export function layout(stages: Stage[], avail: number | null, rem = 16): Layout {
+  const scale = rem / 16;
+  const base = laidOut(stages, avail === null ? null : avail / scale);
+  if (scale === 1) return base;
+  const grow = <T extends Anchor>(a: T): T => ({ ...a, x: a.x * scale, y: a.y * scale, ...(a.lead && { lead: a.lead * scale }) });
+  return {
+    ...base,
+    width: base.width * scale,
+    height: base.height * scale,
+    placed: base.placed.map((p) => ({ ...grow(p), w: p.w * scale, h: p.h * scale })),
+    edges: base.edges.map((e) => ({ ...e, from: grow(e.from), to: grow(e.to) })),
+  };
+}
+
+function laidOut(stages: Stage[], avail: number | null): Layout {
   const ranks = ranksOf(stages);
   const lying = flat(ranks);
   if (avail === null || lying.width <= avail) return lying;
