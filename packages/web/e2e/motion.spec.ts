@@ -560,6 +560,8 @@ test.describe('a run', () => {
     });
     await page.getByRole('link', { name: FULL_TITLE }).click();
     await expect(flow(page)).toBeVisible();
+    // The graph starts in the frame after it is drawn, which may come after the wave has rested.
+    await frames(page);
     await rested(page);
     const all = await takePlayed(page);
     const boxes = drawn(all);
