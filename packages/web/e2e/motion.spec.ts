@@ -1,7 +1,7 @@
 import { AxeBuilder } from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { pinClock } from './fixed-time.ts';
-import { added, answerEdited, frames, hold, landImport, playing, takePlayed, watchAdded, watchPlayed, type Played } from './motion.ts';
+import { added, answerEdited, firstDrawn, frames, hold, landImport, playing, takePlayed, watchAdded, watchPlayed, type Played } from './motion.ts';
 import { settled } from './settled.ts';
 import { startShowing, stopShowing } from './showing.ts';
 
@@ -17,6 +17,7 @@ const moreRuns = (home: any) => { home.thisWeek.runs.full += 3; };
 const newWarning = (home: any) => { home.feed.unshift({ ...home.feed.find((item: any) => item.type === 'warning'), text: 'WARN: simplify never ran' }); };
 /** Mark all seen is answered here, so the server's own seen time stays. */
 const answerSeen = async (page: Page) => {
+  await firstDrawn(page, ['/api/home']);
   await page.route('**/api/seen', (route) => route.fulfill({ status: 204 }));
   await answerEdited(page, '/api/home', (home) => { home.feed = []; });
 };
@@ -609,6 +610,7 @@ test.describe('an import', () => {
   test('a landing of /api/showing alone starts neither', async ({ page }) => {
     await watchAdded(page);
     await page.goto('/', { waitUntil: 'networkidle' });
+    await firstDrawn(page, ['/api/home']);
     const { held, release } = hold();
     await page.route('**/api/home', async (route) => {
       await held;
@@ -687,6 +689,7 @@ test.describe('an import', () => {
     for (const [path, width] of [['/', 1440], ['/weeks', 1440], ['/', 3440], ['/weeks', 3440]] as const) {
       await page.setViewportSize({ width, height: 900 });
       await page.goto(path, { waitUntil: 'networkidle' });
+      await firstDrawn(page, ['/api/home', '/api/weeks']);
       const size = () => page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.scrollHeight]);
       const rest = await size();
       expect(rest[0]).toBe(width);

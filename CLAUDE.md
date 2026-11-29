@@ -222,6 +222,7 @@ The stack is final; the component kit, the graphical libraries and the mockups k
 - A list's rows move only through `useFlow` (`motion/flow.ts`), told why by the press that moves them; a change with no reason given is drawn at once, unless an import lands it.
 - Which numbers an import changed is noticed only by `Num` and `HeatmapTable`'s cells, which rows it added or moved only by `useFlow`, and that an import's data landed only by `useLiveQuery`.
 - A story lands an import with `Import` (`src/test/motion.ts`) and an e2e test with `landImport` (`e2e/motion.ts`), which never changes the server's own import.
+- An e2e test sets a route on a page's API path only once the page has drawn its first data, through `firstDrawn` in `packages/web/e2e/motion.ts` (`landImport` and `answerSeen` call it), since a `networkidle` load can settle before the app's first fetch.
 - The e2e checks and screens run with reduced motion; `e2e/motion.spec.ts` alone turns it on.
 - What motion costs is measured by hand with `pnpm --filter @cwd/web perf:motion` (`--no-filters` for the `clip-path` cut): `e2e/motion-perf.ts`, run by plain Node, so it imports only erasable files with no import Node can't load (`e2e/motion.ts`), with the browser's own clock, since `pinClock` replaces its frames.
 - A story or unit test about motion turns it on with `motionOn` and reads it with `played` (`src/test/motion.ts`), never by timing.
