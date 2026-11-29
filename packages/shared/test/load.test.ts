@@ -50,7 +50,7 @@ describe('loadReport', () => {
     expect(session.project).toBe('/Users/example/Work/tidepool-api');
     expect(session.commands?.[0].name).toBe('superpowers:brainstorming');
     expect(session.advisor?.by_role).toEqual({ main: { calls: 1, flagged: false } });
-    expect(session.advisor?.weeks).toEqual([{ week: '2026-11-08', advisor: 0.06, fable: 0 }]);
+    expect(session.advisor?.weeks).toEqual([{ fable: 0 }]);
     expect(session.notes).toEqual({ notes: 1, changed: 1, missing: 0 });
     expect(session.refusals).toEqual({ no_model: 1 });
     expect(report.sessions.find((s) => s.title === null)).toMatchObject({ start: null, end: null, project: null });
