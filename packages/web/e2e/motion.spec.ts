@@ -1,7 +1,7 @@
 import { AxeBuilder } from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { pinClock } from './fixed-time.ts';
-import { added, answerEdited, frames, hold, landImport, playing, takePlayed, watchAdded, watchPlayed, type Played } from './motion.ts';
+import { added, answerEdited, firstDrawn, frames, hold, landImport, playing, takePlayed, watchAdded, watchPlayed, type Played } from './motion.ts';
 import { settled } from './settled.ts';
 import { startShowing, stopShowing } from './showing.ts';
 
@@ -684,6 +684,7 @@ test.describe('an import', () => {
     for (const [path, width] of [['/', 1440], ['/weeks', 1440], ['/', 3440], ['/weeks', 3440]] as const) {
       await page.setViewportSize({ width, height: 900 });
       await page.goto(path, { waitUntil: 'networkidle' });
+      await firstDrawn(page, ['/api/home', '/api/weeks']);
       const size = () => page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.scrollHeight]);
       const rest = await size();
       expect(rest[0]).toBe(width);

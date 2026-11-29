@@ -79,9 +79,30 @@ export function hold(): { held: Promise<void>; release: () => void } {
   return { held, release };
 }
 
+/** Until the page has drawn its first data: `/api/status` and one of `paths` (any, since a page fetches only its own)
+ * answered since its last load, then drawn. A `networkidle` load can settle before the app's first fetch on a slow
+ * browser. Read from Playwright's requests, since `pinClock`'s clock empties the page's own resource timings. */
+export async function firstDrawn(page: Page, paths: string[]): Promise<void> {
+  for (;;) {
+    const requests = await page.requests();
+    const since = requests.slice(requests.findLastIndex((request) => request.isNavigationRequest()) + 1);
+    const sent = (path: string) => since.find((request) => new URL(request.url()).pathname === path);
+    const status = sent('/api/status');
+    const data = paths.length === 0 ? status : paths.map(sent).find((request) => request !== undefined);
+    if (status && data) {
+      await Promise.all([status.response(), data.response()]);
+      break;
+    }
+    await page.waitForTimeout(50);
+  }
+  await frames(page);
+}
+
 /** Lands an import, with no import on the server: each path of `edits` (a page's API path) answers its own data changed
- * by its function, under a later import's status, once Refresh is pressed and answered (at `answer`, when given). */
+ * by its function, under a later import's status, once Refresh is pressed and answered (at `answer`, when given). Its
+ * routes are set only once the page has drawn its first data, so they never answer that. */
 export async function landImport(page: Page, edits: Record<string, (body: any) => void>, answer?: Promise<void>): Promise<void> {
+  await firstDrawn(page, Object.keys(edits));
   for (const [path, change] of Object.entries(edits)) await answerEdited(page, path, change);
   await answerEdited(page, '/api/status', (status) => (status.lastGoodImportAt = '2026-11-12T12:30:00.000Z'));
   await page.route('**/api/refresh', async (route) => {
