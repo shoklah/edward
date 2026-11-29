@@ -7,6 +7,7 @@ import { Line, Panel } from '../components/Panel.tsx';
 import { runName } from '../components/RunLink.tsx';
 import { SessionLink } from '../components/SessionLink.tsx';
 import { STAGE_LABELS, hiddenLabel } from '../lib/format.ts';
+import { useRootFontSize } from '../lib/theme.ts';
 import { Arrowhead, BOX, at, pathOf } from '../runs/RunFlow.tsx';
 import { graphLayout, type GraphBox } from './graph.ts';
 
@@ -80,7 +81,7 @@ function Legend({ label }: { label: string }) {
 
 /**
  * "How the work spread": the sessions of a change or goal (`label`) as a graph, its lanes labelled on a goal's page, laid out by `graphLayout` at its own
- * size and never shrunk, in a focusable region that scrolls sideways; the edges an SVG hidden from assistive tech, the
+ * size (in rems, at the root's font size) and never shrunk, in a focusable region that scrolls sideways; the edges an SVG hidden from assistive tech, the
  * lanes' labels and the boxes HTML at their places, in reading order. The legend shows with an edge to explain, and a
  * line says how many sessions showing mode left out.
  */
@@ -88,7 +89,8 @@ export function SessionGraph({ graph, label }: { graph: SessionGraphData; label:
   const id = useId();
   // A goal's page labels its lanes; a change's page, one lane and the sessions it linked to, needs none.
   const named = label === 'goal';
-  const { width, height, lanes, boxes, edges } = useMemo(() => graphLayout(graph, named), [graph, named]);
+  const rem = useRootFontSize();
+  const { width, height, lanes, boxes, edges } = useMemo(() => graphLayout(graph, named, rem), [graph, named, rem]);
   return (
     <Panel title="How the work spread" aside={edges.length > 0 && <Legend label={label} />}>
       {boxes.length === 0 ? (
@@ -116,8 +118,8 @@ export function SessionGraph({ graph, label }: { graph: SessionGraphData; label:
               lanes.map((lane, i) => (
                 <div
                   key={i}
-                  className={cn('absolute flex h-[26px] items-start text-xs font-medium whitespace-nowrap', i > 0 && 'border-t pt-1.5')}
-                  style={{ left: 0, top: i > 0 ? lane.y - 12 : lane.y, width }}
+                  className={cn('absolute flex items-start text-xs font-medium whitespace-nowrap', i > 0 && 'border-t pt-1.5')}
+                  style={{ left: 0, top: lane.labelTop, height: lane.labelHeight, width }}
                 >
                   {lane.kind === 'change' && lane.key ? <ChangeLink changeKey={lane.key} title={lane.title} /> : lane.title}
                 </div>

@@ -1,7 +1,7 @@
 import ReactECharts from 'echarts-for-react';
 import { parseTime, weekOf, type AccountsView, type HomeResponse, type SpendGroup, type StepKind } from '@cwd/shared';
 import { STEP_LABELS, formatCompact, formatCost, formatDay, formatUsage, formatUsagePercent, weekLabel } from '../lib/format.ts';
-import { resolveVars, useDark, useFontLoaded } from '../lib/theme.ts';
+import { resolveVars, useDark, useFontLoaded, useRootFontSize } from '../lib/theme.ts';
 import { NUM, Num } from '../components/Num.tsx';
 import { Details, Line, Panel } from '../components/Panel.tsx';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../components/ui/table.tsx';
@@ -179,22 +179,28 @@ function findingsOption(charts: Charts) {
   };
 }
 
+/** A chart in its panel, drawn once the theme's font has loaded. ECharts measures and draws in px (its text at 12px), so
+ * the chart is scaled by the root's font size over 16: it lays out at the width it would have at 16px (the panel's over
+ * the scale) and grows as a whole, its text, room for labels, legend breakpoints and `height` together. A transform, not
+ * `zoom`, since ECharts reads the pointer from `offsetX`, which a transform maps back to the chart's own px and `zoom`
+ * doesn't; the transformed box fills the panel, so nothing overflows. */
 export function Chart({ title, option, height }: { title: string; option: object; height: number }) {
   useDark();
   const fontLoaded = useFontLoaded();
+  const scale = useRootFontSize() / 16;
   return (
     <Panel title={title} className="min-w-0 flex-1">
-      {fontLoaded ? (
-        <ReactECharts
-          role="img"
-          aria-label={`${title}: bars by week; the numbers are in the table below.`}
-          option={resolveVars(option)}
-          opts={{ renderer: 'svg' }}
-          style={{ height }}
-        />
-      ) : (
-        <div style={{ height }} />
-      )}
+      <div style={{ height: height * scale }}>
+        {fontLoaded && (
+          <ReactECharts
+            role="img"
+            aria-label={`${title}: bars by week; the numbers are in the table below.`}
+            option={resolveVars(option)}
+            opts={{ renderer: 'svg' }}
+            style={{ height, width: `${100 / scale}%`, transform: `scale(${scale})`, transformOrigin: '0 0' }}
+          />
+        )}
+      </div>
     </Panel>
   );
 }

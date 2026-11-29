@@ -53,6 +53,18 @@ describe('graphLayout', () => {
     expect(boxOf(layout, 'a')).toMatchObject({ w: 160, h: 76 });
   });
 
+  it("sizes boxes and gaps in rems, so they follow the reader's root font size", () => {
+    const g = graph({ lanes: twoLanes, nodes: [node('a'), node('b'), node('c', 1)], edges: [{ from: 'a', to: 'b', how: 'started' }] });
+    const at16 = graphLayout(g, true);
+    const at20 = graphLayout(g, true, 20);
+    expect(boxOf(at20, 'a')).toMatchObject({ w: 200, h: 95 });
+    expect(boxOf(at20, 'b').x).toBe(boxOf(at16, 'b').x * 1.25);
+    expect(boxOf(at20, 'c').y).toBe(boxOf(at16, 'c').y * 1.25);
+    expect([at20.width, at20.height]).toEqual([at16.width * 1.25, at16.height * 1.25]);
+    expect(at20.lanes[1]).toMatchObject({ labelTop: at20.lanes[1].y - 15, labelHeight: 32.5 });
+    expect(graphLayout(g, false, 20).lanes[1]).toMatchObject({ labelHeight: 0 });
+  });
+
   it('stacks the nodes sharing a lane and a column', () => {
     const layout = graphLayout(
       graph({
