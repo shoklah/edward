@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, within } from 'storybook/test';
+import { expect, waitFor, within } from 'storybook/test';
 import { emptyHome, fullHome, warnedDiagram } from '../test/home.ts';
 import { WorkflowDiagram } from './WorkflowDiagram.tsx';
 
@@ -112,5 +112,35 @@ export const WithWarnings: Story = {
     );
     await expect(within(boxes[0]).queryByRole('link')).toBeNull();
     await expect(within(boxes[0]).queryByText(/warning/)).toBeNull();
+  },
+};
+
+/** At a raised root font size (the reader's browser setting), the boxes and their gaps grow with their text: 8.25rem wide, 2rem apart. */
+export const RaisedFont: Story = {
+  args: { diagram: fullHome.diagram },
+  beforeEach: () => {
+    document.documentElement.style.fontSize = '20px';
+    return () => document.documentElement.style.removeProperty('font-size');
+  },
+  play: async ({ canvas }) => {
+    const boxes = await canvas.findAllByRole('figure');
+    const [first, second] = boxes.map((box) => box.firstElementChild!.getBoundingClientRect());
+    await expect([first.width, second.left - first.left]).toEqual([165, 205]);
+  },
+};
+
+/** A root font size raised while the page is open: the flow lays out again and stays centred in its pane. */
+export const FontRaisedWhileOpen: Story = {
+  args: { diagram: fullHome.diagram },
+  beforeEach: () => () => document.documentElement.style.removeProperty('font-size'),
+  play: async ({ canvas }) => {
+    await canvas.findAllByRole('figure');
+    document.documentElement.style.fontSize = '20px';
+    const pane = canvas.getByRole('region', { name: 'Workflow steps, Full path' }).getBoundingClientRect();
+    await waitFor(() => {
+      const boxes = canvas.getAllByRole('figure').map((box) => box.firstElementChild!.getBoundingClientRect());
+      expect(boxes[0].width).toBe(165);
+      expect(boxes[0].left - pane.left).toBeCloseTo(pane.right - boxes.at(-1)!.right, 0);
+    });
   },
 };
