@@ -67,16 +67,17 @@ export function pathOf(edge: Edge, shape: Shape | 'elbow'): string {
   return `M${from.x} ${from.y} C${m} ${from.y}, ${m} ${to.y}, ${to.x} ${to.y}`;
 }
 
-/** A loop's arc over its box, from its right back to its left. */
-function arcOf({ x, y, w }: Of<'unit'>): string {
+/** A loop's arc over its box, from its right back to its left, its 16px sizes grown by `scale` as `layout`'s are. */
+function arcOf({ x, y, w }: Of<'unit'>, scale: number): string {
   const cx = x + w / 2;
-  const r = Math.min(34, w / 2 - 22);
-  return `M${cx + r} ${y - 1} C${cx + r} ${y - 28}, ${cx - r} ${y - 28}, ${cx - r} ${y - 2}`;
+  const r = Math.min(34 * scale, w / 2 - 22 * scale);
+  const top = y - 28 * scale;
+  return `M${cx + r} ${y - 1} C${cx + r} ${top}, ${cx - r} ${top}, ${cx - r} ${y - 2}`;
 }
 
 /** Each exit chip's dashed edge: down from the box, or from the chip above, then across to the chip. */
-function exitsOf(box: Of<'unit'>, chips: Of<'chip'>[]): string[] {
-  const x = box.x + 12;
+function exitsOf(box: Of<'unit'>, chips: Of<'chip'>[], scale: number): string[] {
+  const x = box.x + 12 * scale;
   return chips.map((chip, i) => {
     const top = i === 0 ? box.y + box.h : chips[i - 1].y + chips[i - 1].h / 2;
     return `M${x} ${top} V${chip.y + chip.h / 2} H${chip.x}`;
@@ -209,7 +210,7 @@ export function RunFlow({ stages, ...pick }: { stages: Stage[] } & Pick) {
               <path
                 key={box.unit.id}
                 className={stuck(box.unit) ? 'text-warning-edge' : 'text-success-edge'}
-                d={arcOf(box)}
+                d={arcOf(box, rem / 16)}
                 fill="none"
                 stroke="currentColor"
                 strokeWidth={1.5}
@@ -218,7 +219,7 @@ export function RunFlow({ stages, ...pick }: { stages: Stage[] } & Pick) {
             ) : null,
           )}
           {boxes.flatMap((box) =>
-            exitsOf(box, chipsOf(box.unit)).map((d, i) => (
+            exitsOf(box, chipsOf(box.unit), rem / 16).map((d, i) => (
               <path key={`${box.unit.id}-${i}`} d={d} fill="none" stroke="currentColor" strokeWidth={1.5} strokeDasharray="3 3" />
             )),
           )}

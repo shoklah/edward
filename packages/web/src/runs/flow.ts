@@ -487,8 +487,7 @@ function upright(ranks: Rank[], avail: number): Layout {
 export function layout(stages: Stage[], avail: number | null, rem = 16): Layout {
   const scale = rem / 16;
   const base = laidOut(stages, avail === null ? null : avail / scale);
-  if (scale === 1) return base;
-  const grow = <T extends Anchor>(a: T): T => ({ ...a, x: a.x * scale, y: a.y * scale, ...(a.lead && { lead: a.lead * scale }) });
+  const grow = <T extends Anchor>(a: T): T => ({ ...a, x: a.x * scale, y: a.y * scale, lead: a.lead && a.lead * scale });
   return {
     ...base,
     width: base.width * scale,
