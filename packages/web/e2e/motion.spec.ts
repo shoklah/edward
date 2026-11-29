@@ -197,7 +197,7 @@ test.describe('the page switch', () => {
       await page.goto('/work?view=runs', { waitUntil: 'networkidle' });
       await startShowing(page);
       await expect(page.getByRole('complementary').getByText('Showing: lantern-notes')).toBeVisible();
-      await expect(page.getByText(/in other projects, counted in totals and charts only/)).toBeVisible();
+      await expect(page.getByRole('main').getByText(/in other projects, counted in totals and charts only/)).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.innerHTML)).not.toContain('tidepool-api');
       expect(await added(page)).toMatchObject({ copies: 0, canvases: 0 });
     });
