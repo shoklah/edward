@@ -267,6 +267,7 @@ test.describe('the page switch', () => {
   test("Home reached by a press has its first load's edges", async ({ page }) => {
     const edges = () => page.locator('.react-flow__edge-path').evaluateAll((paths) => paths.map((path) => path.getAttribute('d')));
     await page.goto('/', { waitUntil: 'networkidle' });
+    await firstDrawn(page, ['/api/home']);
     const first = await edges();
     expect(first.length).toBeGreaterThan(0);
     // Its data not yet here, so its panels come after its loading state, then cached, so they come with the page.
