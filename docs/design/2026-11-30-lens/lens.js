@@ -73,7 +73,7 @@ const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
 const MAX = 96;
 const VERT = `attribute vec2 a; void main() { gl_Position = vec4(a, 0.0, 1.0); }`;
 const FRAG = `precision highp float;
-uniform vec2 uView;
+uniform vec2 uView; uniform sampler2D uTex; uniform int uPass;
 uniform vec3 uLine[3];
 uniform vec4 uOrb[4];      // centre x, y and radii x, y (already cut at the orb's end), in px
 uniform vec4 uOrbCol[4];   // colour and alpha at the centre
@@ -174,9 +174,12 @@ vec3 backdrop(vec2 p) {
   }
   return col;
 }
+// The painted backdrop, read back: it is painted once into a texture, and every redraw only bends and holds it.
+vec3 painted(vec2 p) { return texture2D(uTex, vec2(p.x, uView.y - p.y) / uView).rgb; }
 void main() {
   vec2 p = vec2(gl_FragCoord.x, uView.y - gl_FragCoord.y);
-  vec3 plain = backdrop(p);
+  if (uPass == 0) { gl_FragColor = vec4(backdrop(p), 1.0); return; }
+  vec3 plain = painted(p);
   int hit = -1; float d = 0.0;
   for (int i = 0; i < ${MAX}; i++) { if (i >= uCount) break; float di = box(p, uBox[i], uRad[i]); if (di < 0.5) { hit = i; d = di; } }
   vec3 col = plain;
@@ -192,7 +195,7 @@ void main() {
     vec2 c = b.xy + b.zw * 0.5;
     vec2 base = c + (p - c) * mix(1.0, zoom, min(uBend, 1.0));
     vec2 off = n * slope * bevel * 1.5 * uBend;
-    vec3 bent = vec3(backdrop(base - off).r, backdrop(base - off * (1.0 + uSplit * 0.5)).g, backdrop(base - off * (1.0 + uSplit)).b);
+    vec3 bent = vec3(painted(base - off).r, painted(base - off * (1.0 + uSplit * 0.5)).g, painted(base - off * (1.0 + uSplit)).b);
     bent *= 1.0 + slope * uRim;
     bent = hold(bent, uHoldGlass);
     col = mix(bent, plain, clamp(d + 0.5, 0.0, 1.0));
@@ -212,7 +215,13 @@ gl.linkProgram(prog); gl.useProgram(prog);
 gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
 gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
 gl.enableVertexAttribArray(0); gl.bindAttribLocation(prog, 0, 'a'); gl.vertexAttribPointer(gl.getAttribLocation(prog, 'a'), 2, gl.FLOAT, false, 0, 0);
-const u = (n) => gl.getUniformLocation(prog, n);
+const locs = {};
+const u = (n) => (locs[n] ??= gl.getUniformLocation(prog, n));
+// the painted backdrop's texture, and what it was painted for
+const tex = gl.createTexture(), fbo = gl.createFramebuffer();
+gl.bindTexture(gl.TEXTURE_2D, tex);
+for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+let paintedFor = '', paints = 0;
 document.body.prepend(canvas);
 
 const PANELS = ".glass, [data-slot='table-container']";
@@ -244,11 +253,23 @@ function draw() {
   const [open, under] = state.look === 'lens' ? GLASS[state.glass][state.theme] : [0, 0];
   gl.uniform1f(u('uHoldOpen'), open); gl.uniform1f(u('uHoldGlass'), under);
   gl.uniform1i(u('uKind'), ['orbs', 'veins', 'bokeh', 'ribbons', 'stars', 'contours', 'aurora', 'drops', 'dots', 'night'].indexOf(state.backdrop)); gl.uniform1f(u('uDark'), state.theme === 'dark' ? 1 : 0);
+  const key = [w, h, state.theme, state.backdrop, state.look, state.glass].join();
+  if (key !== paintedFor) {  // paint the backdrop once; scrolling never repaints it
+    paintedFor = key; paints++;
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+    gl.uniform1i(u('uPass'), 0);
+    gl.bindTexture(gl.TEXTURE_2D, null);  // a texture can't be read while it is painted into
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+  }
+  gl.uniform1i(u('uPass'), 1);
   gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-  gl.finish();
   drawn = n; cost = performance.now() - t0;
   const info = $('#lens-info');
-  if (info) info.textContent = state.look === 'lens' ? `${n} lenses, ${cost.toFixed(1)} ms a redraw` : 'CSS backdrop, no canvas';
+  if (info) info.textContent = state.look === 'lens' ? `${n} lenses, backdrop painted ${paints}×` : 'CSS backdrop, no canvas';
 }
 let queued = false;
 function later() { if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; draw(); }); } }
