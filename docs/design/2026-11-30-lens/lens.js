@@ -8,7 +8,7 @@ const state = {
   theme: q.get('theme') ?? 'dark',
   on: q.get('on') ?? 'panels', // panels | pills
   backdrop: q.get('backdrop') ?? 'orbs', // orbs | veins | bokeh | ribbons
-  glass: q.get('glass') ?? 'tint', // tint | thin | clear
+  glass: q.get('glass') ?? 'tint', // tint | mid | smoked | clear: each a tint with the light it lets the backdrop keep
   bend: +(q.get('bend') ?? 1),
   rim: +(q.get('rim') ?? 0.25),
   split: +(q.get('split') ?? 0.12),
@@ -60,6 +60,14 @@ const BACKDROPS = {
     ],
   },
 };
+// Each glass: its CSS tint, and the most light (dark) or least (light) the backdrop may keep on the open page and under
+// a panel, so that every ink still reads at 4.5:1 on every panel surface. Worked out from index.css's inks and surfaces.
+const GLASS = {
+  tint: { dark: [0.1, 0.1], light: [0.42, 0.42] },
+  mid: { dark: [0.18, 0.061], light: [0.22, 0.56] },
+  smoked: { dark: [0.18, 0.046], light: [0.22, 0.64] },
+  clear: { dark: [0.18, 0.033], light: [0.22, 0.74] },
+};
 const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
 
 const MAX = 96;
@@ -70,7 +78,16 @@ uniform vec3 uLine[3];
 uniform vec4 uOrb[4];      // centre x, y and radii x, y (already cut at the orb's end), in px
 uniform vec4 uOrbCol[4];   // colour and alpha at the centre
 uniform vec4 uBox[${MAX}]; uniform float uRad[${MAX}]; uniform int uCount;
-uniform float uBend, uRim, uSplit, uDark; uniform int uKind;
+uniform float uBend, uRim, uSplit, uDark, uHoldOpen, uHoldGlass; uniform int uKind;
+// Holds a colour's light inside what ink can be read on: in dark under a ceiling, in light over a floor, with a soft
+// knee, so the dark of a night sky (the pale of a day one) is left as it is and only what goes past is pressed back.
+vec3 hold(vec3 c, float lim) {
+  if (lim <= 0.0) return c;
+  vec3 w = vec3(0.2126, 0.7152, 0.0722);
+  if (uDark > 0.5) { float L = dot(pow(max(c, 0.0), vec3(2.2)), w); float Ln = lim * (1.0 - exp(-L / lim)); return c * pow(Ln / max(L, 1e-5), 1.0 / 2.2); }
+  vec3 lc = pow(clamp(c, 0.0, 1.0), vec3(2.2)); float D = 1.0 - dot(lc, w), room = 1.0 - lim; float Dn = room * (1.0 - exp(-D / room));
+  return pow(mix(vec3(1.0), lc, Dn / max(D, 1e-5)), vec3(1.0 / 2.2));
+}
 vec3 lay(vec3 col, vec3 c, float a) { return uDark > 0.5 ? mix(col, c, a) : col * mix(vec3(1.0), c, min(a * 1.6, 1.0)); }
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -111,15 +128,6 @@ vec3 backdrop(vec2 p) {
       col = lay(col, oc, a * 0.38);
     }
   }
-  if (uKind == 4 || uKind == 9) {  // stars: a night sky of fine points over the orbs
-    for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
-      vec2 cell = floor(p / 46.0) + vec2(float(i), float(j));
-      float h1 = hash(cell), h2 = hash(cell + 13.3), h3 = hash(cell + 51.9);
-      float rad = 0.5 + 1.5 * h3 * h3 * h3;
-      float a = (1.0 - smoothstep(rad - 0.6, rad + 0.6, length(p - (cell + vec2(h1, h2)) * 46.0))) * (0.25 + 0.75 * h3);
-      col = lay(col, uDark > 0.5 ? vec3(1.0) : vec3(0.35, 0.4, 0.75), a * 0.8);
-    }
-  }
   if (uKind == 5) {  // contours: thin level lines of a slow field, like a chart of the sea floor
     float f = field(p) * 9.0;
     float g = length(vec2(field(p + vec2(1.0, 0.0)), field(p + vec2(0.0, 1.0))) * 9.0 - f) + 1e-4;
@@ -154,6 +162,16 @@ vec3 backdrop(vec2 p) {
     vec2 c = (fract(p / 22.0) - 0.5) * 22.0;
     col = lay(col, uDark > 0.5 ? vec3(1.0) : vec3(0.4, 0.45, 0.8), (1.0 - smoothstep(0.7, 1.7, length(c))) * 0.22);
   }
+  col = hold(col, uHoldOpen);
+  if (uKind == 4 || uKind == 9) {  // stars: a night sky of fine points over the orbs
+    for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+      vec2 cell = floor(p / 46.0) + vec2(float(i), float(j));
+      float h1 = hash(cell), h2 = hash(cell + 13.3), h3 = hash(cell + 51.9);
+      float rad = 0.5 + 1.5 * h3 * h3 * h3;
+      float a = (1.0 - smoothstep(rad - 0.6, rad + 0.6, length(p - (cell + vec2(h1, h2)) * 46.0))) * (0.25 + 0.75 * h3);
+      col = lay(col, uDark > 0.5 ? vec3(1.0) : vec3(0.35, 0.4, 0.75), a * 0.8);
+    }
+  }
   return col;
 }
 void main() {
@@ -176,6 +194,7 @@ void main() {
     vec2 off = n * slope * bevel * 1.5 * uBend;
     vec3 bent = vec3(backdrop(base - off).r, backdrop(base - off * (1.0 + uSplit * 0.5)).g, backdrop(base - off * (1.0 + uSplit)).b);
     bent *= 1.0 + slope * uRim;
+    bent = hold(bent, uHoldGlass);
     col = mix(bent, plain, clamp(d + 0.5, 0.0, 1.0));
   }
   col += (hash(p) - 0.5) / 255.0;  // no banding in the soft orbs
@@ -222,6 +241,8 @@ function draw() {
   gl.uniform4fv(u('uOrbCol'), b.orbs.flatMap(([, , , , c, a]) => [...rgb(c), a]));
   gl.uniform4fv(u('uBox'), boxes); gl.uniform1fv(u('uRad'), radii); gl.uniform1i(u('uCount'), n);
   gl.uniform1f(u('uBend'), state.bend); gl.uniform1f(u('uRim'), state.rim); gl.uniform1f(u('uSplit'), state.split);
+  const [open, under] = state.look === 'lens' ? GLASS[state.glass][state.theme] : [0, 0];
+  gl.uniform1f(u('uHoldOpen'), open); gl.uniform1f(u('uHoldGlass'), under);
   gl.uniform1i(u('uKind'), ['orbs', 'veins', 'bokeh', 'ribbons', 'stars', 'contours', 'aurora', 'drops', 'dots', 'night'].indexOf(state.backdrop)); gl.uniform1f(u('uDark'), state.theme === 'dark' ? 1 : 0);
   gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   gl.finish();
@@ -251,7 +272,7 @@ ctl.innerHTML =
   group('theme', 'Mode', { dark: 'Dark', light: 'Light' }) +
   group('on', 'Lens on', { panels: 'Panels', pills: 'Panels and pills' }) +
   group('backdrop', 'Backdrop', { orbs: 'Orbs, as today', veins: 'Veins', bokeh: 'Bokeh', ribbons: 'Ribbons', stars: 'Stars', contours: 'Contours', aurora: 'Aurora', night: 'Aurora and stars', drops: 'Drops', dots: 'Dots' }) +
-  group('glass', 'Glass', { tint: 'Tinted, as today', thin: 'Thin tint', clear: 'Clear' }) +
+  group('glass', 'Glass', { tint: '62% tint, as today', mid: '45%', smoked: '30%', clear: 'No tint' }) +
   slider('bend', 'Bend', 3, 0.05) + slider('rim', 'Rim light', 0.6, 0.01) + slider('split', 'Colour split', 0.6, 0.01) +
   `<span class="g" id="lens-info"></span>`;
 function sync() {
