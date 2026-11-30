@@ -1,6 +1,6 @@
 # Lens: glass that bends an aurora
 
-Status: draft, waiting for the owner's approval. Goal: dashboard-ui. Path: Full (every page's look changes, a permanent WebGL2 surface is added, and `DESIGN.md`'s backdrop and panels are replaced). Kit: ui [react-tailwind-shadcn]. Mockup: `docs/design/2026-11-30-lens/` (live, on the app's own captured pages with invented data; open `index.html?backdrop=night&glass=pick` through any static server). The approved look is Backdrop **Aurora and stars**, Glass **Chosen: 30% dark, none light**, Canvas **Rides the page**, Bend 1, Rim light 0.25, Colour split 0.12; the other switches are what it was picked from. Captures: `home-dark-1440.png`, `home-dark-375.png`, `home-light-1440.png`, `home-light-375.png` beside it.
+Status: approved by the owner, 2026-12-01. Goal: dashboard-ui. Path: Full (every page's look changes, a permanent WebGL2 surface is added, and `DESIGN.md`'s backdrop and panels are replaced). Kit: ui [react-tailwind-shadcn]. Mockup: `docs/design/2026-11-30-lens/` (live, on the app's own captured pages with invented data; open `index.html?backdrop=night&glass=pick` through any static server). The approved look is Backdrop **Aurora and stars**, Glass **Chosen: 30% dark, none light**, Canvas **Rides the page**, Bend 1, Rim light 0.25, Colour split 0.12; the other switches are what it was picked from. Captures: `home-dark-1440.png`, `home-dark-375.png`, `home-light-1440.png`, `home-light-375.png` beside it.
 
 ## Intent
 
