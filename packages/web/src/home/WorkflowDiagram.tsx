@@ -8,13 +8,15 @@ import { STEP_LABELS, WARNING_BORDER, WARNING_INK, plural, stepWarningsLabel } f
 import { Num } from '../components/Num.tsx';
 import { Option, Options } from '../components/Option.tsx';
 import { Pairs, Panel } from '../components/Panel.tsx';
+import { useRootFontSize } from '../lib/theme.ts';
 
 type StepNode = Node<DiagramStep, 'step'>;
 
-const BOX_WIDTH = 132;
-const GAP = 32;
+// In rems, at the root's font size: React Flow places its boxes in px, so they grow with their text.
+const BOX_WIDTH = 8.25;
+const GAP = 2;
 // The room around the flow, so a box's border is never cut at the edge.
-const PAD = 16;
+const PAD = 1;
 
 /**
  * A step box: the step, how many ran, their findings and how many were acted on; with current warnings naming its step,
@@ -24,7 +26,7 @@ function StepBox({ data }: NodeProps<StepNode>) {
   const warned = data.warnings > 0;
   return (
     <div
-      style={{ width: BOX_WIDTH }}
+      style={{ width: `${BOX_WIDTH}rem` }}
       className={cn(
         'rounded-lg bg-secondary px-2.5 py-2 text-xs',
         warned ? cn('border-2', WARNING_BORDER) : 'border',
@@ -61,10 +63,12 @@ const nodeTypes = { step: StepBox };
 /** One path's steps, left to right, each joined to the next; a picture, not a canvas to edit. Drawn at full size, never
  * shrunk to fit: where the boxes are wider than the panel, the flow scrolls sideways in its own focusable region. */
 function Flow({ steps, name }: { steps: DiagramStep[]; name: string }) {
+  const rem = useRootFontSize();
+  const [box, gap, pad] = [BOX_WIDTH, GAP, PAD].map((rems) => rems * rem);
   const nodes: StepNode[] = steps.map((step, i) => ({
     id: step.step,
     type: 'step',
-    position: { x: i * (BOX_WIDTH + GAP), y: 0 },
+    position: { x: i * (box + gap), y: 0 },
     data: step,
     ariaRole: 'figure',
     ariaLabel: STEP_LABELS[step.step],
@@ -77,16 +81,18 @@ function Flow({ steps, name }: { steps: DiagramStep[]; name: string }) {
   }));
   // React Flow's attribution stays (it asks to be hidden only with a Pro plan), in an ink dark enough to read;
   // marked important, since its CSS is unlayered and would beat the utility.
-  const width = steps.length * (BOX_WIDTH + GAP) - GAP + 2 * PAD;
+  const width = steps.length * (box + gap) - gap + 2 * pad;
   return (
     <div tabIndex={0} role="region" aria-label={`Workflow steps, ${name}`} className="overflow-x-auto">
       <div style={{ minWidth: width }} className="h-40 [&_.react-flow\_\_attribution_a]:text-muted-foreground!">
+        {/* Keyed by the root size, so it fits its view again when that changes: `fitView` fits only on mount. */}
         <ReactFlow
+          key={rem}
           nodes={nodes}
           edges={edges}
           nodeTypes={nodeTypes}
           fitView
-          fitViewOptions={{ maxZoom: 1, padding: `${PAD}px` }}
+          fitViewOptions={{ maxZoom: 1, padding: `${pad}px` }}
           nodesDraggable={false}
           nodesConnectable={false}
           nodesFocusable={false}
