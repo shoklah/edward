@@ -3400,14 +3400,24 @@
       "refusals": {},
       "startup": false,
       "warns": [
-        "WARN: session 5a9d3f12-6e8b-4c7a-9f2d-3b1e0c8a4d56.jsonl: startup guidelines missing"
+        "WARN: session 5a9d3f12-6e8b-4c7a-9f2d-3b1e0c8a4d56.jsonl: typed 'grill-me' but grill-me never loaded",
+        "WARN: session 5a9d3f12-6e8b-4c7a-9f2d-3b1e0c8a4d56.jsonl: typed 'grill-me' but grill-me never loaded"
       ],
       "warnings": [
         {
-          "kind": "startup_missing",
-          "text": "WARN: session 5a9d3f12-6e8b-4c7a-9f2d-3b1e0c8a4d56.jsonl: startup guidelines missing",
+          "kind": "typed_skill_not_loaded",
+          "text": "WARN: session 5a9d3f12-6e8b-4c7a-9f2d-3b1e0c8a4d56.jsonl: typed 'grill-me' but grill-me never loaded",
           "step": null,
-          "skill": null,
+          "skill": "grill-me",
+          "agent": null,
+          "run": null,
+          "session": "/Users/example/.claude/projects/-Users-example-Work-lantern-notes/5a9d3f12-6e8b-4c7a-9f2d-3b1e0c8a4d56.jsonl"
+        },
+        {
+          "kind": "typed_skill_not_loaded",
+          "text": "WARN: session 5a9d3f12-6e8b-4c7a-9f2d-3b1e0c8a4d56.jsonl: typed 'grill-me' but grill-me never loaded",
+          "step": null,
+          "skill": "grill-me",
           "agent": null,
           "run": null,
           "session": "/Users/example/.claude/projects/-Users-example-Work-lantern-notes/5a9d3f12-6e8b-4c7a-9f2d-3b1e0c8a4d56.jsonl"
@@ -3582,20 +3592,8 @@
       },
       "refusals": {},
       "startup": false,
-      "warns": [
-        "WARN: session d4a7c2e9-1b6f-4e83-9c5a-0f2e8b7d3a61.jsonl ran workflow agents but wrote no run record"
-      ],
-      "warnings": [
-        {
-          "kind": "unrecorded_session",
-          "text": "WARN: session d4a7c2e9-1b6f-4e83-9c5a-0f2e8b7d3a61.jsonl ran workflow agents but wrote no run record",
-          "step": null,
-          "skill": null,
-          "agent": null,
-          "run": null,
-          "session": "/Users/example/.claude/projects/-Users-example-Work-tidepool-api/d4a7c2e9-1b6f-4e83-9c5a-0f2e8b7d3a61.jsonl"
-        }
-      ],
+      "warns": [],
+      "warnings": [],
       "title": null,
       "key": "eb057721341ccc4a"
     }
