@@ -364,7 +364,12 @@ test.describe('a run', () => {
   test.beforeEach(({ page }) => page.setViewportSize({ width: 1440, height: 900 }));
 
   const title = (page: Page) => page.getByRole('main').getByRole('heading', { level: 1, name: FULL_TITLE });
-  const rested = (page: Page) => expect.poll(() => playing(page)).toEqual([]);
+  // Not before the frame after the last change: the graph starts drawing itself only then, which may come after the
+  // wave has rested.
+  const rested = async (page: Page) => {
+    await frames(page);
+    await expect.poll(() => playing(page)).toEqual([]);
+  };
 
   const drawn = (all: Played[]) => all.filter((a) => a.inFlow && !a.ring);
 
