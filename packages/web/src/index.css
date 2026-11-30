@@ -300,15 +300,15 @@
     position: relative;
     }
   /* The cue on a region that scrolls sideways (a table, a graph, Home's diagram): its edge fades where more is hidden.
-     The scroll timeline is inactive on a region that fits, so the animation, and with it the mask, doesn't apply. */
+     The scroll timeline is inactive on a region that fits, so the animation, and with it the mask, doesn't apply. Its
+     range ends a tenth of a percent past the scroll's end (past the end edge's switch at 99.5%, and the gap Chrome still
+     counts as the end), so the end never finishes it: a finished animation keeps its end mask after the region widens
+     until it fits. */
   @supports (animation-timeline: scroll()) {
     [data-slot='table-container'], [data-scroll-cue] {
       animation: scroll-cue linear both;
       animation-timeline: scroll(self inline);
-      /* Its range ends a tenth of a percent past the scroll's end, so the end never finishes the animation: a finished
-         one holds its end keyframe, and with it the end's mask, after the region widens until it fits. The end still
-         passes the end edge's switch at 99.5%. Chrome counts a gap under about 0.01% (or a few px) as the end. */
-      animation-range: normal 100.1%;
+      animation-range-end: 100.1%;
       }
     /* A list that scrolls down (Home's feed) takes the same cue on its block axis: its foot fades while more is below. */
     [data-scroll-cue='block'] {

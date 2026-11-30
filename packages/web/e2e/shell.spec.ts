@@ -128,8 +128,9 @@ test("the browser's bar takes the backdrop's colour, and follows the system's li
 test('a table that scrolls sideways fades at the edge hiding columns, and one that fits does not', async ({ page }) => {
   await pinClock(page);
   const mask = (name: string) => page.getByRole('region', { name, exact: true }).evaluate((el) => getComputedStyle(el).maskImage);
+  const table = page.getByRole('region', { name: 'By week table', exact: true });
   const scrollTo = (share: number) =>
-    page.getByRole('region', { name: 'By week table', exact: true }).evaluate((el, share) => { el.scrollLeft = (el.scrollWidth - el.clientWidth) * share; }, share);
+    table.evaluate((el, share) => { el.scrollLeft = (el.scrollWidth - el.clientWidth) * share; }, share);
   const [clear, ink] = ['rgba(0, 0, 0, 0)', 'rgb(0, 0, 0)'];
   await page.setViewportSize({ width: 375, height: 900 });
   await page.goto('/weeks', { waitUntil: 'networkidle' });
@@ -137,7 +138,7 @@ test('a table that scrolls sideways fades at the edge hiding columns, and one th
   expect(await mask('By week table')).toBe(`linear-gradient(to right, ${ink} calc(100% - 48px), ${clear})`);
   // The mask cuts what is drawn outside the box, so the keyboard's focus outline is drawn inside it.
   await page.keyboard.press('Tab');
-  const focus = await page.getByRole('region', { name: 'By week table', exact: true }).evaluate((el) => {
+  const focus = await table.evaluate((el) => {
     el.focus();
     const style = getComputedStyle(el);
     return { visible: el.matches(':focus-visible'), mask: style.maskImage, outline: style.outlineStyle, inside: parseFloat(style.outlineOffset) + parseFloat(style.outlineWidth) <= 0 };
@@ -149,7 +150,7 @@ test('a table that scrolls sideways fades at the edge hiding columns, and one th
   await expect.poll(() => mask('By week table')).toBe(`linear-gradient(to right, ${clear}, ${ink} 48px)`);
   await page.setViewportSize({ width: 2560, height: 900 });
   // Scrolled to its end, then widened until it fits: the end's mask goes with the scroll.
-  expect(await page.getByRole('region', { name: 'By week table', exact: true }).evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(false);
+  expect(await table.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(false);
   await expect.poll(() => mask('By week table')).toBe('none');
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/skills', { waitUntil: 'networkidle' });
