@@ -13,6 +13,7 @@ const state = {
   rim: +(q.get('rim') ?? 0.25),
   split: +(q.get('split') ?? 0.12),
   page: q.get('page') ?? 'home',
+  canvas: q.get('canvas') ?? 'rides', // fixed | rides
 };
 
 // --- pages: the rail's links swap the captured templates in
@@ -73,7 +74,8 @@ const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
 const MAX = 96;
 const VERT = `attribute vec2 a; void main() { gl_Position = vec4(a, 0.0, 1.0); }`;
 const FRAG = `precision highp float;
-uniform vec2 uView; uniform sampler2D uTex; uniform int uPass;
+// uCanvas: the canvas's height, and how far it reaches above the window
+uniform vec2 uView, uCanvas; uniform sampler2D uTex; uniform int uPass;
 uniform vec3 uLine[3];
 uniform vec4 uOrb[4];      // centre x, y and radii x, y (already cut at the orb's end), in px
 uniform vec4 uOrbCol[4];   // colour and alpha at the centre
@@ -175,9 +177,9 @@ vec3 backdrop(vec2 p) {
   return col;
 }
 // The painted backdrop, read back: it is painted once into a texture, and every redraw only bends and holds it.
-vec3 painted(vec2 p) { return texture2D(uTex, vec2(p.x, uView.y - p.y) / uView).rgb; }
+vec3 painted(vec2 p) { return texture2D(uTex, vec2(p.x / uView.x, (uCanvas.x - uCanvas.y - p.y) / uCanvas.x)).rgb; }
 void main() {
-  vec2 p = vec2(gl_FragCoord.x, uView.y - gl_FragCoord.y);
+  vec2 p = vec2(gl_FragCoord.x, uCanvas.x - uCanvas.y - gl_FragCoord.y);
   if (uPass == 0) { gl_FragColor = vec4(backdrop(p), 1.0); return; }
   vec3 plain = painted(p);
   int hit = -1; float d = 0.0;
@@ -222,41 +224,55 @@ const tex = gl.createTexture(), fbo = gl.createFramebuffer();
 gl.bindTexture(gl.TEXTURE_2D, tex);
 for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
 let paintedFor = '', paints = 0;
-document.body.prepend(canvas);
 
 const PANELS = ".glass, [data-slot='table-container']";
 const PILLS = "[data-variant][data-size]:not(.sr-only), select, aside nav a[aria-current], aside nav a.bg-accent";
 const boxes = new Float32Array(MAX * 4), radii = new Float32Array(MAX);
-let drawn = 0, cost = 0;
-function draw() {
-  const w = innerWidth, h = innerHeight;
-  if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
-  gl.viewport(0, 0, w, h);
-  const t0 = performance.now();
-  let n = 0;
-  if (state.look === 'lens') {
-    for (const el of document.querySelectorAll(state.on === 'pills' ? `${PANELS}, ${PILLS}` : PANELS)) {
-      if (n >= MAX || el.closest('#ctl')) continue;
-      const r = el.getBoundingClientRect();
-      if (r.width === 0 || r.bottom < 0 || r.top > h) continue;
-      const rad = Math.min(parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0, Math.min(r.width, r.height) / 2);
-      boxes.set([r.left, r.top, r.width, r.height], n * 4); radii[n++] = rad;
-    }
+// "Rides the page": the canvas is laid in the page, a little taller than the window, and scrolls with it, so between
+// two redraws a panel's lens stays glued to its panel and what is late is only the soft backdrop, by a frame. What stays
+// put in the window (the rail) can't ride: its lens is copied once onto a small fixed canvas of its own.
+const OVER = 256;
+const wrap = Object.assign(document.createElement('div'), { className: 'lens-wrap' });
+wrap.append(canvas); document.body.prepend(wrap);
+const stills = [];  // one small fixed canvas per lens that stays put
+function stillAt(i) { if (!stills[i]) { stills[i] = Object.assign(document.createElement('canvas'), { className: 'lens-still' }); stills[i].setAttribute('aria-hidden', 'true'); wrap.after(stills[i]); } return stills[i]; }
+function staysPut(el) { for (let e = el; e && e !== document.body; e = e.parentElement) { const p = getComputedStyle(e).position; if (p === 'sticky' || p === 'fixed') return true; } return false; }
+let drawn = 0, cost = 0, stillFor = '';
+function measure(h, which) {
+  let n = 0; const fixed = [];
+  if (state.look !== 'lens') return { n, fixed };
+  for (const el of document.querySelectorAll(state.on === 'pills' ? `${PANELS}, ${PILLS}` : PANELS)) {
+    if (n >= MAX || el.closest('#ctl')) continue;
+    const r = el.getBoundingClientRect();
+    if (r.width === 0 || r.bottom < -OVER || r.top > h + OVER) continue;
+    const style = getComputedStyle(el), stays = staysPut(el);
+    if (stays) fixed.push(r);
+    if (stays && which === 'moving') continue;
+    boxes.set([r.left, r.top, r.width, r.height], n * 4); radii[n++] = Math.min(parseFloat(style.borderTopLeftRadius) || 0, Math.min(r.width, r.height) / 2);
   }
+  return { n, fixed };
+}
+function draw() {
+  const rides = state.canvas === 'rides', over = rides ? OVER : 0;
+  const w = innerWidth, h = innerHeight, H = h + 2 * over;
+  document.documentElement.dataset.canvas = state.canvas;
+  if (canvas.width !== w || canvas.height !== H) { canvas.width = w; canvas.height = H; }
+  canvas.style.top = rides ? `${scrollY - over}px` : '';
+  gl.viewport(0, 0, w, H);
+  const t0 = performance.now();
   const b = BACKDROPS[state.theme];
-  gl.uniform2f(u('uView'), w, h);
+  gl.uniform2f(u('uView'), w, h); gl.uniform2f(u('uCanvas'), H, over);
   gl.uniform3fv(u('uLine'), b.line.flatMap(rgb));
   gl.uniform4fv(u('uOrb'), b.orbs.flatMap(([x, y, rx, ry, , , end]) => [x * w, y * h, rx * end, ry * end]));
   gl.uniform4fv(u('uOrbCol'), b.orbs.flatMap(([, , , , c, a]) => [...rgb(c), a]));
-  gl.uniform4fv(u('uBox'), boxes); gl.uniform1fv(u('uRad'), radii); gl.uniform1i(u('uCount'), n);
   gl.uniform1f(u('uBend'), state.bend); gl.uniform1f(u('uRim'), state.rim); gl.uniform1f(u('uSplit'), state.split);
   const [open, under] = state.look === 'lens' ? GLASS[state.glass][state.theme] : [0, 0];
   gl.uniform1f(u('uHoldOpen'), open); gl.uniform1f(u('uHoldGlass'), under);
   gl.uniform1i(u('uKind'), ['orbs', 'veins', 'bokeh', 'ribbons', 'stars', 'contours', 'aurora', 'drops', 'dots', 'night'].indexOf(state.backdrop)); gl.uniform1f(u('uDark'), state.theme === 'dark' ? 1 : 0);
-  const key = [w, h, state.theme, state.backdrop, state.look, state.glass].join();
+  const key = [w, H, state.theme, state.backdrop, state.look, state.glass].join();
   if (key !== paintedFor) {  // paint the backdrop once; scrolling never repaints it
     paintedFor = key; paints++;
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, H, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
     gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
     gl.uniform1i(u('uPass'), 0);
@@ -266,7 +282,25 @@ function draw() {
     gl.bindTexture(gl.TEXTURE_2D, tex);
   }
   gl.uniform1i(u('uPass'), 1);
-  gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  const lenses = (which) => { const m = measure(h, which); gl.uniform4fv(u('uBox'), boxes); gl.uniform1fv(u('uRad'), radii); gl.uniform1i(u('uCount'), m.n); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); return m; };
+  let m;
+  if (rides) {
+    const all = measure(h, 'all');
+    const sKey = [key, state.bend, state.rim, state.split, state.on, ...all.fixed.flatMap((f) => [f.left, f.top, f.width, f.height])].join();
+    if (sKey !== stillFor) {  // what stays put: drawn once with everything, each copied aside
+      stillFor = sKey;
+      if (all.fixed.length) lenses('all');
+      stills.forEach((c, i) => (c.hidden = i >= all.fixed.length));
+      all.fixed.forEach((f, i) => {
+        const c = stillAt(i), x = Math.round(f.left), y = Math.round(f.top), cw = Math.round(f.right) - x, ch = Math.round(f.bottom) - y;
+        c.hidden = false; c.width = cw; c.height = ch;
+        Object.assign(c.style, { left: `${x}px`, top: `${y}px`, width: `${cw}px`, height: `${ch}px` });
+        c.getContext('2d').drawImage(canvas, x, y + over, cw, ch, 0, 0, cw, ch);
+      });
+    }
+    m = lenses('moving');
+  } else { stillFor = ''; stills.forEach((c) => (c.hidden = true)); m = lenses('all'); }
+  const n = m.n + (rides ? m.fixed.length : 0);
   drawn = n; cost = performance.now() - t0;
   const info = $('#lens-info');
   if (info) info.textContent = state.look === 'lens' ? `${n} lenses, backdrop painted ${paints}×` : 'CSS backdrop, no canvas';
@@ -293,6 +327,7 @@ ctl.innerHTML =
   group('theme', 'Mode', { dark: 'Dark', light: 'Light' }) +
   group('on', 'Lens on', { panels: 'Panels', pills: 'Panels and pills' }) +
   group('backdrop', 'Backdrop', { orbs: 'Orbs, as today', veins: 'Veins', bokeh: 'Bokeh', ribbons: 'Ribbons', stars: 'Stars', contours: 'Contours', aurora: 'Aurora', night: 'Aurora and stars', drops: 'Drops', dots: 'Dots' }) +
+  group('canvas', 'Canvas', { fixed: 'Fixed', rides: 'Rides the page' }) +
   group('glass', 'Glass', { tint: '62% tint, as today', mid: '45%', smoked: '30%', clear: 'No tint' }) +
   slider('bend', 'Bend', 3, 0.05) + slider('rim', 'Rim light', 0.6, 0.01) + slider('split', 'Colour split', 0.6, 0.01) +
   `<span class="g" id="lens-info"></span>`;

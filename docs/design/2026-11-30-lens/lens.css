@@ -1,6 +1,12 @@
 /* The lens mockup's own rules: the canvas behind the page, and the control bar (not part of the design). */
-.lens-canvas { position: fixed; inset: 0; z-index: -1; width: 100vw; height: 100vh; display: none; }
-.lens-on .lens-canvas { display: block; }
+.lens-wrap { position: fixed; inset: 0; z-index: -1; display: none; }
+.lens-on .lens-wrap { display: block; }
+.lens-canvas { position: absolute; left: 0; top: 0; display: block; }
+/* riding the page: the wrap spans the document and clips, so the canvas, a little taller than the window, never adds to the scroll */
+[data-canvas='rides'] body { position: relative; }
+[data-canvas='rides'] .lens-wrap { position: absolute; overflow: clip; }
+.lens-still { position: fixed; z-index: -1; display: none; }
+.lens-on .lens-still:not([hidden]) { display: block; }
 .lens-on body::before { display: none; }
 
 #ctl {
