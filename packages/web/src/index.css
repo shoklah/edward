@@ -234,12 +234,14 @@
    it): the far edge at the start, both once scrolled, the near edge at the end. Each step writes its whole mask in fixed
    lengths, since Chrome substitutes a keyframe's var()s once, when the animation starts: a mask built from animated
    lengths keeps its first shape. A gradient doesn't interpolate, so an edge switches at once, half a percent into the
-   scroll or before its end. The mask lives only in the animation, so a table that fits (an inactive timeline) has none:
-   a mask would clip the panel's shadow. */
+   scroll or before its end. The animation runs over twice the scroll, its steps at half their place in it, so the
+   scroll's end is its middle and never finishes it: a finished animation keeps its end mask after the region widens
+   until it fits, and Chrome counts a gap of under a pixel's sixteenth as the end. The mask lives only in the animation,
+   so a table that fits (an inactive timeline) has none: a mask would clip the panel's shadow. */
 @keyframes scroll-cue {
     0% { mask-image: linear-gradient(var(--cue-direction, to right), #000 calc(100% - 3rem), transparent); }
-    1%, 99% { mask-image: linear-gradient(var(--cue-direction, to right), transparent, #000 3rem, #000 calc(100% - 3rem), transparent); }
-    100% { mask-image: linear-gradient(var(--cue-direction, to right), transparent, #000 3rem); }
+    0.5%, 49.5% { mask-image: linear-gradient(var(--cue-direction, to right), transparent, #000 3rem, #000 calc(100% - 3rem), transparent); }
+    50%, 100% { mask-image: linear-gradient(var(--cue-direction, to right), transparent, #000 3rem); }
 }
 
 /* A panel: DESIGN.md's glass recipe. */
@@ -300,11 +302,13 @@
     position: relative;
     }
   /* The cue on a region that scrolls sideways (a table, a graph, Home's diagram): its edge fades where more is hidden.
-     The scroll timeline is inactive on a region that fits, so the animation, and with it the mask, doesn't apply. */
+     The scroll timeline is inactive on a region that fits, so the animation, and with it the mask, doesn't apply; its
+     range is twice the scroll (the keyframes' comment says why). */
   @supports (animation-timeline: scroll()) {
     [data-slot='table-container'], [data-scroll-cue] {
       animation: scroll-cue linear both;
       animation-timeline: scroll(self inline);
+      animation-range-end: 200%;
       }
     /* A list that scrolls down (Home's feed) takes the same cue on its block axis: its foot fades while more is below. */
     [data-scroll-cue='block'] {

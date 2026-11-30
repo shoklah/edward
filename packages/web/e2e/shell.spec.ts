@@ -147,6 +147,27 @@ test('a table that scrolls sideways fades at the edge hiding columns, and one th
   await expect.poll(() => mask('By week table')).toBe(`linear-gradient(to right, ${clear}, ${ink} 48px, ${ink} calc(100% - 48px), ${clear})`);
   await scrollTo(1);
   await expect.poll(() => mask('By week table')).toBe(`linear-gradient(to right, ${clear}, ${ink} 48px)`);
+  // A region scrolled to its end that comes to fit loses the end's mask, however little or much it overflowed.
+  for (const overflow of [10, 1000]) {
+    const masks = await page.evaluate(async (overflow) => {
+      const frame = () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+      const region = Object.assign(document.createElement('div'), { style: 'width: 200px; overflow-x: auto' });
+      const content = Object.assign(document.createElement('div'), { style: `width: ${200 + overflow}px; height: 1px` });
+      region.dataset.scrollCue = '';
+      region.append(content);
+      document.querySelector('main')!.append(region);
+      await frame();
+      region.scrollLeft = overflow;
+      await frame();
+      const end = getComputedStyle(region).maskImage;
+      content.style.width = '100px';
+      await frame();
+      const fits = getComputedStyle(region).maskImage;
+      region.remove();
+      return { end, fits };
+    }, overflow);
+    expect(masks).toEqual({ end: `linear-gradient(to right, ${clear}, ${ink} 48px)`, fits: 'none' });
+  }
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/skills', { waitUntil: 'networkidle' });
   // No mask at all on a table that fits: a mask clips the panel's shadow.
