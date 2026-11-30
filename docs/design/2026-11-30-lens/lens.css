@@ -18,3 +18,9 @@
 #ctl input[type='range'] { width: 90px; accent-color: #7ef9ff; }
 #ctl output { font-variant-numeric: tabular-nums; min-width: 2.2em; }
 main { padding-bottom: 96px; }
+
+/* The glass switch: today's 62% tint, a thin one, or none (the sheen, edge and shadow stay). */
+.dark[data-glass='thin'] { --panel: rgb(28 18 72 / 0.3); }
+.dark[data-glass='clear'] { --panel: rgb(28 18 72 / 0); }
+:root:not(.dark)[data-glass='thin'] { --panel: rgb(255 255 255 / 0.3); }
+:root:not(.dark)[data-glass='clear'] { --panel: rgb(255 255 255 / 0); }

@@ -7,7 +7,8 @@ const state = {
   look: q.get('look') ?? 'lens', // today | lens
   theme: q.get('theme') ?? 'dark',
   on: q.get('on') ?? 'panels', // panels | pills
-  backdrop: q.get('backdrop') ?? 'orbs', // orbs | grain
+  backdrop: q.get('backdrop') ?? 'orbs', // orbs | veins | bokeh | ribbons
+  glass: q.get('glass') ?? 'tint', // tint | thin | clear
   bend: +(q.get('bend') ?? 1),
   rim: +(q.get('rim') ?? 0.25),
   split: +(q.get('split') ?? 0.12),
@@ -69,7 +70,8 @@ uniform vec3 uLine[3];
 uniform vec4 uOrb[4];      // centre x, y and radii x, y (already cut at the orb's end), in px
 uniform vec4 uOrbCol[4];   // colour and alpha at the centre
 uniform vec4 uBox[${MAX}]; uniform float uRad[${MAX}]; uniform int uCount;
-uniform float uBend, uRim, uSplit, uGrain;
+uniform float uBend, uRim, uSplit, uDark; uniform int uKind;
+vec3 lay(vec3 col, vec3 c, float a) { return uDark > 0.5 ? mix(col, c, a) : col * mix(vec3(1.0), c, min(a * 1.6, 1.0)); }
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
@@ -83,7 +85,30 @@ vec3 backdrop(vec2 p) {
     col = mix(col, uOrbCol[i].rgb, a);
   }
   // an option only: fine caustic veins on the backdrop, so there is detail for a lens to bend
-  if (uGrain > 0.0) { float v = noise(p * 0.012) + 0.5 * noise(p * 0.031 + 7.0); v = pow(1.0 - abs(v - 0.75) * 2.2, 6.0); col += uGrain * max(v, 0.0) * 0.16; }
+  // options only: detail on the backdrop, so there is something for a lens to bend
+  if (uKind == 1) { float v = noise(p * 0.012) + 0.5 * noise(p * 0.031 + 7.0); v = pow(max(1.0 - abs(v - 0.75) * 2.2, 0.0), 6.0); col = lay(col, uDark > 0.5 ? vec3(1.0) : vec3(0.75, 0.8, 1.0), v * 0.16); }
+  if (uKind == 2) {  // bokeh: small discs of the orbs' colours, soft-edged
+    vec2 g = floor(p / 170.0);
+    for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+      vec2 cell = g + vec2(float(i), float(j));
+      float h1 = hash(cell), h2 = hash(cell + 31.7), h3 = hash(cell + 77.1);
+      if (h3 < 0.35) continue;
+      vec2 c = (cell + vec2(h1, h2)) * 170.0; float rad = 22.0 + 70.0 * h3 * h1;
+      float a = (1.0 - smoothstep(rad - 5.0, rad, length(p - c))) * (0.1 + 0.22 * h2);
+      int k = int(floor(h1 * 3.999)); vec3 oc = k == 0 ? uOrbCol[0].rgb : k == 1 ? uOrbCol[1].rgb : k == 2 ? uOrbCol[2].rgb : uOrbCol[3].rgb;
+      col = lay(col, oc, a);
+    }
+  }
+  if (uKind == 3) {  // ribbons: bands of the orbs' colours flowing across, a sharp crest and a long soft fall
+    for (int k = 0; k < 5; k++) {
+      float fk = float(k);
+      float y0 = uView.y * (0.12 + 0.19 * fk) + sin(p.x * 0.0035 + fk * 1.7) * 90.0 + sin(p.x * 0.011 + fk * 4.1) * 22.0 + (p.x - uView.x * 0.5) * (0.12 - 0.06 * fk);
+      float e = p.y - y0;
+      float a = e < 0.0 ? smoothstep(-3.0, 0.0, e) : exp(-e / (70.0 + 30.0 * fk));
+      vec3 oc = k == 0 ? uOrbCol[0].rgb : k == 1 ? uOrbCol[1].rgb : k == 2 ? uOrbCol[3].rgb : k == 3 ? uOrbCol[2].rgb : uOrbCol[1].rgb;
+      col = lay(col, oc, a * 0.38);
+    }
+  }
   return col;
 }
 void main() {
@@ -152,7 +177,7 @@ function draw() {
   gl.uniform4fv(u('uOrbCol'), b.orbs.flatMap(([, , , , c, a]) => [...rgb(c), a]));
   gl.uniform4fv(u('uBox'), boxes); gl.uniform1fv(u('uRad'), radii); gl.uniform1i(u('uCount'), n);
   gl.uniform1f(u('uBend'), state.bend); gl.uniform1f(u('uRim'), state.rim); gl.uniform1f(u('uSplit'), state.split);
-  gl.uniform1f(u('uGrain'), state.backdrop === 'grain' ? 1 : 0);
+  gl.uniform1i(u('uKind'), ['orbs', 'veins', 'bokeh', 'ribbons'].indexOf(state.backdrop)); gl.uniform1f(u('uDark'), state.theme === 'dark' ? 1 : 0);
   gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   gl.finish();
   drawn = n; cost = performance.now() - t0;
@@ -168,7 +193,8 @@ new ResizeObserver(later).observe(document.body);
 // --- the controls
 function apply() {
   document.documentElement.classList.toggle('dark', state.theme === 'dark');
-  document.documentElement.classList.toggle('lens-on', state.look === 'lens' || state.backdrop === 'grain');
+  document.documentElement.classList.toggle('lens-on', state.look === 'lens' || state.backdrop !== 'orbs');
+  document.documentElement.dataset.glass = state.glass;
   later();
 }
 const ctl = $('#ctl');
@@ -179,7 +205,8 @@ ctl.innerHTML =
   group('look', 'Look', { today: 'Today', lens: 'Lens' }) +
   group('theme', 'Mode', { dark: 'Dark', light: 'Light' }) +
   group('on', 'Lens on', { panels: 'Panels', pills: 'Panels and pills' }) +
-  group('backdrop', 'Backdrop', { orbs: 'Orbs, as today', grain: 'Orbs with veins' }) +
+  group('backdrop', 'Backdrop', { orbs: 'Orbs, as today', veins: 'Veins', bokeh: 'Bokeh', ribbons: 'Ribbons' }) +
+  group('glass', 'Glass', { tint: 'Tinted, as today', thin: 'Thin tint', clear: 'Clear' }) +
   slider('bend', 'Bend', 3, 0.05) + slider('rim', 'Rim light', 0.6, 0.01) + slider('split', 'Colour split', 0.6, 0.01) +
   `<span class="g" id="lens-info"></span>`;
 function sync() {
