@@ -1,0 +1,20 @@
+/* The lens mockup's own rules: the canvas behind the page, and the control bar (not part of the design). */
+.lens-canvas { position: fixed; inset: 0; z-index: -1; width: 100vw; height: 100vh; display: none; }
+.lens-on .lens-canvas { display: block; }
+.lens-on body::before { display: none; }
+
+#ctl {
+  position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 100;
+  display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; justify-content: center;
+  max-width: calc(100vw - 24px); padding: 8px 14px; border-radius: 16px;
+  background: #14102e; color: #fff; border: 1px solid rgb(255 255 255 / 0.3);
+  font: 500 12px/1.4 'Outfit Variable', system-ui, sans-serif;
+}
+#ctl[hidden] { display: none; }
+#ctl .g { display: inline-flex; align-items: center; gap: 6px; }
+#ctl b { font-weight: 600; opacity: 0.75; }
+#ctl button { border-radius: 9999px; border: 1px solid rgb(255 255 255 / 0.35); padding: 2px 10px; background: transparent; color: #fff; cursor: pointer; }
+#ctl button[aria-pressed='true'] { background: #fff; color: #2a1a6e; }
+#ctl input[type='range'] { width: 90px; accent-color: #7ef9ff; }
+#ctl output { font-variant-numeric: tabular-nums; min-width: 2.2em; }
+main { padding-bottom: 96px; }

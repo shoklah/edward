@@ -1,0 +1,195 @@
+// The lens mockup: edward's own rendered pages (the motion mockup's capture, invented data) with one fixed WebGL canvas
+// behind the page that paints the backdrop, its orbs worked out in the shader, bent under each glass box as a thick
+// lens would bend it. Ported from Olympic-Warriors' direction prototype (lens.js). Throwaway: the look is what is judged.
+const $ = (s, el = document) => el.querySelector(s);
+const q = new URLSearchParams(location.search);
+const state = {
+  look: q.get('look') ?? 'lens', // today | lens
+  theme: q.get('theme') ?? 'dark',
+  on: q.get('on') ?? 'panels', // panels | pills
+  backdrop: q.get('backdrop') ?? 'orbs', // orbs | grain
+  bend: +(q.get('bend') ?? 1),
+  rim: +(q.get('rim') ?? 0.25),
+  split: +(q.get('split') ?? 0.12),
+  page: q.get('page') ?? 'home',
+};
+
+// --- pages: the rail's links swap the captured templates in
+const main = $('#main');
+const PAGES = { '/': 'home', '/weeks': 'weeks', '/work': 'work', '/steps': 'steps' };
+function show(p) {
+  const t = document.getElementById('t-' + p);
+  if (!t) return;
+  state.page = p;
+  main.replaceChildren(t.content.cloneNode(true));
+  for (const a of document.querySelectorAll('aside nav a')) {
+    const is = PAGES[a.getAttribute('href')] === p;
+    a.classList.toggle('font-semibold', is);
+    a.classList.toggle('bg-accent', is);
+  }
+  scrollTo(0, 0);
+  later();
+}
+document.addEventListener('click', (e) => {
+  const a = e.target.closest('a[href]');
+  if (!a || a.closest('#ctl')) return;
+  e.preventDefault();
+  const p = PAGES[a.getAttribute('href')] ?? (a.getAttribute('href').startsWith('/runs/') ? 'run' : null);
+  if (p) show(p);
+});
+
+// --- the backdrop, as index.css states it: centre in % of the window, radii in px, colour, alpha, where it ends
+const BACKDROPS = {
+  dark: {
+    line: ['#1a1240', '#2a1060', '#10204f'],
+    orbs: [
+      [0.12, 0.18, 520, 520, '#ff3cac', 0.55, 0.62],
+      [0.88, 0.12, 620, 620, '#2b86c5', 0.55, 0.62],
+      [0.75, 0.92, 560, 560, '#784ba0', 0.55, 0.62],
+      [0.3, 0.85, 420, 420, '#00d2b8', 0.3, 0.62],
+    ],
+  },
+  light: {
+    line: ['#eef1fb', '#eef1fb', '#eef1fb'],
+    orbs: [
+      [0.1, 0.1, 600, 500, '#a5f3fc', 1, 0.6],
+      [0.9, 0.2, 700, 600, '#c4b5fd', 1, 0.6],
+      [0.7, 0.95, 700, 600, '#fecdd3', 1, 0.6],
+      [0.2, 0.9, 500, 500, '#bbf7d0', 1, 0.6],
+    ],
+  },
+};
+const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
+
+const MAX = 96;
+const VERT = `attribute vec2 a; void main() { gl_Position = vec4(a, 0.0, 1.0); }`;
+const FRAG = `precision highp float;
+uniform vec2 uView;
+uniform vec3 uLine[3];
+uniform vec4 uOrb[4];      // centre x, y and radii x, y (already cut at the orb's end), in px
+uniform vec4 uOrbCol[4];   // colour and alpha at the centre
+uniform vec4 uBox[${MAX}]; uniform float uRad[${MAX}]; uniform int uCount;
+uniform float uBend, uRim, uSplit, uGrain;
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
+float box(vec2 p, vec4 b, float r) { vec2 q = abs(p - b.xy - b.zw * 0.5) - (b.zw * 0.5 - r); return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r; }
+// The backdrop at a point of the window: the 135deg line, then the orbs, the first one on top, as CSS layers them.
+vec3 backdrop(vec2 p) {
+  float t = dot(p - uView * 0.5, vec2(0.70710678)) / ((uView.x + uView.y) * 0.70710678) + 0.5;
+  vec3 col = t < 0.5 ? mix(uLine[0], uLine[1], clamp(t * 2.0, 0.0, 1.0)) : mix(uLine[1], uLine[2], clamp(t * 2.0 - 1.0, 0.0, 1.0));
+  for (int i = 3; i >= 0; i--) {
+    float a = uOrbCol[i].a * (1.0 - clamp(length((p - uOrb[i].xy) / uOrb[i].zw), 0.0, 1.0));
+    col = mix(col, uOrbCol[i].rgb, a);
+  }
+  // an option only: fine caustic veins on the backdrop, so there is detail for a lens to bend
+  if (uGrain > 0.0) { float v = noise(p * 0.012) + 0.5 * noise(p * 0.031 + 7.0); v = pow(1.0 - abs(v - 0.75) * 2.2, 6.0); col += uGrain * max(v, 0.0) * 0.16; }
+  return col;
+}
+void main() {
+  vec2 p = vec2(gl_FragCoord.x, uView.y - gl_FragCoord.y);
+  vec3 plain = backdrop(p);
+  int hit = -1; float d = 0.0;
+  for (int i = 0; i < ${MAX}; i++) { if (i >= uCount) break; float di = box(p, uBox[i], uRad[i]); if (di < 0.5) { hit = i; d = di; } }
+  vec3 col = plain;
+  if (hit >= 0) {
+    vec4 b; float r;
+    for (int i = 0; i < ${MAX}; i++) { if (i == hit) { b = uBox[i]; r = uRad[i]; } }
+    vec2 e = vec2(1.0, 0.0);
+    vec2 n = normalize(vec2(box(p + e.xy, b, r) - box(p - e.xy, b, r), box(p + e.yx, b, r) - box(p - e.yx, b, r)) + 1e-5);
+    float bevel = min(min(b.z, b.w) * 0.5, 40.0);
+    float zoom = mix(0.82, 1.0, smoothstep(60.0, 240.0, min(b.z, b.w)));
+    float t = clamp(-d / bevel, 0.0, 1.0);
+    float slope = pow(1.0 - t, 2.2);
+    vec2 c = b.xy + b.zw * 0.5;
+    vec2 base = c + (p - c) * mix(1.0, zoom, min(uBend, 1.0));
+    vec2 off = n * slope * bevel * 1.5 * uBend;
+    vec3 bent = vec3(backdrop(base - off).r, backdrop(base - off * (1.0 + uSplit * 0.5)).g, backdrop(base - off * (1.0 + uSplit)).b);
+    bent *= 1.0 + slope * uRim;
+    col = mix(bent, plain, clamp(d + 0.5, 0.0, 1.0));
+  }
+  col += (hash(p) - 0.5) / 255.0;  // no banding in the soft orbs
+  gl_FragColor = vec4(col, 1.0);
+}`;
+
+const canvas = document.createElement('canvas');
+canvas.setAttribute('aria-hidden', 'true');
+canvas.className = 'lens-canvas';
+const gl = canvas.getContext('webgl', { antialias: false, alpha: false });
+const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
+const prog = gl.createProgram();
+gl.attachShader(prog, sh(gl.VERTEX_SHADER, VERT)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FRAG));
+gl.linkProgram(prog); gl.useProgram(prog);
+gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+gl.enableVertexAttribArray(0); gl.bindAttribLocation(prog, 0, 'a'); gl.vertexAttribPointer(gl.getAttribLocation(prog, 'a'), 2, gl.FLOAT, false, 0, 0);
+const u = (n) => gl.getUniformLocation(prog, n);
+document.body.prepend(canvas);
+
+const PANELS = ".glass, [data-slot='table-container']";
+const PILLS = "[data-variant][data-size]:not(.sr-only), select, aside nav a[aria-current], aside nav a.bg-accent";
+const boxes = new Float32Array(MAX * 4), radii = new Float32Array(MAX);
+let drawn = 0, cost = 0;
+function draw() {
+  const w = innerWidth, h = innerHeight;
+  if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+  gl.viewport(0, 0, w, h);
+  const t0 = performance.now();
+  let n = 0;
+  if (state.look === 'lens') {
+    for (const el of document.querySelectorAll(state.on === 'pills' ? `${PANELS}, ${PILLS}` : PANELS)) {
+      if (n >= MAX || el.closest('#ctl')) continue;
+      const r = el.getBoundingClientRect();
+      if (r.width === 0 || r.bottom < 0 || r.top > h) continue;
+      const rad = Math.min(parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0, Math.min(r.width, r.height) / 2);
+      boxes.set([r.left, r.top, r.width, r.height], n * 4); radii[n++] = rad;
+    }
+  }
+  const b = BACKDROPS[state.theme];
+  gl.uniform2f(u('uView'), w, h);
+  gl.uniform3fv(u('uLine'), b.line.flatMap(rgb));
+  gl.uniform4fv(u('uOrb'), b.orbs.flatMap(([x, y, rx, ry, , , end]) => [x * w, y * h, rx * end, ry * end]));
+  gl.uniform4fv(u('uOrbCol'), b.orbs.flatMap(([, , , , c, a]) => [...rgb(c), a]));
+  gl.uniform4fv(u('uBox'), boxes); gl.uniform1fv(u('uRad'), radii); gl.uniform1i(u('uCount'), n);
+  gl.uniform1f(u('uBend'), state.bend); gl.uniform1f(u('uRim'), state.rim); gl.uniform1f(u('uSplit'), state.split);
+  gl.uniform1f(u('uGrain'), state.backdrop === 'grain' ? 1 : 0);
+  gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  gl.finish();
+  drawn = n; cost = performance.now() - t0;
+  const info = $('#lens-info');
+  if (info) info.textContent = state.look === 'lens' ? `${n} lenses, ${cost.toFixed(1)} ms a redraw` : 'CSS backdrop, no canvas';
+}
+let queued = false;
+function later() { if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; draw(); }); } }
+addEventListener('scroll', later, { passive: true, capture: true });
+addEventListener('resize', later);
+new ResizeObserver(later).observe(document.body);
+
+// --- the controls
+function apply() {
+  document.documentElement.classList.toggle('dark', state.theme === 'dark');
+  document.documentElement.classList.toggle('lens-on', state.look === 'lens' || state.backdrop === 'grain');
+  later();
+}
+const ctl = $('#ctl');
+if (q.get('bar') === '0') ctl.hidden = true;
+const group = (key, label, options) => `<span class="g"><b>${label}</b>${Object.entries(options).map(([v, t]) => `<button data-k="${key}" data-v="${v}">${t}</button>`).join('')}</span>`;
+const slider = (key, label, max, step) => `<label class="g"><b>${label}</b><input type="range" data-k="${key}" min="0" max="${max}" step="${step}"><output data-o="${key}"></output></label>`;
+ctl.innerHTML =
+  group('look', 'Look', { today: 'Today', lens: 'Lens' }) +
+  group('theme', 'Mode', { dark: 'Dark', light: 'Light' }) +
+  group('on', 'Lens on', { panels: 'Panels', pills: 'Panels and pills' }) +
+  group('backdrop', 'Backdrop', { orbs: 'Orbs, as today', grain: 'Orbs with veins' }) +
+  slider('bend', 'Bend', 3, 0.05) + slider('rim', 'Rim light', 0.6, 0.01) + slider('split', 'Colour split', 0.6, 0.01) +
+  `<span class="g" id="lens-info"></span>`;
+function sync() {
+  for (const b of ctl.querySelectorAll('button')) b.setAttribute('aria-pressed', String(state[b.dataset.k] === b.dataset.v));
+  for (const i of ctl.querySelectorAll('input')) { i.value = state[i.dataset.k]; ctl.querySelector(`[data-o="${i.dataset.k}"]`).textContent = (+state[i.dataset.k]).toFixed(2); }
+  apply();
+}
+ctl.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { state[b.dataset.k] = b.dataset.v; sync(); } });
+ctl.addEventListener('input', (e) => { state[e.target.dataset.k] = +e.target.value; sync(); });
+
+show(state.page);
+sync();
+document.fonts.ready.then(later);
