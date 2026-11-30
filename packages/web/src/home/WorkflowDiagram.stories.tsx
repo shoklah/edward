@@ -146,7 +146,8 @@ export const FontRaisedWhileOpen: Story = {
   },
 };
 
-/** At a raised root font size in a pane narrower than the flow, the boxes keep their size and the flow scrolls: never shrunk to fit. */
+/** At a raised root font size in a pane narrower than the flow, the boxes keep their size and the flow scrolls: never
+ * shrunk to fit. The region's edge fades where more steps are hidden. */
 export const RaisedFontNarrow: Story = {
   args: { diagram: fullHome.diagram },
   decorators: [width(700)],
@@ -156,8 +157,25 @@ export const RaisedFontNarrow: Story = {
   },
   play: async ({ canvas }) => {
     const boxes = (await canvas.findAllByRole('figure')).map((box) => box.firstElementChild!.getBoundingClientRect());
-    const flow = canvas.getByRole('region', { name: 'Workflow steps, Full path' }).firstElementChild!.getBoundingClientRect();
+    const region = canvas.getByRole('region', { name: 'Workflow steps, Full path' });
+    const flow = region.firstElementChild!.getBoundingClientRect();
     await expect(boxes.map((box) => box.width)).toEqual([165, 165, 165, 165, 165]);
-    await expect(flow.right - boxes.at(-1)!.right).toBeCloseTo(20, 0);
+    await expect(flow.right - boxes.at(-1)!.right).toBeCloseTo(0, 0);
+    await expect(region.scrollWidth).toBeGreaterThan(region.clientWidth);
+    await expect(getComputedStyle(region).maskImage).toContain('100% - 60px');
+  },
+};
+
+/** A pane as wide as the boxes but not the room around them: nothing is hidden, so the flow neither scrolls nor fades. */
+export const FitsWithoutItsMargin: Story = {
+  args: { diagram: fullHome.diagram },
+  decorators: [width(834)],
+  play: async ({ canvas }) => {
+    const boxes = (await canvas.findAllByRole('figure')).map((box) => box.firstElementChild!.getBoundingClientRect());
+    const region = canvas.getByRole('region', { name: 'Workflow steps, Full path' });
+    await expect(boxes.at(-1)!.right - boxes[0].left).toBeLessThanOrEqual(region.clientWidth);
+    await expect(boxes.map((box) => box.width)).toEqual([132, 132, 132, 132, 132]);
+    await expect(region.scrollWidth).toBe(region.clientWidth);
+    await expect(getComputedStyle(region).maskImage).toBe('none');
   },
 };

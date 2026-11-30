@@ -299,8 +299,8 @@
   [data-scroll-cue] {
     position: relative;
     }
-  /* The cue on a table that scrolls sideways: its edge fades where more columns are hidden. The scroll timeline is
-     inactive on a table that fits, so the animation, and with it the mask, doesn't apply. */
+  /* The cue on a region that scrolls sideways (a table, a graph, Home's diagram): its edge fades where more is hidden.
+     The scroll timeline is inactive on a region that fits, so the animation, and with it the mask, doesn't apply. */
   @supports (animation-timeline: scroll()) {
     [data-slot='table-container'], [data-scroll-cue] {
       animation: scroll-cue linear both;
