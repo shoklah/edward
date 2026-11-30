@@ -217,6 +217,19 @@ describe('importReport', () => {
     });
   });
 
+  test("a version's same-text warnings are one stored row, after a rebuild too", () => {
+    const { db } = freshDb();
+    const report = importFixture(db, 'report-full', FIRST, null, (raw) => {
+      raw.sessions[1].warns.push(raw.sessions[1].warns[0]);
+    });
+    expect(report.sessions[1]!.warns).toHaveLength(2);
+    const ofSession = () => listWarnings(db).filter((w) => w.key === sessionKey(report.sessions[1]!));
+    expect(ofSession()).toHaveLength(1);
+    expect(lastImport(db)!.ok).toBe(true);
+    rebuildDerived(db);
+    expect(ofSession()).toHaveLength(1);
+  });
+
   test('a later export with no warning objects keeps the known kind', () => {
     const { db } = freshDb();
     const report = importFixture(db, 'report-v5', FIRST);

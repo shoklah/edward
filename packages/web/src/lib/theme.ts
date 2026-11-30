@@ -77,7 +77,7 @@ const subscribeRootFont = (onChange: () => void) => {
 };
 
 /** The root's font size in px, re-rendering its caller when it changes: what sizes in px (the session graph, the
- * charts, Home's workflow diagram) follow it. */
+ * run graph, the charts, Home's workflow diagram) follow it. */
 export function useRootFontSize(): number {
   return useSyncExternalStore(subscribeRootFont, rootFontSize);
 }

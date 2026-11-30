@@ -203,8 +203,8 @@ export function runFacts(run: RunEntry): Omit<RunFacts, 'key' | 'projectKey'> {
     // pcts: the run's estimates per account (unitPcts), in percent of the weekly limits.
     pcts: unitPcts(run),
     findings: splitFindings(run.steps ?? []),
-    // warnings: the number of the run's warns.
-    warnings: run.warns?.length ?? 0,
+    // warnings: the number of the run's distinct warns, one per text as the stored warnings are.
+    warnings: new Set(run.warns ?? []).size,
     // stops: record.stops.
     stops: record?.stops ?? null,
     tasks: record?.tasks ?? null,

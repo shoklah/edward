@@ -235,8 +235,12 @@ describe('the feed', () => {
     setSeenAt(db, new Date(0));
     setShowing(db, [projectKey('/Users/example/Work/lantern-notes')]);
     const { feed } = await home(db);
+    // The lantern-notes session's two warnings share their text, so they are stored as one.
     expect(feed.filter((item) => item.type === 'warning' && item.runKey === null)).toEqual([
-      expect.objectContaining({ text: 'WARN: session a session: startup guidelines missing', sessionId: null }),
+      expect.objectContaining({
+        text: "WARN: session a session: typed 'grill-me' but grill-me never loaded",
+        sessionId: null,
+      }),
     ]);
   });
   test("a run's item carries its headline, masked with showing on, and nothing leaks", async () => {
@@ -296,7 +300,8 @@ describe('skills and commands', () => {
 
   test("grill-me's typed triggers never met count once on the session and once on the tidepool run", async () => {
     const { usage } = await home(dbWith(fixture('report-v6')));
-    // The two-run session typed /grill-me twice, once inside the webhooks run's window: it counts once.
+    // The two-run session typed /grill-me twice, once inside the webhooks run's window: it counts once. Each command
+    // has its typed trigger at its time (the session's, then the webhooks run's), so each typing counts once.
     expect(row(usage.thisWeek.rows, 'grill-me')).toEqual({
       name: 'grill-me',
       kind: 'skill',
@@ -319,19 +324,19 @@ describe('skills and commands', () => {
     });
   });
 
-  test('a plugin command x:y counts on skill y, its session counted once', async () => {
+  test('a plugin command x:y counts on skill y as typed, its session counted once', async () => {
     const raw = fixture('report-v6');
     // The tidepool session of Nov 9 typed /superpowers:brainstorming and now never loads it.
     raw.sessions[3].skills = [];
     const { usage } = await home(dbWith(raw));
     expect(row(usage.thisWeek.rows, 'superpowers:brainstorming')).toBeUndefined();
-    // The plan run of Nov 8 loaded brainstorming.
+    // The plan run of Nov 8 loaded brainstorming; the command counts as typed, with no trigger to stay never loaded.
     expect(row(usage.thisWeek.rows, 'brainstorming')).toEqual({
       name: 'brainstorming',
       kind: 'skill',
       sessions: 1,
       runs: 1,
-      typed: 0,
+      typed: 1,
       typedNeverLoaded: 0,
     });
   });
@@ -348,9 +353,25 @@ describe('skills and commands', () => {
       kind: 'skill',
       sessions: 1,
       runs: 0,
-      typed: 0,
+      typed: 1,
       typedNeverLoaded: 0,
     });
+  });
+
+  test("a command at no time of its skill's triggers counts as typed, never loaded only the triggers", async () => {
+    const raw = fixture('report-v6');
+    // The two-run session also types /grill-me on Nov 9, with no trigger at that time.
+    raw.sessions[1].commands.push({ name: 'grill-me', time: '2026-11-09T10:00:00.000Z' });
+    const { usage } = await home(dbWith(raw));
+    expect(row(usage.thisWeek.rows, 'grill-me')).toMatchObject({ sessions: 1, typed: 3, typedNeverLoaded: 2 });
+  });
+
+  test("a command whose trigger sits on a run finished in a later session of its chain still counts once", async () => {
+    const raw = fixture('report-v6');
+    // The webhooks run, holding the second /grill-me's trigger, finished in the session it handed off to.
+    raw.runs[5].window.transcript = raw.sessions[2].file;
+    const { usage } = await home(dbWith(raw));
+    expect(row(usage.thisWeek.rows, 'grill-me')).toMatchObject({ typed: 2, typedNeverLoaded: 2 });
   });
 
   test("a session's own typed trigger counts it among the skill's sessions", async () => {

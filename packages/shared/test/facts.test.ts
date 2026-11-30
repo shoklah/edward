@@ -60,6 +60,13 @@ describe('runFacts', () => {
     expect(runFacts(run('small')).waves).toBe(0);
   });
 
+  test("warnings counts the run's distinct warning texts, as the stored warnings do", () => {
+    const full = run('full');
+    const [w] = full.warns!;
+    expect(runFacts({ ...full, warns: [w, w, `${w} again`] }).warnings).toBe(2);
+    expect(runFacts({ ...full, warns: null }).warnings).toBe(0);
+  });
+
   test('the record and the entry give the rest', () => {
     const full = run('full');
     expect(runFacts(full)).toMatchObject({
