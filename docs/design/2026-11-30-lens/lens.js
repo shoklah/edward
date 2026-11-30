@@ -111,7 +111,7 @@ vec3 backdrop(vec2 p) {
       col = lay(col, oc, a * 0.38);
     }
   }
-  if (uKind == 4) {  // stars: a night sky of fine points over the orbs
+  if (uKind == 4 || uKind == 9) {  // stars: a night sky of fine points over the orbs
     for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
       vec2 cell = floor(p / 46.0) + vec2(float(i), float(j));
       float h1 = hash(cell), h2 = hash(cell + 13.3), h3 = hash(cell + 51.9);
@@ -126,14 +126,20 @@ vec3 backdrop(vec2 p) {
     float a = 1.0 - smoothstep(0.5, 1.4, abs(fract(f) - 0.5) / g);
     col = lay(col, uDark > 0.5 ? vec3(1.0) : vec3(0.45, 0.5, 0.85), a * 0.2);
   }
-  if (uKind == 6) {  // aurora: curtains of light with fine vertical threads
-    float s = noise(vec2(p.x * 0.005, p.y * 0.0012));
-    float threads = noise(vec2(p.x * 0.09 + s * 9.0, p.y * 0.004));
-    float curtain = pow(noise(vec2(p.x * 0.007 + s * 2.0, p.y * 0.0016 + 4.0)), 2.0);
-    float top = uView.y * (0.15 + 0.3 * noise(vec2(p.x * 0.004, 2.0)));
-    float fall = smoothstep(top - 4.0, top + 6.0, p.y) * exp(-max(p.y - top, 0.0) / (uView.y * 0.45));
-    vec3 oc = mix(uOrbCol[3].rgb, uOrbCol[0].rgb, clamp((p.y - top) / (uView.y * 0.5), 0.0, 1.0));
-    col = lay(col, oc, fall * (0.25 + 0.75 * curtain) * (0.45 + 0.55 * threads) * 0.75);
+  if (uKind == 6 || uKind == 9) {  // aurora: several curtains of light down the page, each with a wavy crest and fine vertical threads
+    for (int k = 0; k < 5; k++) {
+      float fk = float(k);
+      float s = noise(vec2(p.x * 0.005 + fk * 3.1, p.y * 0.0012));
+      float threads = noise(vec2(p.x * 0.09 + s * 9.0 + fk * 17.0, p.y * 0.004));
+      float along = smoothstep(0.25, 0.7, noise(vec2(p.x * 0.0022 + fk * 5.7, fk)));  // a curtain comes and goes across the page
+      float top = uView.y * (0.04 + 0.21 * fk) + (noise(vec2(p.x * 0.004 + fk * 2.3, 2.0)) - 0.5) * uView.y * 0.3 + sin(p.x * 0.013 + fk * 2.0) * 10.0;
+      float e = p.y - top;
+      float fall = smoothstep(-4.0, 6.0, e) * exp(-max(e, 0.0) / (uView.y * (0.2 + 0.04 * fk)));
+      vec3 c0 = k == 0 ? uOrbCol[3].rgb : k == 1 ? uOrbCol[1].rgb : k == 2 ? uOrbCol[0].rgb : k == 3 ? uOrbCol[3].rgb : uOrbCol[2].rgb;
+      vec3 c1 = k == 0 ? uOrbCol[0].rgb : k == 1 ? uOrbCol[2].rgb : k == 2 ? uOrbCol[1].rgb : k == 3 ? uOrbCol[1].rgb : uOrbCol[0].rgb;
+      vec3 oc = mix(c0, c1, clamp(e / (uView.y * 0.3), 0.0, 1.0));
+      col = lay(col, oc, fall * (0.2 + 0.8 * along) * (0.45 + 0.55 * threads) * 0.7);
+    }
   }
   if (uKind == 7) {  // drops: a few large liquid shapes with a defined edge, merging like drops on one surface
     float f = 0.0; vec3 acc = vec3(0.0);
@@ -216,7 +222,7 @@ function draw() {
   gl.uniform4fv(u('uOrbCol'), b.orbs.flatMap(([, , , , c, a]) => [...rgb(c), a]));
   gl.uniform4fv(u('uBox'), boxes); gl.uniform1fv(u('uRad'), radii); gl.uniform1i(u('uCount'), n);
   gl.uniform1f(u('uBend'), state.bend); gl.uniform1f(u('uRim'), state.rim); gl.uniform1f(u('uSplit'), state.split);
-  gl.uniform1i(u('uKind'), ['orbs', 'veins', 'bokeh', 'ribbons', 'stars', 'contours', 'aurora', 'drops', 'dots'].indexOf(state.backdrop)); gl.uniform1f(u('uDark'), state.theme === 'dark' ? 1 : 0);
+  gl.uniform1i(u('uKind'), ['orbs', 'veins', 'bokeh', 'ribbons', 'stars', 'contours', 'aurora', 'drops', 'dots', 'night'].indexOf(state.backdrop)); gl.uniform1f(u('uDark'), state.theme === 'dark' ? 1 : 0);
   gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   gl.finish();
   drawn = n; cost = performance.now() - t0;
@@ -244,7 +250,7 @@ ctl.innerHTML =
   group('look', 'Look', { today: 'Today', lens: 'Lens' }) +
   group('theme', 'Mode', { dark: 'Dark', light: 'Light' }) +
   group('on', 'Lens on', { panels: 'Panels', pills: 'Panels and pills' }) +
-  group('backdrop', 'Backdrop', { orbs: 'Orbs, as today', veins: 'Veins', bokeh: 'Bokeh', ribbons: 'Ribbons', stars: 'Stars', contours: 'Contours', aurora: 'Aurora', drops: 'Drops', dots: 'Dots' }) +
+  group('backdrop', 'Backdrop', { orbs: 'Orbs, as today', veins: 'Veins', bokeh: 'Bokeh', ribbons: 'Ribbons', stars: 'Stars', contours: 'Contours', aurora: 'Aurora', night: 'Aurora and stars', drops: 'Drops', dots: 'Dots' }) +
   group('glass', 'Glass', { tint: 'Tinted, as today', thin: 'Thin tint', clear: 'Clear' }) +
   slider('bend', 'Bend', 3, 0.05) + slider('rim', 'Rim light', 0.6, 0.01) + slider('split', 'Colour split', 0.6, 0.01) +
   `<span class="g" id="lens-info"></span>`;
