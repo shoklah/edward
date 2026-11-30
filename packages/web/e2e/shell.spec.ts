@@ -147,6 +147,10 @@ test('a table that scrolls sideways fades at the edge hiding columns, and one th
   await expect.poll(() => mask('By week table')).toBe(`linear-gradient(to right, ${clear}, ${ink} 48px, ${ink} calc(100% - 48px), ${clear})`);
   await scrollTo(1);
   await expect.poll(() => mask('By week table')).toBe(`linear-gradient(to right, ${clear}, ${ink} 48px)`);
+  await page.setViewportSize({ width: 2560, height: 900 });
+  // Scrolled to its end, then widened until it fits: the end's mask goes with the scroll.
+  expect(await page.getByRole('region', { name: 'By week table', exact: true }).evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(false);
+  await expect.poll(() => mask('By week table')).toBe('none');
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/skills', { waitUntil: 'networkidle' });
   // No mask at all on a table that fits: a mask clips the panel's shadow.

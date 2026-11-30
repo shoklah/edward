@@ -305,6 +305,10 @@
     [data-slot='table-container'], [data-scroll-cue] {
       animation: scroll-cue linear both;
       animation-timeline: scroll(self inline);
+      /* Its range ends a tenth of a percent past the scroll's end, so the end never finishes the animation: a finished
+         one holds its end keyframe, and with it the end's mask, after the region widens until it fits. The end still
+         passes the end edge's switch at 99.5%. Chrome counts a gap under about 0.01% (or a few px) as the end. */
+      animation-range: normal 100.1%;
       }
     /* A list that scrolls down (Home's feed) takes the same cue on its block axis: its foot fades while more is below. */
     [data-scroll-cue='block'] {
