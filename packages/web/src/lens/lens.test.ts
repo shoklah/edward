@@ -21,6 +21,17 @@ const scheme = {
   addEventListener: (_: string, listener: () => void) => themeListeners.add(listener),
   removeEventListener: (_: string, listener: () => void) => themeListeners.delete(listener),
 } as unknown as MediaQueryList;
+/** Reduced transparency's listeners; the query matches while `matching` holds it. */
+const lessListeners = new Set<() => void>();
+const LESS = '(prefers-reduced-transparency: reduce)';
+const less = {
+  get matches() {
+    return matching.has(LESS);
+  },
+  media: LESS,
+  addEventListener: (_: string, listener: () => void) => lessListeners.add(listener),
+  removeEventListener: (_: string, listener: () => void) => lessListeners.delete(listener),
+} as unknown as MediaQueryList;
 
 // A 400x300 panel at (100, 100) holding a nested one, a sticky panel, a notice bar on the backdrop and a table container
 // below the fold, in a page 2400 px tall.
@@ -99,7 +110,7 @@ const rectOf = (name: string) => document.querySelector(`[data-test="${name}"]`)
 beforeEach(async () => {
   await browser.viewport(1000, 700);
   vi.spyOn(window, 'matchMedia').mockImplementation((query) =>
-    query === SCHEME ? scheme : matching.has(query) ? ({ matches: true, media: query } as MediaQueryList) : matchMedia(query),
+    query === SCHEME ? scheme : query === LESS ? less : matching.has(query) ? ({ matches: true, media: query } as MediaQueryList) : matchMedia(query),
   );
   unmount = page(FIXTURE);
   lens = startLens({ software: true });
@@ -296,11 +307,27 @@ test('a scroll inside a panel moves no lens', async () => {
 });
 
 test('reduced transparency: the backdrop stays, no lens is drawn', () => {
-  matching.add('(prefers-reduced-transparency: reduce)');
+  matching.add(LESS);
   restart()!.redraw();
   expect(pixel(backdrop(), 500, 600)[3]).toBe(255);
   expect(lensAt(300, 250)[3]).toBe(0);
   expect(stills()).toHaveLength(0);
+});
+
+test('reduced transparency turned off while idle: the lenses are drawn again, and stop stops listening', async () => {
+  matching.add(LESS);
+  restart()!.redraw();
+  expect(lensAt(300, 250)[3]).toBe(0);
+  await frames(4);
+  const draws = vi.spyOn(WebGL2RenderingContext.prototype, 'drawArrays');
+  matching.delete(LESS);
+  for (const listener of lessListeners) listener();
+  await frames();
+  expect(draws).toHaveBeenCalled();
+  lens!.redraw();
+  expect(lensAt(300, 250)[3]).toBe(255);
+  lens!.stop();
+  expect(lessListeners.size).toBe(0);
 });
 
 test('a lost context removes the class and the canvases', async () => {

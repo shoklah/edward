@@ -273,6 +273,7 @@ function run(software: boolean, restart: () => void): Lens | null {
   addEventListener('scroll', schedule, { capture: true, passive: true });
   addEventListener('resize', schedule);
   const offTheme = onSystemTheme(schedule);
+  lessTransparency.addEventListener('change', schedule);
 
   const end = () => {
     live = false;
@@ -284,6 +285,7 @@ function run(software: boolean, restart: () => void): Lens | null {
     removeEventListener('scroll', schedule, { capture: true });
     removeEventListener('resize', schedule);
     offTheme();
+    lessTransparency.removeEventListener('change', schedule);
     canvas.removeEventListener('webglcontextlost', lost);
     root.classList.remove('lens');
     for (const el of [backdrop, page, ...stills]) el.remove();
