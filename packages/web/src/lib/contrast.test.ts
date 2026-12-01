@@ -155,8 +155,10 @@ for (const m of MODES) {
     expect(worst(lensed.inks.foreground, open)).toBeGreaterThanOrEqual(4.5);
   });
   test(`${name}: lens, primary ink on a select and on an unpressed option over the open limit`, () => {
+    // An unpressed option is the outline Button: `bg-background` in light, `dark:bg-input/30` in dark.
     const input = lensed.colour('input');
-    const controls = [lensed.colour('secondary'), [input[0], input[1], input[2], input[3] * 0.3] as Rgba];
+    const option: Rgba = name === 'light' ? lensed.colour('background') : [input[0], input[1], input[2], input[3] * 0.3];
+    const controls = [lensed.colour('secondary'), option];
     for (const control of controls) expect(worst(lensed.inks.foreground, open.map((b) => over(control, b)))).toBeGreaterThanOrEqual(4.5);
   });
   test(`${name}: lens, notice ink on the notice bar at the notice limit`, () => {
