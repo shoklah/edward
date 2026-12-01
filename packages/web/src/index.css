@@ -157,7 +157,7 @@
     --on-shade-3: #10162f;
     --on-shade-4: #000000;
     --on-shade-5: #ffffff;
-    /* The mark's pupil, two of the backdrop's orbs, the same in both modes (so only here, not in .dark). */
+    /* The mark's pupil, the aurora's pink and teal, the same in both modes (so only here, not in .dark). */
     --mark-pink: #ff3cac;
     --mark-teal: #00d2b8;
     /* The firm spring, `FIRM` in `motion/play.ts`, the same in both modes. */
