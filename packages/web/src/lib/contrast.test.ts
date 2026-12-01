@@ -184,6 +184,22 @@ for (const m of MODES) {
   test(`${name}: lens, notice ink on the notice bar over a panel`, () => {
     expect(worst(lensed.colour('notice-ink'), lensed.noticeOnPanel)).toBeGreaterThanOrEqual(4.5);
   });
+  // Showing mode's "Stop showing": an outline Button on the notice bar, in the bar's ink at rest, on the bar over the
+  // backdrop (under 768 px) and over a panel (the rail's foot).
+  const stopShowing: [string, Rgba, Rgba][] =
+    name === 'light'
+      ? [
+          ['at rest (bg-background)', lensed.colour('notice-ink'), lensed.colour('background')],
+          ['hovered (hover:bg-accent)', lensed.colour('accent-foreground'), lensed.colour('accent')],
+        ]
+      : [
+          ['at rest (bg-input/30)', lensed.colour('notice-ink'), [input[0], input[1], input[2], input[3] * 0.3]],
+          ['hovered (hover:bg-input/50)', lensed.colour('accent-foreground'), [input[0], input[1], input[2], input[3] * 0.5]],
+        ];
+  test.each(stopShowing)(`${name}: lens, Stop showing %s on the notice bar over the backdrop and over a panel`, (_, ink, control) => {
+    const bars = [...at(LIMITS[name].notice).map((b) => over(lensed.colour('notice'), b)), ...lensed.noticeOnPanel];
+    expect(worst(ink, bars.map((b) => over(control, b)))).toBeGreaterThanOrEqual(4.5);
+  });
   // The zero step only over the panel: heatmap rows don't hover and its cells are never in the header band.
   test.each(['zero', '1', '2', '3', '4', '5'])(`${name}: shade step %s's ink, plain and lens`, (step) => {
     for (const look of [plain, lensed]) {
