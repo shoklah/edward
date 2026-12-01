@@ -8,7 +8,7 @@ import { once } from 'node:events';
 import { createServer, type AddressInfo } from 'node:net';
 import { fileURLToPath } from 'node:url';
 import { chromium, type Page } from '@playwright/test';
-import { hold, landImport } from './motion.ts';
+import { hold, landImport, noWebGl } from './motion.ts';
 
 /** A frame at 120 Hz. */
 const FRAME = 1000 / 120;
@@ -130,12 +130,7 @@ const SCROLLS: Record<string, (page: Page) => Promise<number[][]>> = {
   'scroll, lens': (page) => scrolled(page, true),
   // Stays for the rest of the page's life, so it comes last.
   'scroll, no lens': async (page) => {
-    await page.addInitScript(() => {
-      const get = HTMLCanvasElement.prototype.getContext;
-      HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, kind: string, ...rest: any[]) {
-        return kind === 'webgl2' ? null : get.call(this, kind, ...rest);
-      } as any;
-    });
+    await noWebGl(page);
     return scrolled(page, false);
   },
 };

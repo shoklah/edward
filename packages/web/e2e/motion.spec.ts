@@ -1,7 +1,7 @@
 import { AxeBuilder } from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { pinClock } from './fixed-time.ts';
-import { added, answerEdited, firstDrawn, frames, hold, landImport, playing, takePlayed, watchAdded, watchPlayed, type Played } from './motion.ts';
+import { added, answerEdited, firstDrawn, frames, hold, landImport, noWebGl, playing, takePlayed, watchAdded, watchPlayed, type Played } from './motion.ts';
 import { settled } from './settled.ts';
 import { startShowing, stopShowing } from './showing.ts';
 
@@ -289,12 +289,7 @@ test.describe('the page switch', () => {
     const errors: string[] = [];
     page.on('console', (message) => message.type() === 'error' && errors.push(message.text()));
     page.on('pageerror', (error) => errors.push(error.message));
-    await page.addInitScript(() => {
-      const getContext = HTMLCanvasElement.prototype.getContext;
-      HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, kind: string, ...rest: unknown[]) {
-        return kind === 'webgl2' ? null : (getContext as (...args: unknown[]) => unknown).call(this, kind, ...rest);
-      } as typeof getContext;
-    });
+    await noWebGl(page);
     await page.goto('/work', { waitUntil: 'networkidle' });
     await rail(page).getByRole('link', { name: 'Weeks' }).click();
     await expect(copy(page)).toHaveCount(1);

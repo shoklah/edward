@@ -117,6 +117,8 @@ function run(software: boolean, restart: () => void): Lens | null {
   document.body.prepend(backdrop, page);
   root.classList.add('lens');
 
+  const coarse = matchMedia('(pointer: coarse)');
+  const lessTransparency = matchMedia('(prefers-reduced-transparency: reduce)');
   let live = true;
   let paintedFor = '';
   let stillsFor = '';
@@ -124,7 +126,7 @@ function run(software: boolean, restart: () => void): Lens | null {
 
   const measure = (h: number, reach: number, mode: Mode): Lensed[] => {
     const found: Lensed[] = [];
-    for (const el of document.querySelectorAll(`${PANEL}, ${NOTICE}`)) {
+    for (const el of document.querySelectorAll(LENSED)) {
       if (!outermost(el)) continue;
       const rect = el.getBoundingClientRect();
       if (rect.width === 0 || rect.bottom < -reach || rect.top > h + reach) continue;
@@ -139,11 +141,11 @@ function run(software: boolean, restart: () => void): Lens | null {
     // Everything is read before anything is written, so the page is laid out once.
     const w = root.clientWidth;
     const h = root.clientHeight;
-    const reach = matchMedia('(pointer: coarse)').matches ? h : REACH;
+    const reach = coarse.matches ? h : REACH;
     const H = h + 2 * reach;
     const mode: Mode = root.classList.contains('dark') ? 'dark' : 'light';
     const layer = page.getBoundingClientRect();
-    const found = matchMedia('(prefers-reduced-transparency: reduce)').matches ? [] : measure(h, reach, mode);
+    const found = lessTransparency.matches ? [] : measure(h, reach, mode);
 
     if (canvas.width !== w || canvas.height !== H) Object.assign(canvas, { width: w, height: H });
     // A transform, so moving it lays nothing out.
@@ -160,7 +162,7 @@ function run(software: boolean, restart: () => void): Lens | null {
       const { line, orbs, aurora } = BACKDROPS[mode];
       gl.uniform3fv(at.line, unit(line));
       gl.uniform4fv(at.orb, orbs.flatMap(([x, y, rx, ry, , , end]) => [x * w, y * h, rx * end, ry * end]));
-      gl.uniform4fv(at.orbColour, orbs.flatMap(([, , , , colour, alpha]) => [...unit([colour]), alpha]));
+      gl.uniform4fv(at.orbColour, orbs.flatMap(([, , , , colour, alpha]) => [...colour.map((v) => v / 255), alpha]));
       gl.uniform3fv(at.aurora, unit(aurora));
       gl.uniform1f(at.holdOpen, LIMITS[mode].open);
       gl.disable(gl.SCISSOR_TEST);
@@ -222,17 +224,22 @@ function run(software: boolean, restart: () => void): Lens | null {
         const y = Math.round(r.top);
         const width = Math.round(r.right) - x;
         const height = Math.round(r.bottom) - y;
-        Object.assign(stills[i], { width, height });
-        Object.assign(stills[i].style, { left: `${x}px`, top: `${y}px`, width: `${width}px`, height: `${height}px` });
-        stills[i].getContext('2d')!.drawImage(canvas, x, y + reach, width, height, 0, 0, width, height);
+        const still = stills[i];
+        const context = still.getContext('2d')!;
+        // Sizing a canvas reallocates it, so only a new size does; the same size is cleared instead.
+        if (still.width !== width || still.height !== height) Object.assign(still, { width, height });
+        else context.clearRect(0, 0, width, height);
+        Object.assign(still.style, { left: `${x}px`, top: `${y}px`, width: `${width}px`, height: `${height}px` });
+        context.drawImage(canvas, x, y + reach, width, height, 0, 0, width, height);
       });
       for (const still of stills.splice(put.length)) still.remove();
     }
     lenses(found.filter(({ stays }) => !stays));
   };
 
-  // One redraw at most per frame; idle, nothing is drawn. While `play` has an animation running, each frame redraws, so
-  // a lens follows its element's rectangle as drawn and its opacity.
+  // One redraw at most per frame; idle, nothing is drawn. While `play` has an animation running on a lensed element or
+  // around one, each frame redraws, so a lens follows its element's rectangle as drawn and its opacity; an animation
+  // inside a panel (a ripple on a number, a row's flow) moves no lens and redraws nothing.
   let queued = 0;
   const running = new Set<Animation>();
   const schedule = () => {
@@ -242,7 +249,10 @@ function run(software: boolean, restart: () => void): Lens | null {
       if (running.size) schedule();
     });
   };
+  const LENSED = `${PANEL}, ${NOTICE}`;
   const offPlay = onPlay((animation) => {
+    const target = animation.effect instanceof KeyframeEffect ? animation.effect.target : null;
+    if (target && !target.matches(LENSED) && !target.querySelector(LENSED)) return;
     running.add(animation);
     schedule();
     // Finished or cancelled, it is drawn once more where it ends.
@@ -254,7 +264,11 @@ function run(software: boolean, restart: () => void): Lens | null {
   });
   const resized = new ResizeObserver(schedule);
   resized.observe(document.body);
-  const mutated = new MutationObserver(schedule);
+  // The lens's own canvases coming and going change no panel.
+  const ours = (node: Node) => node instanceof Element && node.hasAttribute('data-lens');
+  const mutated = new MutationObserver((records) => {
+    if (records.some(({ addedNodes, removedNodes }) => ![...addedNodes, ...removedNodes].every(ours))) schedule();
+  });
   mutated.observe(document.body, { childList: true, subtree: true });
   addEventListener('scroll', schedule, { capture: true, passive: true });
   addEventListener('resize', schedule);

@@ -112,3 +112,13 @@ export async function landImport(page: Page, edits: Record<string, (body: any) =
   });
   await page.getByRole('button', { name: 'Refresh' }).click();
 }
+
+/** Makes every `getContext('webgl2')` of the page return null, as a browser without WebGL2 would, for its whole life. */
+export async function noWebGl(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const getContext = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, kind: string, ...rest: unknown[]) {
+      return kind === 'webgl2' ? null : (getContext as (...args: unknown[]) => unknown).call(this, kind, ...rest);
+    } as typeof getContext;
+  });
+}

@@ -403,6 +403,18 @@ test('the lens redraws each frame only while an animation runs', async () => {
   expect(draws.mock.calls.length).toBe(finished);
 });
 
+test('an animation inside a panel redraws nothing', async () => {
+  motion();
+  const inner = document.createElement('span');
+  document.querySelector('[data-test="panel"]')!.append(inner);
+  await frames();
+  const draws = vi.spyOn(WebGL2RenderingContext.prototype, 'drawArrays');
+  const animation = play('flow', inner, [{ transform: 'translateY(40px)' }, {}], 1000)!;
+  await frames(3);
+  expect(draws).not.toHaveBeenCalled();
+  animation.finish();
+});
+
 test("the leaving page's copy keeps its panels' lenses", async () => {
   const panel = Object.assign(document.createElement('div'), { className: 'glass' });
   panel.style.cssText = 'position: absolute; left: 600px; top: 300px; width: 200px; height: 200px';
