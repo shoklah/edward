@@ -196,7 +196,7 @@ Every colour role has a dark and a light value (front matter, Colors), except th
 
 ## Chart colours
 
-The categorical palette is the dataviz reference palette in its fixed order, validated on each mode's solid panel and on the lens's darkest and brightest panel surfaces (dark `#2a1d5e`, `#312e3e`, `#080516`; light `#f7f8fd`, `#e1e1e1`, `#ffffff`):
+The categorical palette is the dataviz reference palette in its fixed order, validated on each mode's solid panel and on lens panel surfaces: in dark `#2a1d5e` (solid), `#080516` (the tint over black), `#312e3e` (the tint over the panel limit's grey, without sheen) and that grey under the sheen at 2%, 6% and 10% (`#353242`, `#3d3a4a`, `#454351`, the last the brightest a dark lens panel gets); in light `#f7f8fd` (solid), `#ffffff` (the brightest) and the panel limit's grey under the sheen at 5%, 20% and 35% (`#e2e2e2`, `#e7e7e7`, `#ebebeb`, the first the darkest a light lens panel gets):
 
 | Slot | Light | Dark |
 |---|---|---|
@@ -209,7 +209,7 @@ The categorical palette is the dataviz reference palette in its fixed order, val
 | 7 violet | `#6250d6` | `#9085e9` |
 | 8 red | `#e34948` | `#e66767` |
 
-Dark passes every check (worst adjacent CVD ΔE 8.4, normal 19.3, all over 3:1). Light passes, with three slots under 3:1 on the solid panel and white (aqua, yellow, magenta) and four on the lens's darkest light surface (orange too), so every chart keeps its table view. "The rest" (Unattributed) is a neutral grey outside the palette: `#b5b4ad` / `#8b8794`. Chart chrome: ink `#3d4664` / `#d9d3ff`, gridlines `rgb(16 22 47 / 0.08)` / `rgb(255 255 255 / 0.12)`, baseline at 25% / 35%.
+Both modes pass the lightness, chroma, CVD and normal-vision checks on every surface (dark worst adjacent CVD ΔE 8.4, normal 19.3; light 9.1 and 19.6). Contrast against the surface does not hold everywhere. Dark: every slot is over 3:1 on the solid panel, over black, on the unlit tint and at the 2% sheen; at the 6% sheen orange (2.84) and magenta (2.80) fall under 3:1, and at the 10% sheen corner six slots do (blue 2.65, orange 2.49, aqua 2.84, magenta 2.45, green 2.88, red 2.99), leaving only yellow and violet over it. Light: aqua, yellow and magenta are under 3:1 on the solid panel and on white, and orange joins them on every sheen-lit grey (worst at 5%: orange 2.47, aqua 2.17, yellow 1.67, magenta 2.08). So every chart keeps its table view. "The rest" (Unattributed) is a neutral grey outside the palette: `#b5b4ad` / `#8b8794`. Chart chrome: ink `#3d4664` / `#d9d3ff`, gridlines `rgb(16 22 47 / 0.08)` / `rgb(255 255 255 / 0.12)`, baseline at 25% / 35%.
 
 The sequential ramp (heatmaps, share bars) is the reference blue. Light, near zero to high: `#cde2fb`, `#9ec5f4`, `#6da7ec`, `#2a78d6` (black ink), `#184f95` (white ink). Dark, near zero to high, brightening: `#184f95`, `#256abf` (white ink), `#5598e7`, `#86b6ef`, `#cde2fb` (ink `#10162f`). Zero is a faint glass cell, white at 6% (dark) or 55% (light), with secondary ink.
 
