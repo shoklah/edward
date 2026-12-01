@@ -1,7 +1,8 @@
 import { onSystemTheme } from '../lib/theme.ts';
 import { PANEL, outermost } from '../motion/wash.ts';
+import { VERTEX, program } from '../motion/water.ts';
 import { LIMITS } from './limits.ts';
-import { FRAGMENT, VERTEX } from './shader.ts';
+import { FRAGMENT } from './shader.ts';
 
 export type Lens = {
   /** Removes the class, the canvases and every listener. */
@@ -86,16 +87,7 @@ function run(software: boolean, restart: () => void): Lens | null {
   const canvas = made('canvas', 'lenses');
   const gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, failIfMajorPerformanceCaveat: !software });
   if (!gl) return null;
-  const program = gl.createProgram();
-  for (const [type, source] of [[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, FRAGMENT]] as const) {
-    const shader = gl.createShader(type)!;
-    gl.shaderSource(shader, source);
-    gl.compileShader(shader);
-    gl.attachShader(program, shader);
-  }
-  gl.linkProgram(program);
-  gl.useProgram(program);
-  const at = Object.fromEntries(UNIFORMS.map((name) => [name, gl.getUniformLocation(program, name)]));
+  const at = program(gl, VERTEX, FRAGMENT, UNIFORMS);
   // The painted backdrop's texture, and what it was painted for.
   const texture = gl.createTexture();
   const framebuffer = gl.createFramebuffer();

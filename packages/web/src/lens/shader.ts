@@ -1,9 +1,6 @@
-// The lens's two GLSL sources, ported from the approved mockup (`docs/design/2026-11-30-lens/lens.js`, its `night`
-// backdrop), to the constant. Three phases: 0 paints the backdrop into a texture, 2 shows the painted backdrop, 1 draws
-// one lens, scissored to its element.
-
-export const VERTEX = `#version 300 es
-void main() { vec2 v = vec2(gl_VertexID == 1 ? 3. : -1., gl_VertexID == 2 ? 3. : -1.); gl_Position = vec4(v, 0., 1.); }`;
+// The lens's fragment shader (its vertex shader is the water's), ported from the approved mockup
+// (`docs/design/2026-11-30-lens/lens.js`, its `night` backdrop), to the constant. Three phases: 0 paints the backdrop into a
+// texture, 2 shows the painted backdrop, 1 draws one lens, scissored to its element.
 
 export const FRAGMENT = `#version 300 es
 precision highp float;

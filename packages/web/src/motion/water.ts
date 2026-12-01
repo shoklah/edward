@@ -6,7 +6,8 @@ export type Drop = Pick<Front, 'R' | 'ms' | 'pow'> & { amp: number; train: numbe
 
 /** The most drops the shader sums. */
 const MOST = 14;
-const VERTEX = `#version 300 es
+/** A triangle that covers the canvas, drawn with `drawArrays(TRIANGLES, 0, 3)` and no buffer. */
+export const VERTEX = `#version 300 es
 void main() { vec2 v = vec2(gl_VertexID == 1 ? 3. : -1., gl_VertexID == 2 ? 3. : -1.); gl_Position = vec4(v, 0., 1.); }`;
 // Light only: speculars, and caustics tinted by the backdrop in dark, blue and violet shade in light.
 const FRAGMENT = `#version 300 es
@@ -73,16 +74,21 @@ function make(): Water | null {
   });
   const gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, powerPreference: 'low-power' });
   if (!gl) return null;
-  const program = gl.createProgram();
-  for (const [type, source] of [[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, FRAGMENT]] as const) {
+  return { canvas, gl, at: program(gl, VERTEX, FRAGMENT, ['size', 'time', 'dark', 'n', 'src', 'shape']) };
+}
+
+/** Compiles and links two shaders into the context's program in use; returns its uniforms' locations by name. */
+export function program(gl: WebGL2RenderingContext, vertex: string, fragment: string, uniforms: string[]): Record<string, WebGLUniformLocation | null> {
+  const linked = gl.createProgram();
+  for (const [type, source] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]] as const) {
     const shader = gl.createShader(type)!;
     gl.shaderSource(shader, source);
     gl.compileShader(shader);
-    gl.attachShader(program, shader);
+    gl.attachShader(linked, shader);
   }
-  gl.linkProgram(program);
-  gl.useProgram(program);
-  return { canvas, gl, at: Object.fromEntries(['size', 'time', 'dark', 'n', 'src', 'shape'].map((name) => [name, gl.getUniformLocation(program, name)])) };
+  gl.linkProgram(linked);
+  gl.useProgram(linked);
+  return Object.fromEntries(uniforms.map((name) => [name, gl.getUniformLocation(linked, name)]));
 }
 
 function frame(now: number): void {
