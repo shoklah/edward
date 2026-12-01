@@ -1,6 +1,6 @@
 /** The most light (dark) or the least (light) the backdrop may keep: on the open page, under a panel, under a notice bar. */
 export const LIMITS = {
-  dark: { open: 0.132, panel: 0.042, notice: 0.096 },
+  dark: { open: 0.056, panel: 0.042, notice: 0.096 },
   light: { open: 0.22, panel: 0.75, notice: 0.22 },
 } as const;
 

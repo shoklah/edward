@@ -154,12 +154,28 @@ for (const m of MODES) {
   test(`${name}: lens, primary ink on the open limit`, () => {
     expect(worst(lensed.inks.foreground, open)).toBeGreaterThanOrEqual(4.5);
   });
-  test(`${name}: lens, primary ink on a select and on an unpressed option over the open limit`, () => {
-    // An unpressed option is the outline Button: `bg-background` in light, `dark:bg-input/30` in dark.
-    const input = lensed.colour('input');
-    const option: Rgba = name === 'light' ? lensed.colour('background') : [input[0], input[1], input[2], input[3] * 0.3];
-    const controls = [lensed.colour('secondary'), option];
-    for (const control of controls) expect(worst(lensed.inks.foreground, open.map((b) => over(control, b)))).toBeGreaterThanOrEqual(4.5);
+  // The controls the pages put on the backdrop, each state as `ui/button.tsx` draws it: the native `select` (no hover
+  // look), the outline Button (an unpressed `Option`, the pager, the Menu and Refresh buttons of the top row, Work's
+  // and the Account page's buttons) and the Account page's destructive Delete account. A pressed option and light's
+  // destructive are opaque, so the backdrop doesn't reach them; the ghost Button sits only on panels.
+  const input = lensed.colour('input');
+  const destructive = lensed.colour('destructive');
+  const white: Rgba = [255, 255, 255, 1];
+  const controls: [string, Rgba, Rgba][] =
+    name === 'light'
+      ? [
+          ['a select', lensed.inks.foreground, lensed.colour('secondary')],
+          ['an outline button at rest (bg-background)', lensed.inks.foreground, lensed.colour('background')],
+          ['an outline button hovered (hover:bg-accent)', lensed.colour('accent-foreground'), lensed.colour('accent')],
+        ]
+      : [
+          ['a select', lensed.inks.foreground, lensed.colour('secondary')],
+          ['an outline button at rest (bg-input/30)', lensed.inks.foreground, [input[0], input[1], input[2], input[3] * 0.3]],
+          ['an outline button hovered (hover:bg-input/50)', lensed.inks.foreground, [input[0], input[1], input[2], input[3] * 0.5]],
+          ['a destructive button, at rest and hovered (bg-destructive/60)', white, [destructive[0], destructive[1], destructive[2], 0.6]],
+        ];
+  test.each(controls)(`${name}: lens, %s over the open limit`, (_, ink, control) => {
+    expect(worst(ink, open.map((b) => over(control, b)))).toBeGreaterThanOrEqual(4.5);
   });
   test(`${name}: lens, notice ink on the notice bar at the notice limit`, () => {
     const bars = at(LIMITS[name].notice).map((b) => over(lensed.colour('notice'), b));
