@@ -84,7 +84,7 @@ From the grilling (2026-12-01):
 
 **Held light.** The canvas presses the backdrop's luminance back with a soft knee (the mockup's `hold()`): on the open page under primary ink's limit (dark) or over it (light), applied before the stars are drawn; under a lens to the panel's limit, stars included. Colour keeps its hue; only what passes the limit is pressed.
 
-**Stars' rule.** A star on the open page may pass primary ink's limit: it is a point of 3 px at most across, so text over it loses contrast on a pixel or two, never on a glyph. Nothing larger is exempt.
+**Stars' rule.** A star on the open page may pass primary ink's limit: it is a point of 5 px at most across with its soft edge (the mockup's stars, 0.5 to 2 px radius), so text over it loses contrast on a few pixels, never on a glyph. Nothing larger is exempt.
 
 **Lens.** Under each lensed element the backdrop is redrawn bent: a bevel as wide as half the element's short side, 40 px at most, pushes what is behind it outward along the edge's normal (falling off with power 2.2), small elements magnify slightly (0.82 under 60 px, none from 240 px), red, green and blue bend by slightly different amounts (colour split 0.12), and the bevel is lit by a quarter (rim light 0.25). The lens follows the element's rounded corners, antialiased over one pixel.
 
@@ -107,7 +107,7 @@ A new folder, `packages/web/src/lens/`, the one place besides `water.ts` that cr
 - **Size.** One canvas pixel per CSS pixel at every `devicePixelRatio`, as `water.ts`.
 - **Mode.** Follows `.dark` through `theme.ts`; a change repaints the backdrop.
 - **Reduced motion.** Unchanged: the lens is not motion and the aurora never moves. **Reduced transparency:** panels are solid, so no lens is drawn; the backdrop canvas stays. **Forced colours:** no canvas; the system's colours take over.
-- **Storybook** keeps today's look: nothing starts the lens there.
+- **Storybook** and the catalog show the plain look: nothing starts the lens there.
 
 ## `DESIGN.md`
 
@@ -127,8 +127,8 @@ A new folder, `packages/web/src/lens/`, the one place besides `water.ts` that cr
 
 ## Tests
 
-- **`contrast.test.ts`:** the orbs' checks go; the plain look is checked as solid panels (every ink on `--panel-solid` and its band, hover, notice and shade surfaces). For the lens: per mode, every ink on every panel surface (panel, band, hover, notice on panel, shade steps) built over backdrop colours at the panel's limit (the grey and the six hue extremes at that luminance), primary ink on the open limit, notice ink on the notice bar at its limit. A limit that fails moves toward safety (down in dark, up in light), never the ink.
-- **A browser test** (vitest, chromium) starts the lens over a fixture page and reads the canvases' pixels: under a panel no pixel passes the panel's limit; on the open page none passes the open limit except within 3 px runs (stars); with a small margin for the shader's gamma.
+- **`contrast.test.ts`:** the orbs' checks go; the plain look is checked as solid panels (every ink on `--panel-solid` and its band, hover, notice and shade surfaces). For the lens: per mode, every ink on every panel surface (panel, band, hover, notice on panel, shade steps) built over backdrop colours at the panel's limit (the grey and the six hue extremes at that luminance), primary ink on the open limit, alone and on the controls that sit on the backdrop (a select, an unpressed option), notice ink on the notice bar at its limit. A limit that fails moves toward safety (down in dark, up in light), never the ink.
+- **A browser test** (vitest, chromium) starts the lens over a fixture page and reads the canvases' pixels: under a panel no pixel passes the panel's limit; on the open page none passes the open limit except within 5 px runs (stars). The shader holds light in WCAG's own luminance, and the one 8-bit step a drawn pixel may pass a limit by is part of what `contrast.test.ts` proves.
 - **Lens placement:** a lens's rectangle equals its panel's after a layout change, a nested panel has no lens, a sticky element's lens stays put through a scroll.
 - **Plain look:** with `webgl2` stubbed to null (as `motion.spec.ts` already does) the root has no lens class, no canvas exists, panels are solid and `body::before` shows; the context is asked for with `failIfMajorPerformanceCaveat` unless the address says `?lens=software`.
 - **Motion's tests:** `motion.spec.ts`'s `[data-copy], canvas` count and `motion-perf.ts`'s wait for no canvas select the water's canvas by its own attribute.
@@ -156,9 +156,14 @@ Each is mine, to be corrected:
 2. Notice bars are lensed with a limit of their own, so their ink is held as panels' is.
 3. The leaving page's copy keeps lenses for its 900 ms, unbent by the water.
 4. With reduced transparency no lens is drawn but the aurora stays; with forced colours there is no canvas.
-5. Storybook keeps today's look.
+5. Storybook shows the plain look.
 6. The kit's screens check is given each task's screens with `?lens=software`, so the reviewer judges the lens.
 7. A chart series that fails on the new surfaces is your call, not fixed in passing.
 8. The scroll measurement reports and does not gate: you accepted "decent", and CI has no display.
 9. The cap of 32 lenses is dropped: it came from the first shader, and a see-through panel without a lens would not be contrast-safe.
 10. Unit and story tests in headless Chromium start the lens through the same switch as `?lens=software` when they need it.
+
+From the plan review:
+
+11. The stars' rule is 5 px, not 3: the stars you approved reach 4 to 5 px with their soft edge.
+12. Controls on the backdrop (selects, unpressed options) are in the contrast proof, which lowers the open page's light limit in dark from 0.18 to about 0.134: the aurora between panels is a little dimmer than in the mockup you saw.

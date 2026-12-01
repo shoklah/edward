@@ -69,7 +69,7 @@ const GLASS = {
   mid: { dark: [0.18, 0.061], light: [0.22, 0.56] },
   smoked: { dark: [0.18, 0.046], light: [0.22, 0.64] },
   clear: { dark: [0.18, 0.033], light: [0.22, 0.74] },
-  pick: { dark: [0.18, 0.046], light: [0.22, 0.74] },  // the owner's: 30% in dark, no tint in light
+  pick: { dark: [0.134, 0.044], light: [0.22, 0.74] },  // the owner's: 30% in dark, no tint in light
 };
 const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
 
