@@ -167,8 +167,8 @@ test.each(['dark', 'light'] as const)('%s: under a panel no pixel passes the pan
   const opaque = under(left, top, width, height).filter(([, , , a]) => a === 255);
   expect(opaque.length).toBeGreaterThan(width * height * 0.9);
   const lums = opaque.map(luminance);
-  if (mode === 'dark') expect(Math.max(...lums)).toBeLessThanOrEqual(LIMITS.dark.panel + 0.004);
-  else expect(Math.min(...lums)).toBeGreaterThanOrEqual(LIMITS.light.panel - 0.004);
+  if (mode === 'dark') expect(Math.max(...lums)).toBeLessThanOrEqual(LIMITS.dark.panel + MARGIN);
+  else expect(Math.min(...lums)).toBeGreaterThanOrEqual(LIMITS.light.panel - MARGIN);
 });
 
 test.each(['dark', 'light'] as const)('%s: on the open page only stars pass the open limit', (mode) => {
@@ -197,7 +197,7 @@ test('dark: under a notice bar no pixel passes the notice limit', () => {
   const { left, top, width, height } = document.querySelector('.bg-notice')!.getBoundingClientRect();
   const opaque = under(left, top, width, height).filter(([, , , a]) => a === 255);
   expect(opaque.length).toBeGreaterThan(width * height * 0.8);
-  expect(Math.max(...opaque.map(luminance))).toBeLessThanOrEqual(LIMITS.dark.notice + 0.004);
+  expect(Math.max(...opaque.map(luminance))).toBeLessThanOrEqual(LIMITS.dark.notice + MARGIN);
 });
 
 test('a lens covers its panel and nothing else', () => {
