@@ -1,3 +1,4 @@
+import { NOTICE_BACKGROUND } from '../lib/format.ts';
 import { onSystemTheme } from '../lib/theme.ts';
 import { onPlay } from '../motion/play.ts';
 import { PANEL, outermost } from '../motion/wash.ts';
@@ -47,8 +48,8 @@ const BACKDROPS: Record<Mode, { line: Rgb[]; orbs: Orb[]; aurora: Rgb[] }> = {
 };
 const unit = (colours: readonly Rgb[]) => colours.flatMap((colour) => colour.map((v) => v / 255));
 
-/** The notice bars: `NOTICE` in `lib/format.ts`. */
-const NOTICE = '.bg-notice';
+/** The notice bars, by `NOTICE`'s background. */
+const NOTICE = `.${NOTICE_BACKGROUND}`;
 /** How far the lens canvas reaches above and below the window, but on a touch screen, where it is one window height;
  * less where the GPU can't paint a canvas that tall. */
 const REACH = 256;
