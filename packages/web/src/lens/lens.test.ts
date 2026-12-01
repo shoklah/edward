@@ -1,6 +1,9 @@
 import { page as browser } from 'vitest/browser';
-import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, expect, onTestFinished, test, vi } from 'vitest';
 import '../index.css';
+import { play } from '../motion/play.ts';
+import { attach } from '../motion/wash.ts';
+import { motionOn } from '../test/motion.ts';
 import { LIMITS, MARGIN, luminance } from './limits.ts';
 import { startLens, type Lens } from './lens.ts';
 
@@ -84,6 +87,12 @@ const restart = (options: { software?: boolean } = { software: true }) => {
 const setMode = (mode: 'dark' | 'light') => {
   root.classList.toggle('dark', mode === 'dark');
   for (const listener of themeListeners) listener();
+};
+/** Turns motion on for this test, in place of this file's own query stub (`motionOn` can't spy on another spy). */
+const motion = () => {
+  vi.mocked(window.matchMedia).mockRestore();
+  const on = motionOn();
+  onTestFinished(() => on.mockRestore());
 };
 const rectOf = (name: string) => document.querySelector(`[data-test="${name}"]`)!.getBoundingClientRect();
 
@@ -351,6 +360,68 @@ test('a hundred panels each get a lens', () => {
   lens!.redraw();
   const all = under(0, 0, root.clientWidth, root.clientHeight);
   expect(cells.filter(([x, y]) => all[(y + 25) * root.clientWidth + x + 40][3] !== 255)).toEqual([]);
+});
+
+test('a lens follows its panel while an animation moves it', async () => {
+  motion();
+  const animation = play('flow', document.querySelector('[data-test="panel"]')!, [{ transform: 'translateX(200px)' }, { transform: 'none' }], 1000)!;
+  animation.pause();
+  animation.currentTime = 0;
+  await frames();
+  // No redraw: the frame that resumed this test drew it.
+  expect(lensAt(500, 250)[3]).toBe(255);
+  expect(lensAt(110, 250)[3]).toBe(0);
+  animation.finish();
+});
+
+test("a lens takes its panel's opacity, its ancestors' included", async () => {
+  motion();
+  const animation = play('condense', document.querySelector('[data-test="panel"]')!.parentElement!, [{ opacity: 0 }, {}], 1000)!;
+  animation.pause();
+  animation.currentTime = 0;
+  await frames();
+  lens!.redraw();
+  expect(lensAt(300, 250)[3]).toBe(0);
+  animation.finish();
+  await frames();
+  lens!.redraw();
+  expect(lensAt(300, 250)[3]).toBe(255);
+});
+
+test('the lens redraws each frame only while an animation runs', async () => {
+  motion();
+  const draws = vi.spyOn(WebGL2RenderingContext.prototype, 'drawArrays');
+  const animation = play('flow', document.querySelector('[data-test="panel"]')!, [{ transform: 'translateY(40px)' }, {}], 1000)!;
+  await frame();
+  const playing = draws.mock.calls.length;
+  await frames(3);
+  expect(draws.mock.calls.length).toBeGreaterThan(playing);
+  animation.finish();
+  await frames();
+  const finished = draws.mock.calls.length;
+  await frames(3);
+  expect(draws.mock.calls.length).toBe(finished);
+});
+
+test("the leaving page's copy keeps its panels' lenses", async () => {
+  const panel = Object.assign(document.createElement('div'), { className: 'glass' });
+  panel.style.cssText = 'position: absolute; left: 600px; top: 300px; width: 200px; height: 200px';
+  const layer = attach('page', [panel]);
+  onTestFinished(() => layer.remove());
+  await frames();
+  lens!.redraw();
+  expect(lensAt(700, 400)[3]).toBe(255);
+});
+
+test("a faint copy's lenses are as faint as it", async () => {
+  const panel = Object.assign(document.createElement('div'), { className: 'glass' });
+  panel.style.cssText = 'position: absolute; left: 600px; top: 300px; width: 200px; height: 200px';
+  const layer = attach('prepare', [panel]);
+  layer.style.opacity = '0.01';
+  onTestFinished(() => layer.remove());
+  await frames();
+  lens!.redraw();
+  expect(lensAt(700, 400)[3]).toBeLessThanOrEqual(3);
 });
 
 test('stop removes everything', async () => {

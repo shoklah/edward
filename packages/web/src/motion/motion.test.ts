@@ -1,7 +1,7 @@
 import { expect, test, vi } from 'vitest';
 import css from '../index.css?raw';
 import { eachFrame, finish, fits, motionOn, played } from '../test/motion.ts';
-import { CALM, EASE_OUT, FIRM, JELLY, SOFT, motionRuns, play } from './play.ts';
+import { CALM, EASE_OUT, FIRM, JELLY, SOFT, motionRuns, onPlay, play } from './play.ts';
 
 const sources = import.meta.glob<string>('../**/*.{ts,tsx}', { query: '?raw', import: 'default', eager: true });
 const outside = Object.entries(sources).filter(
@@ -53,6 +53,22 @@ test('play names its animation by its verb, and does nothing while motion is off
   const animation = play('flow', el, [{ opacity: 0 }, {}], 200, { delay: 50 })!;
   expect(played(document.body)).toEqual([{ verb: 'flow', ms: 200, el }]);
   expect(animation.effect!.getTiming()).toMatchObject({ delay: 50, fill: 'backwards', easing: EASE_OUT });
+  finish(document.body);
+  on.mockRestore();
+  el.remove();
+});
+
+test('play tells its listeners about each animation, and none after the listener is removed', () => {
+  const el = document.body.appendChild(document.createElement('p'));
+  const heard: Animation[] = [];
+  const off = onPlay((animation) => heard.push(animation));
+  const on = motionOn();
+  const first = play('flow', el, [{ opacity: 0 }, {}], 200)!;
+  const second = play('wash', el, [{ opacity: 0 }, {}], 200)!;
+  expect(heard).toEqual([first, second]);
+  off();
+  play('flow', el, [{ opacity: 0 }, {}], 200);
+  expect(heard).toEqual([first, second]);
   finish(document.body);
   on.mockRestore();
   el.remove();

@@ -1,4 +1,5 @@
 import { onSystemTheme } from '../lib/theme.ts';
+import { onPlay } from '../motion/play.ts';
 import { PANEL, outermost } from '../motion/wash.ts';
 import { VERTEX, program } from '../motion/water.ts';
 import { LIMITS } from './limits.ts';
@@ -50,18 +51,23 @@ const unit = (colours: readonly Rgb[]) => colours.flatMap((colour) => colour.map
 const NOTICE = '.bg-notice';
 /** How far the lens canvas reaches above and below the window, but on a touch screen, where it is one window height. */
 const REACH = 256;
-const UNIFORMS = ['view', 'canvas', 'phase', 'line', 'orb', 'orbColour', 'aurora', 'lens', 'radius', 'dark', 'holdOpen', 'holdLens'];
+const UNIFORMS = ['view', 'canvas', 'phase', 'line', 'orb', 'orbColour', 'aurora', 'lens', 'radius', 'dark', 'holdOpen', 'holdLens', 'opacity'];
 
-/** An element under which a lens is drawn: its rectangle in the window, its corner, its light limit and whether it stays
- * put (a sticky or fixed ancestor, itself included). */
-type Lensed = { el: Element; rect: DOMRect; radius: number; limit: number; stays: boolean };
+/** An element under which a lens is drawn: its rectangle in the window, its corner, its light limit, whether it stays
+ * put and its opacity (`upward`'s). */
+type Lensed = { el: Element; rect: DOMRect; radius: number; limit: number; stays: boolean; opacity: number };
 
-function staysPut(el: Element): boolean {
+/** Whether `el` stays put (a sticky or fixed ancestor, itself included) and its opacity as drawn: the product of its own
+ * and its ancestors', so a panel that fades in brings its lens with it. */
+function upward(el: Element): { stays: boolean; opacity: number } {
+  let stays = false;
+  let opacity = 1;
   for (let e: Element | null = el; e && e !== document.body; e = e.parentElement) {
-    const { position } = getComputedStyle(e);
-    if (position === 'sticky' || position === 'fixed') return true;
+    const style = getComputedStyle(e);
+    if (style.position === 'sticky' || style.position === 'fixed') stays = true;
+    opacity *= parseFloat(style.opacity);
   }
-  return false;
+  return { stays, opacity };
 }
 
 function made<K extends 'canvas' | 'div'>(tag: K, name: string): HTMLElementTagNameMap[K] {
@@ -123,7 +129,7 @@ function run(software: boolean, restart: () => void): Lens | null {
       const rect = el.getBoundingClientRect();
       if (rect.width === 0 || rect.bottom < -reach || rect.top > h + reach) continue;
       const radius = Math.min(parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0, Math.min(rect.width, rect.height) / 2);
-      found.push({ el, rect, radius, limit: LIMITS[mode][el.matches(NOTICE) ? 'notice' : 'panel'], stays: staysPut(el) });
+      found.push({ el, rect, radius, limit: LIMITS[mode][el.matches(NOTICE) ? 'notice' : 'panel'], ...upward(el) });
     }
     return found;
   };
@@ -196,16 +202,17 @@ function run(software: boolean, restart: () => void): Lens | null {
       gl.enable(gl.BLEND);
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
       gl.uniform1i(at.phase, 1);
-      for (const { rect: r, radius, limit } of list) {
+      for (const { rect: r, radius, limit, opacity } of list) {
         gl.scissor(Math.floor(r.left) - 1, H - Math.ceil(r.top + reach + r.height) - 1, Math.ceil(r.width) + 3, Math.ceil(r.height) + 3);
         gl.uniform4f(at.lens, r.left, r.top, r.width, r.height);
         gl.uniform1f(at.radius, radius);
         gl.uniform1f(at.holdLens, limit);
+        gl.uniform1f(at.opacity, opacity);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
       }
     };
     const put = found.filter(({ stays }) => stays);
-    const putFor = [key, ...put.flatMap(({ rect: r }) => [r.left, r.top, r.width, r.height])].join();
+    const putFor = [key, ...put.flatMap(({ rect: r, opacity }) => [r.left, r.top, r.width, r.height, opacity])].join();
     if (putFor !== stillsFor) {
       stillsFor = putFor;
       lenses(put);
@@ -224,14 +231,27 @@ function run(software: boolean, restart: () => void): Lens | null {
     lenses(found.filter(({ stays }) => !stays));
   };
 
-  // One redraw at most per frame; idle, nothing is drawn.
+  // One redraw at most per frame; idle, nothing is drawn. While `play` has an animation running, each frame redraws, so
+  // a lens follows its element's rectangle as drawn and its opacity.
   let queued = 0;
+  const running = new Set<Animation>();
   const schedule = () => {
     queued ||= requestAnimationFrame(() => {
       queued = 0;
       draw();
+      if (running.size) schedule();
     });
   };
+  const offPlay = onPlay((animation) => {
+    running.add(animation);
+    schedule();
+    // Finished or cancelled, it is drawn once more where it ends.
+    const done = () => {
+      running.delete(animation);
+      schedule();
+    };
+    animation.finished.then(done, done);
+  });
   const resized = new ResizeObserver(schedule);
   resized.observe(document.body);
   const mutated = new MutationObserver(schedule);
@@ -242,6 +262,8 @@ function run(software: boolean, restart: () => void): Lens | null {
 
   const end = () => {
     live = false;
+    offPlay();
+    running.clear();
     cancelAnimationFrame(queued);
     resized.disconnect();
     mutated.disconnect();

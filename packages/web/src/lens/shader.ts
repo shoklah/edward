@@ -15,6 +15,7 @@ uniform vec4 orbColour[4]; // colour and alpha at the centre
 uniform vec3 aurora[4];   // the aurora's curtains' colours
 uniform vec4 lens;          // the one lens this draw is for: x, y, width, height in the window
 uniform float radius, dark, holdOpen, holdLens;
+uniform float opacity;     // the lens's element's opacity, its ancestors' included
 const float BEND = 1., RIM = .25, SPLIT = .12;
 const vec3 W = vec3(.2126, .7152, .0722);
 // sRGB's transfer function, both ways (WCAG's luminance is measured in its linear light).
@@ -89,6 +90,6 @@ void main() {
   vec3 bent = vec3(paintedAt(base - off).r, paintedAt(base - off * (1. + SPLIT * .5)).g, paintedAt(base - off * (1. + SPLIT)).b);
   bent *= 1. + slope * RIM;
   bent = hold(bent, holdLens) + grain;
-  float a = 1. - clamp(d + .5, 0., 1.);
+  float a = (1. - clamp(d + .5, 0., 1.)) * opacity;
   o = vec4(bent * a, a);
 }`;

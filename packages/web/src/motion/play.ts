@@ -25,8 +25,18 @@ export function motionRuns(): boolean {
   return !window.matchMedia('(prefers-reduced-motion: reduce)').matches && !document.hidden;
 }
 
+const listeners = new Set<(animation: Animation) => void>();
+
+/** Tells `listener` about each animation `play` starts (the lens follows what moves); returns its removal. */
+export function onPlay(listener: (animation: Animation) => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
 /** Plays `frames` on `el`, named by its verb; the app's one `Element.animate`. Null, and nothing plays, while motion is off. */
 export function play(verb: Verb, el: Element, frames: Keyframe[], ms: number, options?: KeyframeAnimationOptions): Animation | null {
   if (!motionRuns()) return null;
-  return el.animate(frames, { duration: ms, easing: EASE_OUT, fill: 'backwards', ...options, id: verb });
+  const animation = el.animate(frames, { duration: ms, easing: EASE_OUT, fill: 'backwards', ...options, id: verb });
+  for (const listener of listeners) listener(animation);
+  return animation;
 }
