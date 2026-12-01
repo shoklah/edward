@@ -9,11 +9,13 @@ let listened: MediaQueryList | undefined;
 let read: MediaQueryList | undefined;
 const isDark = () => (read ??= window.matchMedia(QUERY)).matches;
 
+/** Calls `onChange` when the system's colour scheme changes; returns the function that stops. */
 const subscribe = (onChange: () => void) => {
   const query = (listened ??= window.matchMedia(QUERY));
   query.addEventListener('change', onChange);
   return () => query.removeEventListener('change', onChange);
 };
+export { subscribe as onSystemTheme };
 
 /**
  * Sets the root's `dark` class from the system's colour scheme and keeps it in step, with the browser's own bar (the

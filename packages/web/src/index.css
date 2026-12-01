@@ -79,17 +79,13 @@
     --color-mark-teal: var(--mark-teal);
 }
 
-/* DESIGN.md's light pair, liquid glass: pale colour blobs behind white glass panels, dark ink. */
+/* DESIGN.md's light pair, liquid glass: dark ink. Plain, as where the lens can't run: solid panels on --background. */
 :root {
     color-scheme: light;
     --radius: 0.875rem;
-    --backdrop:
-      radial-gradient(600px 500px at 10% 10%, #a5f3fc, transparent 60%),
-      radial-gradient(700px 600px at 90% 20%, #c4b5fd, transparent 60%),
-      radial-gradient(700px 600px at 70% 95%, #fecdd3, transparent 60%),
-      radial-gradient(500px 500px at 20% 90%, #bbf7d0, transparent 60%);
-    --panel: rgb(255 255 255 / 0.62);
-    --panel-sheen: linear-gradient(135deg, rgb(255 255 255 / 0.35), rgb(255 255 255 / 0.05));
+    --backdrop: var(--background);
+    --panel: var(--panel-solid);
+    --panel-sheen: none;
     --panel-edge: rgb(255 255 255 / 0.85);
     --panel-highlight: rgb(255 255 255 / 0.9);
     --panel-shadow: 0 10px 30px rgb(30 40 90 / 0.12);
@@ -145,7 +141,7 @@
     --series-7: #6250d6;
     --series-8: #e34948;
     --series-rest: #b5b4ad;
-    --chart-surface: #f3f4fb;
+    --chart-surface: #f7f8fd;
     --chart-ink: var(--muted-foreground);
     --chart-grid: rgb(16 22 47 / 0.08);
     --chart-baseline: rgb(16 22 47 / 0.25);
@@ -161,24 +157,17 @@
     --on-shade-3: #10162f;
     --on-shade-4: #000000;
     --on-shade-5: #ffffff;
-    /* The mark's pupil, two of the backdrop's orbs, the same in both modes (so only here, not in .dark). */
+    /* The mark's pupil, the aurora's pink and teal, the same in both modes (so only here, not in .dark). */
     --mark-pink: #ff3cac;
     --mark-teal: #00d2b8;
     /* The firm spring, `FIRM` in `motion/play.ts`, the same in both modes. */
     --spring-firm: linear(0.0000,0.0170,0.0614,0.1251,0.2010,0.2837,0.3687,0.4527,0.5333,0.6087,0.6778,0.7399,0.7947,0.8425,0.8832,0.9176,0.9459,0.9688,0.9870,1.0010,1.0115,1.0190,1.0239,1.0269,1.0282,1.0283,1.0274,1.0259,1.0239,1.0217,1.0193,1.0169,1.0145,1.0123,1.0102,1.0084,1.0067,1.0052,1.0039,1.0029,1);
 }
 
-/* DESIGN.md's look, night glass: tinted glass panels over a night gradient lit by colour orbs, white ink. */
+/* DESIGN.md's look, night glass: white ink. Plain, as where the lens can't run: solid panels on the night gradient. */
 .dark {
     color-scheme: dark;
-    --backdrop:
-      radial-gradient(520px 520px at 12% 18%, rgb(255 60 172 / 0.55), transparent 62%),
-      radial-gradient(620px 620px at 88% 12%, rgb(43 134 197 / 0.55), transparent 62%),
-      radial-gradient(560px 560px at 75% 92%, rgb(120 75 160 / 0.55), transparent 62%),
-      radial-gradient(420px 420px at 30% 85%, rgb(0 210 184 / 0.3), transparent 62%),
-      linear-gradient(135deg, #1a1240, #2a1060 50%, #10204f);
-    --panel: rgb(28 18 72 / 0.62);
-    --panel-sheen: linear-gradient(135deg, rgb(255 255 255 / 0.1), rgb(255 255 255 / 0.02));
+    --backdrop: linear-gradient(135deg, #1a1240, #2a1060 50%, #10204f);
     --panel-edge: rgb(255 255 255 / 0.3);
     --panel-highlight: rgb(255 255 255 / 0.4);
     --panel-shadow: 0 20px 50px rgb(10 5 40 / 0.45);
@@ -229,6 +218,17 @@
     --on-shade-5: #10162f;
 }
 
+/* The lens's look, on while the lens runs (its class on the root): see-through panels over the light it holds. */
+.lens {
+    --panel: rgb(255 255 255 / 0);
+    --panel-sheen: linear-gradient(135deg, rgb(255 255 255 / 0.35), rgb(255 255 255 / 0.05));
+}
+
+.lens.dark {
+    --panel: rgb(28 18 72 / 0.3);
+    --panel-sheen: linear-gradient(135deg, rgb(255 255 255 / 0.1), rgb(255 255 255 / 0.02));
+}
+
 @property --cue-direction { syntax: '*'; inherits: false; }
 /* The edge cue: a scroller's edge fades where more is hidden, along `--cue-direction` (to the right unless a list sets
    it): the far edge at the start, both once scrolled, the near edge at the end. Each step writes its whole mask in fixed
@@ -274,6 +274,42 @@
     inset: 0;
     z-index: -1;
     background: var(--backdrop);
+    }
+  /* The lens paints the backdrop itself. */
+  .lens body::before {
+    display: none;
+    }
+  /* The lens's canvases (`lens/lens.ts`), behind the page and out of reach: the backdrop fixed in the window; the lenses
+     on a canvas taller than the window, riding the page in a layer that spans the body and clips it, so it never adds to
+     the scroll; each lens that stays put on a small fixed canvas of its own. */
+  .lens body {
+    position: relative;
+    }
+  .lens [data-lens] {
+    pointer-events: none;
+    }
+  .lens [data-lens='backdrop'] {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    display: block;
+    }
+  .lens [data-lens='page'] {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    overflow: clip;
+    }
+  .lens [data-lens='lenses'] {
+    position: absolute;
+    left: 0;
+    top: 0;
+    display: block;
+    }
+  .lens [data-lens='still'] {
+    position: fixed;
+    z-index: -1;
+    display: block;
     }
   select {
     @apply appearance-none rounded-control border border-input bg-secondary py-1 pr-9 pl-3;
@@ -360,7 +396,7 @@
 }
 
 @media (prefers-reduced-transparency: reduce) {
-  :root, .dark {
+  :root, .dark, .lens, .lens.dark {
     --panel: var(--panel-solid);
     --panel-sheen: none;
   }

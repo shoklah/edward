@@ -1,0 +1,38 @@
+/* The lens mockup's own rules: the canvas behind the page, and the control bar (not part of the design). */
+.lens-wrap { position: fixed; inset: 0; z-index: -1; display: none; }
+.lens-on .lens-wrap { display: block; }
+.lens-bg { position: fixed; inset: 0; z-index: -1; display: none; }
+.lens-on .lens-bg { display: block; }
+.lens-canvas { position: absolute; left: 0; top: 0; display: block; }
+/* riding the page: the wrap spans the document and clips, so the canvas, a little taller than the window, never adds to the scroll */
+[data-canvas='rides'] body { position: relative; }
+[data-canvas='rides'] .lens-wrap { position: absolute; overflow: clip; }
+.lens-still { position: fixed; z-index: -1; display: none; }
+.lens-on .lens-still:not([hidden]) { display: block; }
+.lens-on body::before { display: none; }
+
+#ctl {
+  position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 100;
+  display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; justify-content: center;
+  max-width: calc(100vw - 24px); padding: 8px 14px; border-radius: 16px;
+  background: #14102e; color: #fff; border: 1px solid rgb(255 255 255 / 0.3);
+  font: 500 12px/1.4 'Outfit Variable', system-ui, sans-serif;
+}
+#ctl[hidden] { display: none; }
+#ctl .g { display: inline-flex; align-items: center; gap: 6px; }
+#ctl b { font-weight: 600; opacity: 0.75; }
+#ctl button { border-radius: 9999px; border: 1px solid rgb(255 255 255 / 0.35); padding: 2px 10px; background: transparent; color: #fff; cursor: pointer; }
+#ctl button[aria-pressed='true'] { background: #fff; color: #2a1a6e; }
+#ctl input[type='range'] { width: 90px; accent-color: #7ef9ff; }
+#ctl output { font-variant-numeric: tabular-nums; min-width: 2.2em; }
+main { padding-bottom: 96px; }
+
+/* The glass switch: today's 62% tint, 45%, 30% or none (the sheen, edge and shadow stay). The canvas holds the light. */
+.dark[data-glass='mid'] { --panel: rgb(28 18 72 / 0.45); }
+.dark[data-glass='smoked'] { --panel: rgb(28 18 72 / 0.3); }
+.dark[data-glass='clear'] { --panel: rgb(28 18 72 / 0); }
+:root:not(.dark)[data-glass='mid'] { --panel: rgb(255 255 255 / 0.45); }
+:root:not(.dark)[data-glass='smoked'] { --panel: rgb(255 255 255 / 0.3); }
+:root:not(.dark)[data-glass='clear'] { --panel: rgb(255 255 255 / 0); }
+.dark[data-glass='pick'] { --panel: rgb(28 18 72 / 0.3); }
+:root:not(.dark)[data-glass='pick'] { --panel: rgb(255 255 255 / 0); }

@@ -1,13 +1,14 @@
 // What motion costs, run by hand (`pnpm --filter @cwd/web perf:motion`, on AC power, nothing else running): the built app
 // on invented data in installed Chrome, headed on the main display, which must be a 120 Hz one, light and dark, at full
-// speed and with the CPU slowed 4 times. Prints one table; exits 0 when every moment passes, else 1. `--no-filters` hides
+// speed and with the CPU slowed 4 times. Prints one table; exits 0 when every moment passes, else 1; the scroll rows,
+// with the lens and without, carry no verdict. `--no-filters` hides
 // what tells Chromium, so the page's copy is cut by a `clip-path` as it is elsewhere.
 import { execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { createServer, type AddressInfo } from 'node:net';
 import { fileURLToPath } from 'node:url';
 import { chromium, type Page } from '@playwright/test';
-import { hold, landImport } from './motion.ts';
+import { hold, landImport, noWebGl } from './motion.ts';
 
 /** A frame at 120 Hz. */
 const FRAME = 1000 / 120;
@@ -38,7 +39,7 @@ async function measure(page: Page, ms: number, proof: string, presses: string[] 
 /** Until nothing is in flight: a load's unseen preparing, or a wave. */
 async function rested(page: Page): Promise<void> {
   await page.waitForTimeout(1000);
-  await page.waitForFunction(() => !document.querySelector('[data-copy], canvas') && document.getAnimations().every((a) => a.id === ''));
+  await page.waitForFunction(() => !document.querySelector('[data-copy], canvas[data-water]') && document.getAnimations().every((a) => a.id === ''));
 }
 
 async function load(page: Page, path: string): Promise<void> {
@@ -94,6 +95,43 @@ const MOMENTS: Record<string, (page: Page) => Promise<number[][]>> = {
       await rested(page);
     }
     return samples;
+  },
+};
+
+/** Home scrolled top to bottom over 2.5 s, four times: each sample is the gaps between its frames. Throws when the lens
+ * isn't as `lens` says, so each case is what it claims. */
+async function scrolled(page: Page, lens: boolean): Promise<number[][]> {
+  const samples: number[][] = [];
+  await load(page, '/');
+  if ((await page.evaluate(() => document.documentElement.classList.contains('lens'))) !== lens) {
+    throw new Error(`the lens is ${lens ? 'off' : 'on'}`);
+  }
+  for (let i = 0; i < 4; i++) {
+    samples.push(
+      await page.evaluate(async () => {
+        const end = document.documentElement.scrollHeight - innerHeight;
+        if (end <= 0) throw new Error("Home doesn't scroll");
+        const times = [await new Promise(requestAnimationFrame)];
+        while (times.at(-1)! - times[0] < 2500) {
+          scrollTo(0, (end * (times.at(-1)! - times[0])) / 2500);
+          times.push(await new Promise(requestAnimationFrame));
+        }
+        return times.slice(1).map((time, i) => time - times[i]);
+      }),
+    );
+    await page.evaluate(() => scrollTo(0, 0));
+    await rested(page);
+  }
+  return samples;
+}
+
+/** Scrolling with the lens and without it: measured, with no verdict. */
+const SCROLLS: Record<string, (page: Page) => Promise<number[][]>> = {
+  'scroll, lens': (page) => scrolled(page, true),
+  // Stays for the rest of the page's life, so it comes last.
+  'scroll, no lens': async (page) => {
+    await noWebGl(page);
+    return scrolled(page, false);
   },
 };
 
@@ -153,7 +191,7 @@ for (const speed of [1, 4]) {
       await page.addInitScript(() => Object.defineProperty(navigator, 'userAgentData', { value: undefined }));
     }
     await (await context.newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: speed });
-    for (const [moment, samplesOf] of Object.entries(MOMENTS)) {
+    for (const [moment, samplesOf] of Object.entries({ ...MOMENTS, ...SCROLLS })) {
       const samples = await samplesOf(page);
       const missed = samples.map((gaps) => gaps.reduce((sum, gap) => sum + Math.max(0, Math.round(gap / FRAME) - 1), 0));
       const gaps = samples.flat();
@@ -168,7 +206,7 @@ for (const speed of [1, 4]) {
         'missed (worst)': Math.max(...missed),
         'over 20 ms': over,
         'longest (ms)': Number(longest.toFixed(1)),
-        passes: speed === 1 ? over === 0 : median(missed) <= 6 && longest <= 60,
+        ...(moment in MOMENTS && { passes: speed === 1 ? over === 0 : median(missed) <= 6 && longest <= 60 }),
       });
     }
     await context.close();
@@ -176,4 +214,4 @@ for (const speed of [1, 4]) {
 }
 console.table(rows);
 await browser.close();
-process.exit(rows.every((row) => row.passes) ? 0 : 1);
+process.exit(rows.every((row) => row.passes !== false) ? 0 : 1);

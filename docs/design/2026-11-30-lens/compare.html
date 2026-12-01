@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>edward lens, side by side</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0d0a22; color: #fff; font: 500 13px/1.4 system-ui, sans-serif; }
+  body { display: grid; grid-template-rows: auto 1fr; }
+  header { display: flex; gap: 16px; align-items: center; padding: 8px 12px; flex-wrap: wrap; }
+  header a { color: #7ef9ff; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; min-height: 0; }
+  figure { margin: 0; display: grid; grid-template-rows: auto 1fr; min-height: 0; }
+  figcaption { padding: 4px 12px; opacity: 0.8; }
+  iframe { width: 100%; height: 100%; border: 0; }
+</style></head><body>
+<header><strong>edward, the lens beside today's look</strong>
+  <span id="links"></span>
+  <span>The right-hand page has the controls; scrolling either scrolls both.</span></header>
+<div class="pair">
+  <figure><figcaption>Today: flat tint over the CSS backdrop</figcaption><iframe id="a" title="Today"></iframe></figure>
+  <figure><figcaption>Lens: the backdrop bent under each panel</figcaption><iframe id="b" title="Lens"></iframe></figure>
+</div>
+<script>
+  const q = new URLSearchParams(location.search), theme = q.get('theme') ?? 'dark', page = q.get('page') ?? 'home';
+  a.src = `index.html?look=today&bar=0&theme=${theme}&page=${page}`;
+  b.src = `index.html?look=lens&theme=${theme}&page=${page}`;
+  links.innerHTML = ['dark', 'light'].map((t) => `<a href="?theme=${t}&page=${page}">${t}</a>`).join(' · ') + ' — ' +
+    ['home', 'weeks', 'work', 'steps'].map((p) => `<a href="?theme=${theme}&page=${p}">${p}</a>`).join(' · ');
+  // one scroll for both
+  let lock = false;
+  for (const [from, to] of [[a, b], [b, a]]) from.addEventListener('load', () => from.contentWindow.addEventListener('scroll', () => {
+    if (lock) return; lock = true; to.contentWindow.scrollTo(0, from.contentWindow.scrollY); requestAnimationFrame(() => (lock = false));
+  }));
+</script></body></html>
