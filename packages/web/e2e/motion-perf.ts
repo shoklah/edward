@@ -38,7 +38,7 @@ async function measure(page: Page, ms: number, proof: string, presses: string[] 
 /** Until nothing is in flight: a load's unseen preparing, or a wave. */
 async function rested(page: Page): Promise<void> {
   await page.waitForTimeout(1000);
-  await page.waitForFunction(() => !document.querySelector('[data-copy], canvas') && document.getAnimations().every((a) => a.id === ''));
+  await page.waitForFunction(() => !document.querySelector('[data-copy], canvas[data-water]') && document.getAnimations().every((a) => a.id === ''));
 }
 
 async function load(page: Page, path: string): Promise<void> {

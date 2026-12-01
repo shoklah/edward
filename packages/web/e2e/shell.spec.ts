@@ -12,6 +12,18 @@ test('the shell has no axe violations', async ({ page }) => {
   expect(results.violations).toEqual([]);
 });
 
+test('the lens runs only when it is asked for in software', async ({ page }) => {
+  await pinClock(page);
+  await page.goto('/');
+  await expect(page.locator('html.lens')).toHaveCount(0);
+  await expect(page.locator('[data-lens]')).toHaveCount(0);
+  // the plain look: a solid panel, and the backdrop's own layer shown
+  expect(await page.evaluate(() => [getComputedStyle(document.querySelector('.glass')!).backgroundColor, getComputedStyle(document.body, '::before').display])).toEqual([expect.stringMatching(/^rgb\(/), 'block']);
+  await page.goto('/?lens=software');
+  await expect(page.locator('html.lens')).toHaveCount(1);
+  await expect(page.locator('canvas[data-lens="lenses"]')).toHaveCount(1);
+});
+
 // Every page fits the viewport at a phone's, a tablet's and a desktop's width: what is wider (a table, a chart grid)
 // scrolls inside its own region, never the page, and a region that scrolls can take the keyboard's focus (axe).
 const PAGES = ['/', '/work', '/work?view=runs', '/work?view=sessions', '/work/changes/6acb252ca65f81f8', '/work/goals/843fdb9f8959fb12', '/findings', '/context', '/compliance', '/steps', '/skills', '/kits', '/models', '/spend', '/weeks', '/nope'];

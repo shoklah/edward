@@ -80,11 +80,17 @@ export function attach(kind: 'page' | 'items' | 'prepare', copies: Node[], at?: 
   return layer;
 }
 
-const PANEL = '.glass, [data-slot="table-container"]';
+/** A panel: the glass utility or a table container. */
+export const PANEL = '.glass, [data-slot="table-container"]';
+
+/** Whether no panel holds `el`. */
+export function outermost(el: Element): boolean {
+  return !el.parentElement!.closest(PANEL);
+}
 
 /** A page's outermost panels in the window. */
 export function panelsOf(main: HTMLElement): Element[] {
-  return [...main.querySelectorAll(PANEL)].filter((el) => !el.parentElement!.closest(PANEL) && inWindow(el)).slice(0, 16);
+  return [...main.querySelectorAll(PANEL)].filter((el) => outermost(el) && inWindow(el)).slice(0, 16);
 }
 
 /** A page's blocks in the window: its outermost panels, then the smallest set of elements covering what they don't. */

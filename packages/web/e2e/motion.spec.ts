@@ -344,7 +344,7 @@ test.describe('the page switch', () => {
       return [getComputedStyle(layer!).opacity, (layer!.firstElementChild as HTMLElement).style.filter];
     });
     expect(unseen).toEqual(['0.01', 'url("#motion-wash")']);
-    await expect(page.locator('[data-copy], canvas')).toHaveCount(0);
+    await expect(page.locator('[data-copy], canvas[data-water]')).toHaveCount(0);
     expect(await added(page)).toEqual({ copies: 0, canvases: 0, most: 0 });
   });
 

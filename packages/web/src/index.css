@@ -277,6 +277,38 @@
   .lens body::before {
     display: none;
     }
+  /* The lens's canvases (`lens/lens.ts`), behind the page and out of reach: the backdrop fixed in the window; the lenses
+     on a canvas taller than the window, riding the page in a layer that spans the body and clips it, so it never adds to
+     the scroll; each lens that stays put on a small fixed canvas of its own. */
+  .lens body {
+    position: relative;
+    }
+  .lens [data-lens] {
+    pointer-events: none;
+    }
+  .lens [data-lens='backdrop'] {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    display: block;
+    }
+  .lens [data-lens='page'] {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    overflow: clip;
+    }
+  .lens [data-lens='lenses'] {
+    position: absolute;
+    left: 0;
+    top: 0;
+    display: block;
+    }
+  .lens [data-lens='still'] {
+    position: fixed;
+    z-index: -1;
+    display: block;
+    }
   select {
     @apply appearance-none rounded-control border border-input bg-secondary py-1 pr-9 pl-3;
     /* The native arrow ignores padding and hugs the pill's curve, so the chevron is drawn, inset like the text. */
