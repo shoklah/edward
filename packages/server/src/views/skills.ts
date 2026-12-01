@@ -18,6 +18,11 @@ export function commandSkill(name: string | null | undefined): string {
   return (name ?? '').split(':').at(-1) ?? '';
 }
 
+/** Whether `typed` holds a trigger of `skill` at `time`: the reporter records a typed command of a skill as one too. */
+export function typedAt(typed: RunEntry['typed'], skill: string, time: string | null | undefined): boolean {
+  return (typed ?? []).some((t) => t.skill === skill && t.time === time);
+}
+
 /**
  * Each skill by name, as the reporter's skill_totals: the units (runs and sessions alike) that loaded it, its latest
  * load and its loads by skillOutcomeLabel, from `units`; and the times it was required and missing, a run's missing

@@ -283,3 +283,32 @@ export const LongUpright: Story = {
     await expect(frame.scrollWidth).toBeLessThanOrEqual(frame.clientWidth);
   },
 };
+
+/** At a raised root font size (the reader's browser setting), Long grows as a whole: its boxes 10rem by 4.25rem, a
+ * loop's arc rising over its box and each exit's dashed line dropping 0.75rem in from the box's side, as at 16px. */
+export const RaisedFont: Story = {
+  args: { stages: stagesOf(runLong.timeline) },
+  decorators: [width(1392)],
+  beforeEach: () => {
+    document.documentElement.style.fontSize = '20px';
+    return () => document.documentElement.style.removeProperty('font-size');
+  },
+  play: async ({ canvas }) => {
+    const group = canvas.getByRole('group', { name: "The run's flow" });
+    const box = within(group).getByRole('button', { name: /^Task 10(?!\d)/ }).getBoundingClientRect();
+    await expect([box.width, box.height]).toEqual([160, 85]);
+    const boxes = within(group)
+      .getAllByRole('button')
+      .map((b) => b.getBoundingClientRect());
+    const rects = (selector: string) => [...group.querySelectorAll(selector)].map((p) => p.getBoundingClientRect());
+    const exits = rects('path[stroke-dasharray]');
+    const arcs = rects('path.text-success-edge, path.text-warning-edge');
+    await expect([exits.length > 0, arcs.length > 0]).toEqual([true, true]);
+    for (const exit of exits) await expect(boxes.some((b) => Math.abs(exit.left - (b.left + 15)) < 0.5)).toBe(true);
+    // An arc rises about 21px over its box at 16px.
+    for (const arc of arcs) {
+      const under = boxes.find((b) => Math.abs(arc.bottom - b.top) < 3 && arc.left > b.left && arc.right < b.right)!;
+      await expect(under.top - arc.top).toBeGreaterThan(24);
+    }
+  },
+};
