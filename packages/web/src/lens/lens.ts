@@ -49,7 +49,8 @@ const unit = (colours: readonly Rgb[]) => colours.flatMap((colour) => colour.map
 
 /** The notice bars: `NOTICE` in `lib/format.ts`. */
 const NOTICE = '.bg-notice';
-/** How far the lens canvas reaches above and below the window, but on a touch screen, where it is one window height. */
+/** How far the lens canvas reaches above and below the window, but on a touch screen, where it is one window height;
+ * less where the GPU can't paint a canvas that tall. */
 const REACH = 256;
 const UNIFORMS = ['view', 'canvas', 'phase', 'line', 'orb', 'orbColour', 'aurora', 'lens', 'radius', 'dark', 'holdOpen', 'holdLens', 'opacity'];
 
@@ -94,6 +95,10 @@ function run(software: boolean, restart: () => void): Lens | null {
   const gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, failIfMajorPerformanceCaveat: !software });
   if (!gl) return null;
   const at = program(gl, VERTEX, FRAGMENT, UNIFORMS);
+  const linked = gl.getParameter(gl.CURRENT_PROGRAM);
+  if (!linked || !gl.getProgramParameter(linked, gl.LINK_STATUS)) return null;
+  // The tallest canvas the GPU can paint into and draw.
+  const tallest = Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE), gl.getParameter(gl.MAX_VIEWPORT_DIMS)[1]);
   // The painted backdrop's texture, and what it was painted for.
   const texture = gl.createTexture();
   const framebuffer = gl.createFramebuffer();
@@ -141,7 +146,7 @@ function run(software: boolean, restart: () => void): Lens | null {
     // Everything is read before anything is written, so the page is laid out once.
     const w = root.clientWidth;
     const h = root.clientHeight;
-    const reach = coarse.matches ? h : REACH;
+    const reach = Math.max(0, Math.min(coarse.matches ? h : REACH, Math.floor((tallest - h) / 2)));
     const H = h + 2 * reach;
     const mode: Mode = root.classList.contains('dark') ? 'dark' : 'light';
     const layer = page.getBoundingClientRect();
@@ -171,6 +176,11 @@ function run(software: boolean, restart: () => void): Lens | null {
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, H, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
       gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
       gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
+      // A backdrop the GPU can't paint (a window wider than its largest texture) ends the lens: the plain look is drawn.
+      if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) {
+        end();
+        return;
+      }
       // A texture can't be read while it is painted into.
       gl.bindTexture(gl.TEXTURE_2D, null);
       gl.uniform1i(at.phase, 0);

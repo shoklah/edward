@@ -343,6 +343,32 @@ test('the reach is one window height on a coarse pointer, else 256 px', () => {
   expect(lenses().height).toBe(3 * root.clientHeight);
 });
 
+test("the reach shrinks so the canvas fits the GPU's largest texture", () => {
+  const get = WebGL2RenderingContext.prototype.getParameter;
+  vi.spyOn(WebGL2RenderingContext.prototype, 'getParameter').mockImplementation(function (this: WebGL2RenderingContext, name: number) {
+    return name === this.MAX_TEXTURE_SIZE ? 1000 : get.call(this, name);
+  });
+  matching.add('(pointer: coarse)');
+  restart();
+  expect(root.classList.contains('lens')).toBe(true);
+  expect(lenses().height).toBe(1000);
+});
+
+test("the backdrop's framebuffer incomplete: the lens ends, the plain look takes over", () => {
+  vi.spyOn(WebGL2RenderingContext.prototype, 'checkFramebufferStatus').mockReturnValue(0);
+  restart();
+  expect(root.classList.contains('lens')).toBe(false);
+  expect(document.querySelectorAll('[data-lens]')).toHaveLength(0);
+});
+
+test('a program that fails to link: null, no class, no canvas', () => {
+  lens!.stop();
+  vi.spyOn(WebGL2RenderingContext.prototype, 'getProgramParameter').mockReturnValue(false);
+  expect(restart()).toBeNull();
+  expect(root.classList.contains('lens')).toBe(false);
+  expect(document.querySelectorAll('[data-lens]')).toHaveLength(0);
+});
+
 test('a scroll never repaints the backdrop', async () => {
   const before = row(backdrop(), 350);
   const paints = vi.spyOn(WebGL2RenderingContext.prototype, 'texImage2D');
