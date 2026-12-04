@@ -230,6 +230,40 @@ describe('loadReport', () => {
     expect(loadReport(raw).ok).toBe(true);
   });
 
+  test('accepts an implement step (schema 10)', () => {
+    const raw = fixture('report-full');
+    const run = raw.runs.find((r: any) => r.steps?.length);
+    run.steps.unshift({ step: 'implement', task: 1, rounds: [1], agent: 'implementer', counts: {}, findings: [] });
+    const result = loadReport(raw);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const steps = result.report.runs.find((r) => r.steps?.[0]?.step === 'implement')!.steps!;
+    expect(steps).toHaveLength(run.steps.length);
+  });
+
+  test('reads a step of a kind it does not know as an empty step, in its place', () => {
+    const raw = fixture('report-full');
+    const run = raw.runs.find((r: any) => r.steps?.length);
+    const kinds = run.steps.map((s: any) => s.step);
+    run.steps.unshift({ step: 'a_later_kind', task: 1, kit: 'invented-kit', findings: [{ id: 'Z1', outcome: 'ruled' }] });
+    const result = loadReport(raw);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const loaded = result.report.runs.find((r) => r.record?.branch === run.record.branch && r.record?.date === run.record.date)!;
+    expect(loaded.steps!.map((s) => s.step)).toEqual([null, ...kinds]);
+    // Nothing of it is read, so no page counts its findings or its kit.
+    expect(loaded.steps![0]).toEqual({ step: null });
+  });
+
+  test("names a bad field of a step by its path", () => {
+    const raw = fixture('report-full');
+    raw.runs.flatMap((r: any) => r.steps ?? []).find((s: any) => s.findings?.length).findings[0].outcome = 'x';
+    const result = loadReport(raw);
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.fields).toEqual(['runs[].steps[].findings[].outcome']);
+  });
+
   test('writes map keys as {}', () => {
     const raw = fixture('report-full');
     const run = raw.runs.find((r: any) => r.models !== null);

@@ -1,13 +1,13 @@
 import {
   addKnown,
-  STEP_KINDS,
-  toStepKind,
+  SCORED_KINDS,
+  toScoredKind,
   type AdvisorFacts,
   type FindingsQuery,
   type RuleSums,
   type RunEntry,
   type SessionEntry,
-  type StepKind,
+  type ScoredKind,
   type StepRow,
   type StepsResponse,
 } from '@cwd/shared';
@@ -38,8 +38,8 @@ export function foundSomething(counts: Record<string, number | null | undefined>
  * null, since no dispatch tells its spend.
  */
 export function stepSums(runs: RunEntry[]): StepRow[] {
-  const rows = new Map<StepKind, StepRow>(
-    STEP_KINDS.map((step) => [
+  const rows = new Map<ScoredKind, StepRow>(
+    SCORED_KINDS.map((step) => [
       step,
       {
         step,
@@ -56,7 +56,7 @@ export function stepSums(runs: RunEntry[]): StepRow[] {
     ]),
   );
   // A step that ran with these counts.
-  const add = (step: StepKind, counts: Record<string, number | null | undefined>) => {
+  const add = (step: ScoredKind, counts: Record<string, number | null | undefined>) => {
     const row = rows.get(step)!;
     row.ran += 1;
     if (foundSomething(counts)) row.found += 1;
@@ -64,9 +64,10 @@ export function stepSums(runs: RunEntry[]): StepRow[] {
   };
   for (const run of runs) {
     for (const step of run.steps ?? []) {
-      if (!step.step) continue;
-      add(step.step, step.counts ?? {});
-      const row = rows.get(step.step)!;
+      const kind = toScoredKind(step.step);
+      if (!kind) continue;
+      add(kind, step.counts ?? {});
+      const row = rows.get(kind)!;
       for (const { outcome } of step.findings ?? []) {
         if (outcome === 'fixed' || outcome === 'applied') row.fixedOrApplied += 1;
         else if (outcome === 'declined') row.declined += 1;
@@ -82,7 +83,7 @@ export function stepSums(runs: RunEntry[]): StepRow[] {
       }
     }
     for (const dispatch of run.dispatches ?? []) {
-      const kind = toStepKind(dispatch.kind);
+      const kind = toScoredKind(dispatch.kind);
       const row = kind && rows.get(kind);
       if (!row || row.step === 'simplify' || !dispatch.models || dispatch.pair) continue;
       const tokens = (row.tokens ??= zeros(TOKENS));
@@ -121,7 +122,7 @@ export function ruleSums(runs: RunEntry[]): RuleSums {
   return {
     failingTest,
     fixRoundCap: {
-      runs: steps.filter((of) => of.some((s) => s.round === 3)).length,
+      runs: steps.filter((of) => of.some((s) => s.round === 3 && toScoredKind(s.step))).length,
       ruled: steps.flat().flatMap((s) => s.findings ?? []).filter((f) => f.outcome === 'ruled').length,
     },
     stopRule,

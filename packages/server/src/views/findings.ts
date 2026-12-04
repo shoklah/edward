@@ -11,7 +11,7 @@ import {
   type FindingsResponse,
   type RunEntry,
   type Step,
-  type StepKind,
+  type ScoredKind,
 } from '@cwd/shared';
 import { categoryLabels, type ActiveList } from '../categories.ts';
 import type { StoredLabel } from '../db/labels.ts';
@@ -102,7 +102,7 @@ export function findingsView(input: {
     const shown = runView(unit, [], names, scope, labels, list);
     const all = shown ?? runView(unit, [], names, null, labels, list)!;
     // A category outside the list's ids for the step's area counts in the area's unlabelled row.
-    const bucket = (step: StepKind, category: string | null) =>
+    const bucket = (step: ScoredKind, category: string | null) =>
       (byRow.get(`${areaOf(step)} ${category}`) ?? byRow.get(`${areaOf(step)} null`))?.[weeks.indexOf(week)];
     for (const f of all.findings) bucket(f.step, f.category)?.findings.push(f);
     for (const s of all.strengths) {

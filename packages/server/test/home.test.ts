@@ -10,7 +10,7 @@ import {
   loadReport,
   parseTime,
   projectRoot,
-  STEP_KINDS,
+  SCORED_KINDS,
   weekOf,
   type HomeResponse,
   type UsageRow,
@@ -187,7 +187,7 @@ describe('the charts', () => {
     expect(charts.weeks).toHaveLength(12);
     expect(charts.weeks[0]).toBe('2026-08-23');
     expect(charts.weeks[11]).toBe('2026-11-08');
-    expect(Object.keys(charts.findingsByStep).sort()).toEqual([...STEP_KINDS].sort());
+    expect(Object.keys(charts.findingsByStep).sort()).toEqual([...SCORED_KINDS].sort());
     for (const series of Object.values(charts.findingsByStep)) expect(series).toHaveLength(12);
     expect(charts.findingsByStep.task_review.slice(8)).toEqual([0, 0, 2, 6]);
     expect(charts.findingsByStep.final_review.slice(8)).toEqual([1, 0, 1, 3]);

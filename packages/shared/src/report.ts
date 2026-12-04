@@ -5,7 +5,8 @@ import type { SpendUnits } from './api/spend.ts';
 // The reporter's --json output (workflow-report.py, report_data). Every field is optional and nullable unless the
 // loader can't work without it; unknown keys are stripped.
 
-export const STEP_KINDS = [
+// The kinds the reporter's scoreboard and the pages hold (its SCORED_KINDS).
+export const SCORED_KINDS = [
   'plan_simplify',
   'plan_review',
   'task_review',
@@ -15,6 +16,8 @@ export const STEP_KINDS = [
   'final_fix_check',
   'kit_review',
 ] as const;
+// implement (schema 10): one step per implementer call, with no findings, which no page shows yet.
+export const STEP_KINDS = [...SCORED_KINDS, 'implement'] as const;
 // not_built (schema 9): a plan review finding on the plan a plan pair did not build.
 export const OUTCOMES = ['fixed', 'applied', 'declined', 'deferred', 'ruled', 'open', 'to_owner', 'not_built'] as const;
 export const PATHS = ['small', 'full', 'plan'] as const;
@@ -40,7 +43,7 @@ const FindingSchema = z.object({
   verdicts: strings,
 });
 
-const StepSchema = z.object({
+const KnownStepSchema = z.object({
   step: z.enum(STEP_KINDS).nullish(),
   task: num,
   wave: str,
@@ -56,6 +59,13 @@ const StepSchema = z.object({
   findings: z.array(FindingSchema).nullish(),
   strengths: z.array(z.object({ category: str, summary: str })).nullish(),
 });
+
+// A step of a kind the dashboard doesn't know reads as an empty step, so a new kind never fails an import and none of
+// its facts is counted; it keeps its place, since a dispatch names its step by index.
+const StepSchema = z.preprocess((step) => {
+  const kind = (step as { step?: unknown } | null)?.step;
+  return kind == null || toStepKind(kind) ? step : { step: null };
+}, KnownStepSchema);
 
 const WaveSchema = z.object({ wave: str, tasks: z.array(z.number()).nullish(), conflicts: num });
 
@@ -304,7 +314,7 @@ const tokens = z.object({ input: num, output: num, cache_read: num, cache_write:
 const ScoreSchema = z.object({ ran: num, found: num, counts, outcomes: counts, tokens, cost: num }).nullish();
 
 const ScoreboardSchema = z.object({
-  ...Object.fromEntries(STEP_KINDS.map((kind) => [kind, ScoreSchema])) as Record<StepKind, typeof ScoreSchema>,
+  ...Object.fromEntries(SCORED_KINDS.map((kind) => [kind, ScoreSchema])) as Record<ScoredKind, typeof ScoreSchema>,
   failing_test: counts,
   dispatch_guard: counts,
   advisor: z.object({ calls: num, notes: num, changed: num, cost: num, share: num }).nullish(),
@@ -401,6 +411,7 @@ export type PctPart = z.infer<typeof PctPartSchema>;
 export type Warning = z.infer<typeof WarningSchema>;
 export type CategoryList = z.infer<typeof CategoryListSchema>;
 export type StepKind = (typeof STEP_KINDS)[number];
+export type ScoredKind = (typeof SCORED_KINDS)[number];
 export type Outcome = (typeof OUTCOMES)[number];
 export type Path = (typeof PATHS)[number];
 
@@ -418,6 +429,11 @@ export function toPath(value: unknown): Path | undefined {
 /** A value as a step kind, or undefined when it isn't one. */
 export function toStepKind(value: unknown): StepKind | undefined {
   return STEP_KINDS.find((k) => k === value);
+}
+
+/** A value as a scored step kind, or undefined when it isn't one (an implement step, or none). */
+export function toScoredKind(value: unknown): ScoredKind | undefined {
+  return SCORED_KINDS.find((k) => k === value);
 }
 
 /** A value as the Spend page's units, 'all' when it isn't 'runs' or 'sessions'. */

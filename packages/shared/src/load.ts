@@ -16,7 +16,10 @@ function fieldPath(path: PropertyKey[]): string {
   let schema: z.ZodType | undefined = ReportSchema;
   let out = '';
   for (const segment of path) {
-    while (schema instanceof z.ZodOptional || schema instanceof z.ZodNullable) schema = schema.unwrap() as z.ZodType;
+    while (schema instanceof z.ZodOptional || schema instanceof z.ZodNullable || schema instanceof z.ZodPipe) {
+      // A preprocessed schema (a step's) is walked as the schema it parses into.
+      schema = (schema instanceof z.ZodPipe ? schema.out : schema.unwrap()) as z.ZodType;
+    }
     if (schema instanceof z.ZodArray) {
       out += '[]';
       schema = schema.element as z.ZodType;

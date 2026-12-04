@@ -1,6 +1,6 @@
 import type { AccountPct, Estimates, FindingSplit } from '../facts.ts';
 import type { AccountsView } from '../projects.ts';
-import type { Path, StepKind } from '../report.ts';
+import type { Path, ScoredKind } from '../report.ts';
 
 /** One week's numbers on the home screen's tiles; each is a plain sum over the week's stored runs, but `estimates`,
  * over its runs and its sessions. `perRun`, per account (in `estimates`' order) and limit, the mean of the week's
@@ -15,7 +15,7 @@ export type WeekNumbers = {
 };
 
 /** A step box on the workflow diagram; `warnings` counts the current warnings naming its step. */
-export type DiagramStep = { step: StepKind; ran: number; findings: number; actedOn: number; warnings: number };
+export type DiagramStep = { step: ScoredKind; ran: number; findings: number; actedOn: number; warnings: number };
 
 /** The fix-check line under a diagram tab. */
 export type FixLine = { ran: number; open: number; roundThree: number };
@@ -68,7 +68,7 @@ export type HomeResponse = AccountsView & {
   };
   charts: {
     weeks: string[];
-    findingsByStep: Record<StepKind, number[]>;
+    findingsByStep: Record<ScoredKind, number[]>;
     estimates: Estimates[];
     warnings: number[];
   };

@@ -1,5 +1,5 @@
 import { and, asc, count, eq, gte, lt, sum } from 'drizzle-orm';
-import { areaOf, type Area, type Relevance, type RunEntry } from '@cwd/shared';
+import { areaOf, toScoredKind, type Area, type Relevance, type RunEntry } from '@cwd/shared';
 import { hash } from '../keys.ts';
 import { trimPaths } from '../text.ts';
 import type { Db } from './open.ts';
@@ -26,21 +26,22 @@ const DAY = 24 * 60 * 60 * 1000;
 export const findingKey = (runKey: string, findingId: string) => `${runKey} ${findingId}`;
 
 /**
- * Every stored run's findings that have an id, from steps that have a kind. The text holds the finding's facts with
+ * Every stored run's findings that have an id, from steps of a scored kind. The text holds the finding's facts with
  * every string's absolute paths cut, so no path reaches the model, and a changed fact changes the hash.
  */
 export function labelInputs(runs: StoredUnit<RunEntry>[]): LabelInput[] {
   const inputs: LabelInput[] = [];
   for (const run of runs) {
     for (const s of run.merged.steps ?? []) {
-      if (!s.step) continue;
+      const step = toScoredKind(s.step);
+      if (!step) continue;
       for (const f of s.findings ?? []) {
         if (!f.id) continue;
         const { severity, kind, summary, outcome, reason, verdicts } = f;
-        const text = JSON.stringify({ step: s.step, severity, kind, summary, outcome, reason, verdicts }, (_key, value) =>
+        const text = JSON.stringify({ step, severity, kind, summary, outcome, reason, verdicts }, (_key, value) =>
           typeof value === 'string' ? trimPaths(value) : value,
         );
-        inputs.push({ runKey: run.key, findingId: f.id, area: areaOf(s.step), text, hash: hash(text) });
+        inputs.push({ runKey: run.key, findingId: f.id, area: areaOf(step), text, hash: hash(text) });
       }
     }
   }

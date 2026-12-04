@@ -1,4 +1,4 @@
-import type { StepKind } from '../report.ts';
+import type { ScoredKind } from '../report.ts';
 import type { AdvisorFacts } from './models.ts';
 
 /**
@@ -8,7 +8,7 @@ import type { AdvisorFacts } from './models.ts';
  * carries `models` and the cost until one of its dispatched models has a price; simplify's tokens and cost are null.
  */
 export type StepRow = {
-  step: StepKind;
+  step: ScoredKind;
   ran: number;
   found: number;
   counts: Record<string, number>;

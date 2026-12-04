@@ -1,7 +1,7 @@
 import type { Relevance } from '../categories.ts';
 import type { ContextFacts, RunFacts } from '../facts.ts';
 import type { AccountsView } from '../projects.ts';
-import type { Outcome, Path, StepKind } from '../report.ts';
+import type { Outcome, Path, ScoredKind } from '../report.ts';
 import type { AgentModels } from './models.ts';
 import type { SessionRow } from './sessions.ts';
 
@@ -35,7 +35,7 @@ export type RunsResponse = AccountsView & {
  */
 export type FindingRow = {
   id: string | null;
-  step: StepKind;
+  step: ScoredKind;
   kit: string | null;
   task: number | null;
   wave: string | null;
@@ -62,7 +62,7 @@ export type FindingRow = {
  * on a plan pair's steps, and its tied dispatch's cost on a kit's own steps only, else null. */
 export type TimelineStep = {
   index: number;
-  step: StepKind;
+  step: ScoredKind;
   round: number | null;
   agent: string | null;
   model: string | null;
@@ -88,7 +88,7 @@ export type TimelineGroup = {
 
 /** A reviewer's strength, with its step's kind, place in the run's exported steps, task, wave and round. */
 export type StrengthRow = {
-  step: StepKind;
+  step: ScoredKind;
   stepIndex: number;
   task: number | null;
   wave: string | null;

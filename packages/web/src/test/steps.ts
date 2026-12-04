@@ -1,4 +1,4 @@
-import { STEP_KINDS, type StepRow, type StepsResponse } from '@cwd/shared';
+import { SCORED_KINDS, type StepRow, type StepsResponse } from '@cwd/shared';
 
 // Invented answers of GET /api/steps for the Steps and rules page's stories.
 
@@ -51,7 +51,7 @@ export const stepsFull: StepsResponse = {
 
 /** Nothing ran in the period: no refusals, no session and no advisor call. */
 export const stepsEmpty: StepsResponse = {
-  steps: STEP_KINDS.map(idle),
+  steps: SCORED_KINDS.map(idle),
   rules: {
     failingTest: { passed: 0, failed: 0, no_tests: 0, couldnt_run: 0, exempt: 0 },
     fixRoundCap: { runs: 0, ruled: 0 },

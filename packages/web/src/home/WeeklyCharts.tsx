@@ -1,5 +1,5 @@
 import ReactECharts from 'echarts-for-react';
-import { parseTime, weekOf, type AccountsView, type HomeResponse, type SpendGroup, type StepKind } from '@cwd/shared';
+import { parseTime, weekOf, type AccountsView, type HomeResponse, type SpendGroup, type ScoredKind } from '@cwd/shared';
 import { STEP_LABELS, formatCompact, formatCost, formatDay, formatUsage, formatUsagePercent, weekLabel } from '../lib/format.ts';
 import { resolveVars, useDark, useFontLoaded, useRootFontSize } from '../lib/theme.ts';
 import { NUM, Num } from '../components/Num.tsx';
@@ -10,7 +10,7 @@ import { usageEntries, type UsageEntry } from '../runs/RunsTable.tsx';
 type Charts = HomeResponse['charts'];
 
 /** The step kinds, in the order the API lists them (the reporter's). */
-const stepKinds = (charts: Charts) => Object.keys(charts.findingsByStep) as StepKind[];
+const stepKinds = (charts: Charts) => Object.keys(charts.findingsByStep) as ScoredKind[];
 
 // The dataviz skill's reference palette from the theme's tokens, light or dark steps (DESIGN.md's Chart colours):
 // categorical slots 1 to 8 in their fixed order (validated on both glass surfaces; four light slots sit under 3:1, so
