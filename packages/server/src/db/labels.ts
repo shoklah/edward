@@ -26,7 +26,7 @@ const DAY = 24 * 60 * 60 * 1000;
 export const findingKey = (runKey: string, findingId: string) => `${runKey} ${findingId}`;
 
 /**
- * Every stored run's findings that have an id, from steps that have a kind. The text holds the finding's facts with
+ * Every stored run's findings that have an id, from steps of a scored kind. The text holds the finding's facts with
  * every string's absolute paths cut, so no path reaches the model, and a changed fact changes the hash.
  */
 export function labelInputs(runs: StoredUnit<RunEntry>[]): LabelInput[] {

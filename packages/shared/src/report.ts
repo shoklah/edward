@@ -43,10 +43,8 @@ const FindingSchema = z.object({
   verdicts: strings,
 });
 
-const StepSchema = z.object({
-  // A kind the dashboard doesn't know reads as no kind, which every view skips, so a new kind never fails an import;
-  // the step keeps its place, since a dispatch names its step by index.
-  step: z.enum(STEP_KINDS).nullish().catch(null),
+const KnownStepSchema = z.object({
+  step: z.enum(STEP_KINDS).nullish(),
   task: num,
   wave: str,
   // The kit's name, on a kit's own review and fix-checks (schema 6).
@@ -61,6 +59,13 @@ const StepSchema = z.object({
   findings: z.array(FindingSchema).nullish(),
   strengths: z.array(z.object({ category: str, summary: str })).nullish(),
 });
+
+// A step of a kind the dashboard doesn't know reads as an empty step, so a new kind never fails an import and none of
+// its facts is counted; it keeps its place, since a dispatch names its step by index.
+const StepSchema = z.preprocess((step) => {
+  const kind = (step as { step?: unknown } | null)?.step;
+  return kind == null || toStepKind(kind) ? step : { step: null };
+}, KnownStepSchema);
 
 const WaveSchema = z.object({ wave: str, tasks: z.array(z.number()).nullish(), conflicts: num });
 

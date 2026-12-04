@@ -72,7 +72,7 @@ async function get(path: string): Promise<Response> {
 }
 
 test('an implement step and a step of a kind the loader does not know change no page', async () => {
-  const paths = ['/api/home', '/api/steps', '/api/findings', '/api/kits', '/api/work?view=runs', `/api/runs/${FULL}`];
+  const paths = ['/api/home', '/api/steps', '/api/findings', '/api/kits', '/api/work', '/api/work?view=runs', `/api/runs/${FULL}`];
   const pages = () => Promise.all(paths.map(async (path) => (await get(path)).json()));
   const before = await pages();
   db.$client.close();
@@ -81,7 +81,13 @@ test('an implement step and a step of a kind the loader does not know change no 
     for (const run of raw.runs) {
       run.steps?.push(
         { step: 'implement', task: 1, rounds: [1], agent: 'implementer', counts: {}, findings: [] },
-        { step: 'a_later_kind', task: 1 },
+        {
+          step: 'a_later_kind',
+          task: 1,
+          round: 3,
+          kit: 'invented-kit',
+          findings: [{ id: 'Z1', severity: 'important', outcome: 'ruled', validity: 'invalid' }],
+        },
       );
     }
   });
