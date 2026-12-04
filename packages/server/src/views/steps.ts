@@ -122,7 +122,7 @@ export function ruleSums(runs: RunEntry[]): RuleSums {
   return {
     failingTest,
     fixRoundCap: {
-      runs: steps.filter((of) => of.some((s) => s.round === 3)).length,
+      runs: steps.filter((of) => of.some((s) => s.round === 3 && toScoredKind(s.step))).length,
       ruled: steps.flat().flatMap((s) => s.findings ?? []).filter((f) => f.outcome === 'ruled').length,
     },
     stopRule,

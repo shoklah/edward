@@ -339,3 +339,9 @@ function v6Strings(shown: string): { forbidden: string[]; shown: string[] } {
   const ids = [...new Set(JSON.stringify(raw).match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g))];
   return forbiddenStrings([...branches.keys()], branches, [shown], ids, storedSessionRoots(listUnits(db, 'session')));
 }
+
+test('the fix round cap counts no run for a round 3 implement step, as the reporter', () => {
+  const implement = { step: 'implement' as const, task: 1, round: 3 };
+  expect(ruleSums([{ schema: 10, steps: [implement] }]).fixRoundCap.runs).toBe(0);
+  expect(ruleSums([{ schema: 10, steps: [implement, { step: 'fix_check', round: 3 }] }]).fixRoundCap.runs).toBe(1);
+});

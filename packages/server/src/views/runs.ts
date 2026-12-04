@@ -37,8 +37,8 @@ import { goalOptions, inGoal, levels, listedGoal, runChange } from './work.ts';
 
 const WEEK = 7 * 24 * 60 * 60 * 1000;
 
-// A logged step, by its place in the exported steps, whose kind the reporter gave; it always gives one. `cost` is its
-// tied dispatch's, on a kit's own step only.
+// A logged step, by its place in the exported steps, of a kind the pages show: an implement step and one of a kind
+// the loader doesn't know are left out. `cost` is its tied dispatch's, on a kit's own step only.
 type KnownStep = Step & { index: number; cost: number | null; step: ScoredKind };
 
 // A finding's label fields: the workflow's it carries, and the app's.
