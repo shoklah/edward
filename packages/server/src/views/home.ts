@@ -5,7 +5,7 @@ import {
   PATHS,
   runFacts,
   splitFindings,
-  STEP_KINDS,
+  SCORED_KINDS,
   weekOf,
   type Path,
   type DiagramStep,
@@ -18,6 +18,7 @@ import {
   type SessionEntry,
   type SkillRow,
   type Step,
+  type ScoredKind,
   type StepKind,
   type Usage,
   type UsageRow,
@@ -45,8 +46,8 @@ const DAY = 24 * 60 * 60 * 1000;
 const CHART_WEEKS = 12;
 const FEED_SIZE = 50;
 // The diagram's tabs: plan records' steps then Full runs' steps, as in the workflow's README diagram; Small runs'.
-const FULL_STEPS: StepKind[] = ['plan_simplify', 'plan_review', 'task_review', 'simplify', 'final_review'];
-const SMALL_STEPS: StepKind[] = ['task_review', 'simplify', 'final_review'];
+const FULL_STEPS: ScoredKind[] = ['plan_simplify', 'plan_review', 'task_review', 'simplify', 'final_review'];
+const SMALL_STEPS: ScoredKind[] = ['task_review', 'simplify', 'final_review'];
 const FIX_CHECKS: StepKind[] = ['fix_check', 'final_fix_check'];
 // No runs on any path, a fresh object each time since weekSums adds to it.
 const noRuns = (): WeekRow['runs'] => Object.fromEntries(PATHS.map((p) => [p, 0])) as Record<Path, number>;
@@ -206,7 +207,7 @@ export function usageSums(
 
 /** A diagram tab's step boxes: per step kind, the steps that ran, their findings and those acted on, and the warnings
  * naming it. */
-function diagramSteps(steps: Step[], kinds: StepKind[], warnings: StoredWarning[]): DiagramStep[] {
+function diagramSteps(steps: Step[], kinds: ScoredKind[], warnings: StoredWarning[]): DiagramStep[] {
   return kinds.map((step) => {
     const ran = steps.filter((s) => s.step === step);
     const split = splitFindings(ran);
@@ -389,11 +390,11 @@ export function homeView(input: {
       weeks,
       // findingsByStep: per step kind and week, the findings of that kind of step in the week's runs.
       findingsByStep: Object.fromEntries(
-        STEP_KINDS.map((kind) => [
+        SCORED_KINDS.map((kind) => [
           kind,
           byWeek.map((of) => splitFindings(stepsOf(of).filter((s) => s.step === kind)).total),
         ]),
-      ) as Record<StepKind, number[]>,
+      ) as Record<ScoredKind, number[]>,
       estimates: numbers.map((n) => n.estimates),
       warnings: numbers.map((n) => n.warnings),
     },

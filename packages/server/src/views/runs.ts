@@ -9,6 +9,7 @@ import {
   runFacts,
   sessionRootOf,
   toolCharacters,
+  toScoredKind,
   unitPcts,
   weekOf,
   weekStart,
@@ -23,7 +24,7 @@ import {
   type RunsResponse,
   type SessionEntry,
   type Step,
-  type StepKind,
+  type ScoredKind,
   type TimelineGroup,
   type TimelineStep,
 } from '@cwd/shared';
@@ -38,7 +39,7 @@ const WEEK = 7 * 24 * 60 * 60 * 1000;
 
 // A logged step, by its place in the exported steps, whose kind the reporter gave; it always gives one. `cost` is its
 // tied dispatch's, on a kit's own step only.
-type KnownStep = Step & { index: number; cost: number | null; step: StepKind };
+type KnownStep = Step & { index: number; cost: number | null; step: ScoredKind };
 
 // A finding's label fields: the workflow's it carries, and the app's.
 type LabelOf = (
@@ -355,7 +356,7 @@ function timeline(run: RunEntry, steps: KnownStep[], facts: RunFacts, labelOf: L
   const start = group('start', 'Start', labelOf, [], facts.startedAt);
   const end = group('end', 'End', labelOf, [], facts.finishedAt);
   if (facts.beforeSteps) return [start, group('final', 'Final review', labelOf), end];
-  const kinds = (...k: StepKind[]) => steps.filter((s) => k.includes(s.step));
+  const kinds = (...k: ScoredKind[]) => steps.filter((s) => k.includes(s.step));
   const ofTask = (task: number) => ({ task, steps: timelineSteps(steps.filter((s) => s.task === task), labelOf) });
   const waves = run.waves ?? [];
   const inWave = new Set(waves.flatMap((w) => w.tasks ?? []));
@@ -444,7 +445,7 @@ export function runView(
         strengths: s.strengths?.map((strength) => ({ ...strength, summary: maskText(scope, strength.summary) })),
       };
     })
-    .filter((s): s is KnownStep => s.step != null);
+    .filter((s): s is KnownStep => toScoredKind(s.step) != null);
   const labelOf: LabelOf = (f) => {
     const label = f.id ? labels.get(findingKey(run.key, f.id)) : undefined;
     const workflow = f.category ?? null;

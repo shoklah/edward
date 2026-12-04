@@ -1,4 +1,4 @@
-import type { DiagramStep, HomeResponse, StepKind, Usage, UsageRow, WeekNumbers } from '@cwd/shared';
+import type { DiagramStep, HomeResponse, ScoredKind, Usage, UsageRow, WeekNumbers } from '@cwd/shared';
 import { JUNIPER, KESTREL, NO_ACCOUNT, TWO_ACCOUNTS } from './runs.ts';
 
 // Invented home screens for the home stories: a full one, as in the approved mockup, and an empty one.
@@ -19,7 +19,7 @@ const WEEKS = [
 ];
 
 const zeros = () => WEEKS.map(() => 0);
-const step = (kind: StepKind, ran: number, findings: number, actedOn: number, warnings = 0): DiagramStep => ({
+const step = (kind: ScoredKind, ran: number, findings: number, actedOn: number, warnings = 0): DiagramStep => ({
   step: kind,
   ran,
   findings,
@@ -211,7 +211,7 @@ export const emptyHome: HomeResponse = {
     weeks: WEEKS,
     findingsByStep: Object.fromEntries(
       Object.keys(fullHome.charts.findingsByStep).map((kind) => [kind, zeros()]),
-    ) as Record<StepKind, number[]>,
+    ) as Record<ScoredKind, number[]>,
     estimates: WEEKS.map(() => ({ byAccount: [], notEstimated: 0 })),
     warnings: zeros(),
   },

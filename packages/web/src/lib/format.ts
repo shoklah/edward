@@ -13,6 +13,7 @@ export const STEP_LABELS: Record<StepKind, string> = {
   final_review: 'Final review',
   final_fix_check: 'Final fix-check',
   kit_review: 'Kit review',
+  implement: 'Implement',
 };
 
 /** An area's name on screen. */

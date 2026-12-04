@@ -71,6 +71,23 @@ async function get(path: string): Promise<Response> {
   return app.request(path, { headers: { Host: `localhost:${PORT}` } });
 }
 
+test('an implement step and a step of a kind the loader does not know change no page', async () => {
+  const paths = ['/api/home', '/api/steps', '/api/findings', '/api/kits', '/api/work?view=runs', `/api/runs/${FULL}`];
+  const pages = () => Promise.all(paths.map(async (path) => (await get(path)).json()));
+  const before = await pages();
+  db.$client.close();
+  rmSync(join(dir, 'report-full'), { recursive: true });
+  db = dbWith('report-full', (raw) => {
+    for (const run of raw.runs) {
+      run.steps?.push(
+        { step: 'implement', task: 1, rounds: [1], agent: 'implementer', counts: {}, findings: [] },
+        { step: 'a_later_kind', task: 1 },
+      );
+    }
+  });
+  expect(await pages()).toEqual(before);
+});
+
 async function runs(query = ''): Promise<RunsResponse> {
   const res = await get(`/api/runs${query}`);
   expect(res.status).toBe(200);

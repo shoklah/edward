@@ -230,6 +230,29 @@ describe('loadReport', () => {
     expect(loadReport(raw).ok).toBe(true);
   });
 
+  test('accepts an implement step (schema 10)', () => {
+    const raw = fixture('report-full');
+    const run = raw.runs.find((r: any) => r.steps?.length);
+    run.steps.unshift({ step: 'implement', task: 1, rounds: [1], agent: 'implementer', counts: {}, findings: [] });
+    const result = loadReport(raw);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const steps = result.report.runs.find((r) => r.steps?.[0]?.step === 'implement')!.steps!;
+    expect(steps).toHaveLength(run.steps.length);
+  });
+
+  test('reads a step kind it does not know as a step of no kind, in its place', () => {
+    const raw = fixture('report-full');
+    const run = raw.runs.find((r: any) => r.steps?.length);
+    const kinds = run.steps.map((s: any) => s.step);
+    run.steps.unshift({ step: 'a_later_kind', task: 1 });
+    const result = loadReport(raw);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const loaded = result.report.runs.find((r) => r.record?.branch === run.record.branch && r.record?.date === run.record.date)!;
+    expect(loaded.steps!.map((s) => s.step)).toEqual([null, ...kinds]);
+  });
+
   test('writes map keys as {}', () => {
     const raw = fixture('report-full');
     const run = raw.runs.find((r: any) => r.models !== null);
