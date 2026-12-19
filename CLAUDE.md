@@ -42,6 +42,7 @@ The stack is final; the component kit, the graphical libraries and the mockups k
   - theme: src/index.css
   - generated: src/components/ui
   - catalog-skip: main.tsx,router.tsx
+- mockup
 
 ## Code conventions
 
