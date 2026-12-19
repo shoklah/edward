@@ -78,16 +78,14 @@ knows).
 `ReportSchema` gets `skills_check: SkillsCheckSchema.nullish()`, every field `.nullish()` as the convention says:
 
 - `last` (a time), `due` (bool), `skills` (a list).
-- Each skill: `name`, `description`, `role`, `kind`, `source`, the versions before and after, `upstream` (bool),
-  `decision`, `redirect`, `overlaps`, `conflicts`, and the lock file's updated time.
+- Each skill (gilead's **Key names**, at `12e50e0`): `name`, `description`, `role`, `kind`, `source`,
+  `version_before`, `version_after`, `upstream_changed` (bool), `decision`, `redirect`, `overlaps` and `conflicts`
+  (each a list of `{ skill, reason }`), and `lock_updated_at`. Every time is ISO 8601 in UTC ending `Z`.
 
 `kind` and `decision` are read as strings, not enums, so a new value never fails an import; the page labels the known
 ones (`lock`, `plugin`, `local`, `builtin`; `updated`, `held`, `turned_off`) and shows any other through the slug with
 spaces, capitalised, as `kindLabel` does. `searches` is left out of the schema, so it is stripped, until the suggestions
 follow-up reads it.
-
-The exact key names of the versions, the overlaps and conflicts (a list of names, or objects naming the other skill)
-and the lock's updated time are not yet written in gilead's spec: the builder takes them from the approved spec.
 
 ### Storage
 
@@ -111,11 +109,9 @@ and the lock's updated time are not yet written in gilead's spec: the builder ta
   the usage row of its own `commandSkill` name; a skill with no usage row has `runs` 0, `missing` 0 and `lastLoaded`
   null: the export lists every load, so no load in the period is a known zero, not unknown. Two check skills sharing a
   name (a plugin and a local skill) show the same usage, since the loads cannot tell them apart (my call).
-- `source` is kept only on a `lock` skill, where the lock file makes it a repository name; on any other kind it is left
-  out of the response, since it may be a path under the owner's home folder (my call, after the builder check). The
-  `leaks` check covers the home folder as it does today.
-- `last` is read through `parseTime` and shown through `Time`; gilead is asked for a full time with its zone, not a
-  bare date (a bare date would read as UTC midnight and show the wrong day west of UTC).
+- `source` is the lock's `owner/repo` or a plugin's `<plugin>@<marketplace>`, null for local and built-in skills, and
+  never a path (gilead's spec); the `leaks` check covers the home folder as it does today.
+- `last` and `lock_updated_at` are read through `parseTime` and shown through `Time`.
 - With a scope, every text from the check (name, description, role, source, redirect, overlaps, conflicts) goes
   through `maskText` before the join, so names that mask alike still join the same usage row, and the view's tests
   run the `leaks` check.
@@ -152,7 +148,8 @@ Last check   Ran Dec 20, 10:20 · Due No · Skills 9
     label ("Plugin", "Local", "Built in"), since it has no upstream check.
   - Decision: "Updated", "Held", "Turned off", or the dash read "no decision" when null.
   - Opened row facts, through `Pairs text`: Summary, Kind, Source, Redirect (a hold's line), Version before, Version
-    after, Lock updated, Overlaps, Conflicts (each the other skills' names, joined as a list of names), Required but
+    after, Lock updated, Overlaps, Conflicts (each entry on its own line, the other skill's name then its reason: "grill-me: both
+    question a design before approval"), Required but
     missing, Last loaded. Empty facts are left out, as `DataList` does; a version outside the lock file is null by
     definition and left out; a lock skill's null version shows the dash.
   - Under 768 px, Role, Upstream and Decision fold into the opened row's top, as `DataList` does, leaving Skill and
@@ -198,9 +195,8 @@ Last check   Ran Dec 20, 10:20 · Due No · Skills 9
 
 Sent to the gilead design session and now in its spec at `4d44bb6` and after: each skill's `name`, `description`,
 `role` and `kind`; skills installed elsewhere exported; the version as the folder's git tree SHA; `redirect` for a
-hold; `searches` exported; `skills_check` whole in every mode. Still open there, sent after the builder check: the exact keys
-of the versions, the overlaps and conflicts and the lock's updated time; `last` as a full time with its zone; and
-`source` never a path (a repository or marketplace name, null otherwise).
+hold; `searches` exported; `skills_check` whole in every mode. After the builder check, also in at `12e50e0`: the
+key names, every time in UTC ending `Z`, and `source` never a path. Nothing is open there for this page.
 
 ## Settled
 
@@ -211,11 +207,9 @@ of the versions, the overlaps and conflicts and the lock's updated time; `last` 
 - Description and role exported by the reporter (owner).
 - Stored as a new column on `imports` (owner).
 - The page's layout, the unknowns' wording, the column folds and the explanatory line: my calls, shown in the captures.
-- After the builder check, my calls: load names normalised through `commandSkill` before summing; `source` shown only
-  for lock skills; `last` read through `parseTime`, with a full time requested from gilead.
+- After the builder check, my call: load names normalised through `commandSkill` before summing. The source and time
+  questions it raised were settled by gilead's spec.
 
 ## Left to the builder
 
-- The schema's key names, from gilead's approved spec.
-- How overlaps and conflicts render when they carry a reason as well as a name: names joined in the cell, the reason
-  only if the spec exports one, as a fact of its own.
+- Any key gilead's approved spec renames after `12e50e0`.
