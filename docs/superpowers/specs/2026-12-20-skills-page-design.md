@@ -1,6 +1,6 @@
 # Skills page: the skills the workflow relies on, and the last skills check
 
-Status: draft, grilled by the owner on 2026-12-20, waiting for the owner's approval with its captures. Goal: kits. Path: Full (a new import column and migration, a reworked
+Status: approved by the owner on 2026-12-20, after the grilling, with its captures. Goal: kits. Path: Full (a new import column and migration, a reworked
 view, response, route and page, showing mode, fixtures). Build waits for gilead's skills check spec
 (`docs/superpowers/specs/2026-12-20-skills-check-design.md` on gilead's `claude/find-skills-design`) to be approved and
 its export shape settled; where that shape moves, this design follows it. Captures: `docs/design/2026-12-20-skills/`, rendered on the real components with invented data from a throwaway
