@@ -1,10 +1,11 @@
 # Skills page: the skills the workflow relies on, and the last skills check
 
-Status: draft, waiting for the owner's approval, with its captures. Goal: kits. Path: Full (a new import column and migration, a reworked
+Status: draft, grilled by the owner on 2026-12-20, waiting for the owner's approval with its captures. Goal: kits. Path: Full (a new import column and migration, a reworked
 view, response, route and page, showing mode, fixtures). Build waits for gilead's skills check spec
 (`docs/superpowers/specs/2026-12-20-skills-check-design.md` on gilead's `claude/find-skills-design`) to be approved and
 its export shape settled; where that shape moves, this design follows it. Captures: `docs/design/2026-12-20-skills/`, rendered on the real components with invented data from a throwaway
-worktree cut from `main` at `73648ec` (1440 light and dark, 375 dark, and each with every row opened).
+worktree cut from `main` at `73648ec` (1440 light and dark, 768 dark, 375 light and dark, and 1440 and 375 with every row opened), re-rendered after the
+grilling. The captures' opened rows show each overlap and conflict with its reason.
 
 ## Intent
 
@@ -102,8 +103,9 @@ follow-up reads it.
   (or there is no import).
 - `SkillsCheckView`: `last` (time or null), `due` (bool or null), and `skills`: per skill the check's facts plus
   `runs`, `missing` and `lastLoaded`, the period's usage.
-- The usage is today's computation with one change: `skillSums` over the period's loads of the runs matching the
-  path and project filters and of every session, with `missing` over `periodUnits`, but each load's, missing skill's
+- The usage is today's computation with two changes: the query takes only `weeks` (no path or project filter, so
+  `skillsView` passes none: every run's and session's loads in the period count, and `missing` is over `periodUnits`
+  of the period alone), and each load's, missing skill's
   and typed trigger's name first goes through `commandSkill` (the reporter records `superpowers:brainstorming`), so a
   unit that loaded a skill under both names counts once and its last load is the latest of both. A check skill joins
   the usage row of its own `commandSkill` name; a skill with no usage row has `runs` 0, `missing` 0 and `lastLoaded`
@@ -121,57 +123,65 @@ follow-up reads it.
 
 ```
 Skills
-[Path ▾] [Project ▾] [Period ▾]
 
-Last check   Ran Dec 20, 10:20 · Due No · Skills 9
-┌───────────────────┬──────────────────────────────────┬───────────┬──────────┬──────────┐
-│ Skill             │ Role                             │ Upstream  │ Decision │ Runs and │
-│                   │                                  │           │          │ sessions │
-│ ▸ brainstorming   │ Opens every Full and Small design│ Changed   │ Updated  │       14 │
-│ ▸ simplify        │ Cleans the branch before review  │ Built in  │ –        │        9 │
-│ ▾ find-skills     │ Searches the skills ecosystem    │ –         │ –        │        0 │
-│     Summary   Helps users discover and install agent skills…            │
-│     Kind Lock file  Source  vercel-labs/skills   Lock updated  Nov 30    │
-│     Version before  a1b2c3d  Version after  a1b2c3d                      │
-│     Overlaps  –   Conflicts  –   Required but missing  0   Last loaded  –│
-└───────────────────┴──────────────────────────────────┴───────────┴──────────┴──────────┘
+Last check  Period [Last 4 weeks ▾]
+Ran Dec 20, 10:20   Due No   Skills 9
+┌─────────────────┬────────────────────────────┬──────────┬──────────┬──────────┬───────────┬──────────┐
+│ Skill           │ Role                       │ Upstream │ Decision │ Overlaps │ Conflicts │ Runs and │
+│                 │                            │          │          │          │           │ sessions │
+│ ▸ brainstorming │ Opens every Full and Small │ Changed  │ Updated  │        1 │         0 │       14 │
+│ ▸ simplify      │ Runs once before the final │ Built in │ –        │        0 │         0 │        9 │
+│ ▾ find-skills   │ Searches the ecosystem     │ –        │ –        │        0 │         0 │        0 │
+│     Summary  Helps users discover and install agent skills.                                     │
+│     Kind  Lock file   Source  example/skills   Lock updated  Nov 30                              │
+│     Version before  a1b2c3d   Version after  a1b2c3d   Required but missing  0   Last loaded  –  │
+└─────────────────┴────────────────────────────┴──────────┴──────────┴──────────┴───────────┴──────────┘
 ```
 
+- **Filters:** only the Period select, in the Last check section's title row (`aside`), since it drives only the usage
+  facts (the owner). Path and Project go: a path filter left sessions out of Runs and sessions, and Home and Work slice
+  usage by path and project already. `ListFilters` gains a way to leave Project out, beside its `paths` prop, so the
+  period select stays one control (reuse, not a copy).
 - **Last check:** a `Section` titled "Last check" on the backdrop, its facts as `Pairs inline="over" backdrop`: Ran
   (`Time`, or "No check yet" when `last` is null, since gilead's null means none ever ran), Due ("Yes", "No", or
   `Unknown backdrop`; plain primary ink, since text on the backdrop takes no status ink, and the word carries it),
   Skills (the count). The list sits in the same section, under the facts.
 - **The list:** a `DataList` of the check's skills, sorted by name:
-  - Skill (`names`, `wide`, so a long name like `subagent-driven-development` wraps), Role, Upstream, Decision, Runs
-    and sessions (`num`).
+  - Skill (`names`; its name wraps at a hyphen, `whitespace-normal` through `textClass`, never inside a word), Role
+    (`wide`), Upstream, Decision, Overlaps and Conflicts (`num`, each the count of its entries, zero muted, so sorting
+    by Conflicts brings them to the top: the owner's consistency risk at first glance), Runs and sessions (`num`).
+  - Default order by name; every column sorts on a header click (the owner).
   - Upstream: a `lock` skill's "Changed", "No change" or `Unknown`'s dash read "not known"; any other kind its kind's
     label ("Plugin", "Local", "Built in"), since it has no upstream check.
   - Decision: "Updated", "Held", "Turned off", or the dash read "no decision" when null.
   - Opened row facts, through `Pairs text`: Summary, Kind, Source, Redirect (a hold's line), Version before, Version
-    after, Lock updated, Overlaps, Conflicts (each entry on its own line, the other skill's name then its reason: "grill-me: both
+    after (the SHA's first 7 characters, as git shortens it), Lock updated, Overlaps, Conflicts (each entry on its own line, the other skill's name then its reason: "grill-me: both
     question a design before approval"), Required but
     missing, Last loaded. Empty facts are left out, as `DataList` does; a version outside the lock file is null by
     definition and left out; a lock skill's null version shows the dash.
-  - Under 768 px, Role, Upstream and Decision fold into the opened row's top, as `DataList` does, leaving Skill and
+  - Under 768 px, Role, Upstream, Decision, Overlaps and Conflicts fold into the opened row's top, as `DataList` does, leaving Skill and
     Runs and sessions at first glance: with Role kept, the 375 px capture scrolled sideways.
-- **States:** loading and error as today ("Loading the skills…"; the error `State`). With `check` null, the page shows
-  one muted line under the filters, "No skills check facts: the export is from before the reporter exported the skills
-  check.", as Models' advisor line, and no list. With a check and no skills, the list's `EmptyRow`: "The last check
-  listed no skills."
-- **Explanatory text:** one line under the list, in a `Details` titled "How usage is counted": the filters choose the
-  runs for Runs and sessions, Required but missing and Last loaded, and every other fact is the last check's. It stays
-  because nothing drawn says which columns the filters drive; it replaces today's "How skills are counted".
+- **States:** loading and error as today ("Loading the skills…"; the error `State`). With `check` null, the Last check
+  section shows one `Line` (primary ink, on the backdrop) and no Period select, "No skills check facts: the export is from before the reporter exported the skills
+  check.", as Models' advisor line, and no list. With `last` null (no check yet; gilead exports an empty
+  `skills` then), the facts read "No check yet" and the list's `EmptyRow` says "The skills show here after the first
+  skills check." (the owner: accept the gap until the first check, which is offered at the first session with no
+  stamp). With a check and no skills, the `EmptyRow` says "The last check listed no skills."
+- **Explanatory text:** one line under the list, in a `Details` titled "How usage is counted": the period chooses the
+  runs and sessions counted in Runs and sessions, Required but missing and Last loaded, and every other fact is the
+  last check's. It stays because nothing drawn says which columns the period drives; it replaces today's "How skills
+  are counted".
 - New format helpers (labels for kind, upstream and decision) go in `format.ts`, one map each, as `COUNT_LABELS` does.
 
 ### UI kit points
 
 - **The question:** which skills does the workflow rely on, what does each do there, and is each current and used?
 - **States:** loading, error, no `skills_check` (above), a check with no skills, `last` null.
-- **Widths:** 375, 768 and 1440 px: under 768 the list folds Role, Upstream and Decision; nothing of a first glance scrolls
+- **Widths:** 375, 768 and 1440 px: under 768 the list folds Role, Upstream, Decision, Overlaps and Conflicts; nothing of a first glance scrolls
   sideways (`data-list`).
 - **Screens:** `/skills`.
 - **Components:** existing: `PageTitle`, `Section`, `Pairs`, `DataList`, `Unknown`, `Time`, `State`, `Details`,
-  `ListFilters`. None new.
+  `ListFilters` (adapted: Project can be left out). None new.
 
 ### Fixtures and tests
 
@@ -199,6 +209,18 @@ hold; `searches` exported; `skills_check` whole in every mode. After the builder
 key names, every time in UTC ending `Z`, and `source` never a path. Nothing is open there for this page.
 
 ## Settled
+
+From the grilling (owner, 2026-12-20):
+
+- Before the first check, an empty state, not a list of installed skills without roles.
+- Default order by name, every column sortable.
+- karpathy-guidelines shows a false zero today: its session-start block is recorded as `startup`, not a load. Gilead
+  fixes the reporter as its own change ("Reporter: count the karpathy-guidelines startup block as a load"); edward adds
+  no special case, and shows 0 until that change merges.
+- Only the Period filter, in the Last check section's title row.
+- Overlaps and Conflicts as count columns at first glance.
+
+Before:
 
 - The latest check only; no feed item for now (owner).
 - Usage hints now; search results requested from gilead; suggestions a parked follow-up, its source (edward or the
