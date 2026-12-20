@@ -96,26 +96,6 @@ test("skillSums counts a skill's loads by skillOutcomeLabel, and a unit that loa
   expect(twice).toEqual([{ name: 'simplify', runs: 1, last: '2026-11-10T16:00:00Z', outcomes: { ran: 2 }, missing: 0 }]);
 });
 
-test("the Skills page lists the period's skills by name, each with its missing count", async () => {
-  const body = await skills();
-  expect(body.skills.map((row) => row.name)).toEqual([
-    'brainstorming',
-    'graphify',
-    'simplify',
-    'subagent-driven-development',
-    'test-driven-development',
-    'writing-plans',
-  ]);
-  expect(byName(body.skills).get('subagent-driven-development')).toEqual({
-    name: 'subagent-driven-development',
-    runs: 3,
-    last: '2026-11-12T02:41:05.512Z',
-    outcomes: { ran: 2, 'record written': 1 },
-    missing: 0,
-  });
-  expect(body).not.toHaveProperty('missingSource');
-});
-
 test("skillSums over every unit of report-v6 gives the reporter's missing count for each skill", () => {
   db.$client.close();
   db = dbWith('v6', () => {}, 'report-v6');
@@ -125,77 +105,172 @@ test("skillSums over every unit of report-v6 gives the reporter's missing count 
   for (const row of rows) expect({ name: row.name, missing: row.missing }).toEqual({ name: row.name, missing: totals[row.name].missing });
 });
 
-test("a skill required but missing that no unit loaded in the period has its row, with no loads", async () => {
+/** A checked skill as the export writes it: every fact null but its name, then `facts`. */
+function checked(name: string | null, facts: Record<string, unknown> = {}) {
+  return {
+    name,
+    description: null,
+    role: null,
+    kind: null,
+    source: null,
+    version_before: null,
+    version_after: null,
+    upstream_changed: null,
+    decision: null,
+    redirect: null,
+    overlaps: null,
+    conflicts: null,
+    lock_updated_at: null,
+    ...facts,
+  };
+}
+
+/** A database holding `report` with a skills check of `skills`, changed first by `change`. */
+function withCheck(skills: unknown[] | null, change: (raw: any) => void = () => {}, report = 'report-v5'): Db {
   db.$client.close();
-  db = dbWith('v6', () => {}, 'report-v6');
-  // grill-me, typed and never met in the webhooks run and in the lantern-notes session of Nov 8.
+  return dbWith('check', (raw) => {
+    change(raw);
+    raw.skills_check = { last: '2026-11-10T09:20:00Z', due: false, skills };
+  }, report);
+}
+
+/** The checked skills of a response by name. */
+async function checkedSkills(query = '') {
+  const rows = (await skills(query)).check?.skills ?? [];
+  return new Map(rows.map((skill) => [skill.name, skill]));
+}
+
+test('with no skills_check in the last good import, the page has no check', async () => {
+  expect(await skills()).toEqual({ check: null });
+});
+
+test("each checked skill carries the check's facts and the period's usage", async () => {
+  const overlaps = [{ skill: 'grill-me', reason: 'both question a design before approval' }];
+  db.$client.close();
+  db = dbWith('check', (raw) => {
+    raw.skills_check = {
+      last: null,
+      due: true,
+      skills: [
+        checked('brainstorming', {
+          upstream_changed: true,
+          decision: 'held',
+          redirect: 'Waits for the plan step.',
+          overlaps,
+          conflicts: [],
+          lock_updated_at: '2026-11-10T09:18:00Z',
+        }),
+        checked('never-loaded'),
+      ],
+    };
+  });
   const body = await skills();
-  expect(byName(body.skills).get('grill-me')).toEqual({ name: 'grill-me', runs: 0, last: null, outcomes: {}, missing: 2 });
-  // A missing skill of a run counts too.
-  db.$client.close();
-  db = dbWith('v6 missing', (raw) => {
-    raw.runs[6].missing_skills = ['grill-me'];
-  }, 'report-v6');
-  expect(byName((await skills()).skills).get('grill-me')?.missing).toBe(3);
+  expect(body.check?.last).toBeNull();
+  expect(body.check?.due).toBe(true);
+  const [brainstorming, never] = body.check?.skills ?? [];
+  // report-v5's plan run loads brainstorming once, in the week of Nov 8.
+  expect(brainstorming).toMatchObject({
+    name: 'brainstorming',
+    upstreamChanged: true,
+    decision: 'held',
+    redirect: 'Waits for the plan step.',
+    overlaps,
+    conflicts: [],
+    lockUpdatedAt: '2026-11-10T09:18:00Z',
+    runs: 1,
+    missing: 0,
+    lastLoaded: '2026-11-08T08:12:31.004Z',
+  });
+  expect(never).toEqual({
+    name: 'never-loaded',
+    description: null,
+    role: null,
+    kind: null,
+    source: null,
+    versionBefore: null,
+    versionAfter: null,
+    upstreamChanged: null,
+    decision: null,
+    redirect: null,
+    overlaps: null,
+    conflicts: null,
+    lockUpdatedAt: null,
+    runs: 0,
+    missing: 0,
+    lastLoaded: null,
+  });
 });
 
-test("missing counts the period's units: runs by finish, sessions by start, under the filters", async () => {
-  db.$client.close();
-  db = dbWith('v6', () => {}, 'report-v6');
-  const grill = async (query: string) => byName((await skills(query)).skills).get('grill-me')?.missing;
-  expect(await grill(`?project=${projectKey(LANTERN)}`)).toBe(1);
-  expect(await grill(`?project=${projectKey(TIDEPOOL)}`)).toBe(1);
-  // A path filter leaves the sessions out.
-  expect(await grill('?path=full')).toBe(1);
-  expect(await grill('?path=small')).toBeUndefined();
-  db.$client.close();
-  // The session, moved to the week of 2026-09-27, is out of the default 4 weeks.
-  db = dbWith('v6 old session', (raw) => {
-    raw.sessions[1].start = '2026-10-01T09:00:00Z';
-  }, 'report-v6');
-  expect(await grill('')).toBe(1);
-  expect(await grill('?weeks=12')).toBe(2);
+test("a check whose skills couldn't be read has skills null, not none", async () => {
+  db = withCheck(null);
+  expect(await skills()).toEqual({ check: { last: '2026-11-10T09:20:00Z', due: false, skills: null } });
 });
 
-test("a load outside the period's weeks doesn't count", async () => {
-  db.$client.close();
-  db = dbWith('old loads', (raw) => {
+test("a load outside the period's weeks doesn't count, and a longer period counts it", async () => {
+  db = withCheck([checked('subagent-driven-development'), checked('brainstorming')], (raw) => {
     // The session's load and the plan run's brainstorming load, moved to the week of 2026-09-27.
     raw.sessions[0].skills[0].time = '2026-10-01T09:00:00Z';
     raw.runs[3].skills[0].time = '2026-10-01T08:00:00Z';
   });
-  const rows = byName((await skills()).skills);
-  expect(rows.get('subagent-driven-development')).toMatchObject({ runs: 2, outcomes: { ran: 1, 'record written': 1 } });
-  expect(rows.has('brainstorming')).toBe(false);
-  expect(rows.has('writing-plans')).toBe(true);
-  const longer = byName((await skills('?weeks=12')).skills);
+  const rows = await checkedSkills();
+  expect(rows.get('subagent-driven-development')).toMatchObject({ runs: 2, lastLoaded: '2026-11-12T02:41:05.512Z' });
+  expect(rows.get('brainstorming')).toMatchObject({ runs: 0, lastLoaded: null });
+  const longer = await checkedSkills('?weeks=12');
   expect(longer.get('subagent-driven-development')?.runs).toBe(3);
-  expect(longer.get('brainstorming')?.last).toBe('2026-10-01T08:00:00Z');
+  expect(longer.get('brainstorming')).toMatchObject({ runs: 1, lastLoaded: '2026-10-01T08:00:00Z' });
 });
 
-test('the path and project filters choose the runs; every session still counts', async () => {
-  // The small runs: tidy-imports, with no skills, and the one that loaded test-driven-development.
-  expect((await skills('?path=small')).skills).toEqual([
-    { name: 'subagent-driven-development', runs: 1, last: '2026-11-10T09:07:15.118Z', outcomes: { ran: 1 }, missing: 0 },
-    { name: 'test-driven-development', runs: 1, last: '2026-11-12T08:52:10.090Z', outcomes: { ran: 1 }, missing: 0 },
-  ]);
-  const tidepool = byName((await skills(`?project=${projectKey(TIDEPOOL)}`)).skills);
-  expect([...tidepool.keys()]).toEqual(['graphify', 'simplify', 'subagent-driven-development']);
-  expect(tidepool.get('subagent-driven-development')?.runs).toBe(2);
-});
-
-test("with showing on, the sums count every project and hold no hidden project's name, path or branch", async () => {
-  db.$client.close();
-  db = dbWith('showing', (raw) => {
-    // A project-local skill named after the hidden tidepool-api: loaded by its webhooks run, missing in another run,
-    // and typed and never met in its session of Nov 9.
-    raw.runs[5].skills[1].name = 'tidepool-api-release';
-    raw.runs[6].missing_skills = ['tidepool-api-release'];
-    raw.sessions[3].typed = [{ skill: 'tidepool-api-release', time: '2026-11-09T13:45:00.000Z', met: false }];
-    // A skill named after the session-only Scratch lantern folder, loaded and typed and never met in its session.
-    raw.sessions[0].skills = [{ name: 'lantern-checklist', time: '2026-11-05T21:20:00.000Z', outcome: 'ran' }];
-    raw.sessions[0].typed = [{ skill: 'lantern-checklist', time: '2026-11-05T21:16:00.000Z', met: false }];
+test("required but missing counts the period's runs by finish and sessions by start", async () => {
+  // grill-me, typed and never met in the webhooks run and in the lantern-notes session of Nov 8.
+  db = withCheck([checked('grill-me')], () => {}, 'report-v6');
+  expect((await checkedSkills()).get('grill-me')).toMatchObject({ runs: 0, missing: 2, lastLoaded: null });
+  // The session, moved to the week of 2026-09-27, is out of the default 4 weeks.
+  db = withCheck([checked('grill-me')], (raw) => {
+    raw.sessions[1].start = '2026-10-01T09:00:00Z';
   }, 'report-v6');
+  expect((await checkedSkills()).get('grill-me')?.missing).toBe(1);
+  expect((await checkedSkills('?weeks=12')).get('grill-me')?.missing).toBe(2);
+});
+
+test('missing names and typed triggers go through commandSkill', async () => {
+  db = withCheck([checked('grill-me')], (raw) => {
+    raw.runs[6].missing_skills = ['superpowers:grill-me'];
+    raw.runs[4].typed = [{ skill: 'superpowers:grill-me', time: '2026-11-10T09:00:00.000Z', met: false }];
+  });
+  expect((await checkedSkills()).get('grill-me')?.missing).toBe(2);
+});
+
+test('a unit loading x:name and name counts once, its last load the later of the two', async () => {
+  db = withCheck([checked('brainstorming'), checked('writing-plans')], (raw) => {
+    raw.runs[3].skills.push({ name: 'superpowers:brainstorming', time: '2026-11-08T09:30:00.000Z', outcome: 'ran' });
+    // The plain name loaded after the x:name one.
+    raw.runs[3].skills.push({ name: 'superpowers:writing-plans', time: '2026-11-08T08:00:00.000Z', outcome: 'ran' });
+  });
+  const rows = await checkedSkills();
+  expect(rows.get('brainstorming')).toMatchObject({ runs: 1, lastLoaded: '2026-11-08T09:30:00.000Z' });
+  expect(rows.get('writing-plans')).toMatchObject({ runs: 1, lastLoaded: '2026-11-08T08:58:12.660Z' });
+});
+
+test('a load recorded as x:name counts under name, a unit once', async () => {
+  db = withCheck([checked('brainstorming')], (raw) => {
+    raw.runs[4].skills.push(
+      { name: 'superpowers:brainstorming', time: '2026-11-10T09:00:00.000Z', outcome: 'ran' },
+      { name: 'brainstorming', time: '2026-11-10T09:01:00.000Z', outcome: 'ran' },
+    );
+  });
+  // One more unit than the plan run's one.
+  expect((await checkedSkills()).get('brainstorming')?.runs).toBe(2);
+});
+
+test('path and project query params are ignored', async () => {
+  db = withCheck([checked('brainstorming'), checked('subagent-driven-development'), checked('grill-me')], () => {}, 'report-v6');
+  const plain = await skills('?weeks=4');
+  expect(await skills(`?weeks=4&path=full&project=${projectKey(TIDEPOOL)}`)).toEqual(plain);
+  expect(await skills(`?weeks=4&path=small&project=${projectKey(LANTERN)}`)).toEqual(plain);
+});
+
+/** Showing mode's hidden strings over report-v6's stored runs and sessions, as the leak check reads them. */
+function v6Strings() {
   const raw = fixture('report-v6');
   const branches = new Map<string, string[]>();
   for (const run of raw.runs) {
@@ -206,14 +281,47 @@ test("with showing on, the sums count every project and hold no hidden project's
     ...new Set(JSON.stringify(raw).match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g)),
   ];
   const sessionRoots = storedSessionRoots(listUnits(db, 'session'));
-  const strings = forbiddenStrings([...branches.keys()], branches, [LANTERN], sessionIds, sessionRoots);
+  return forbiddenStrings([...branches.keys()], branches, [LANTERN], sessionIds, sessionRoots);
+}
+
+test('with showing on, the usage counts every project', async () => {
+  const names = ['brainstorming', 'subagent-driven-development', 'simplify', 'graphify', 'grill-me', 'using-git-worktrees'];
+  db = withCheck(names.map((name) => checked(name)), () => {}, 'report-v6');
+  const usage = async () =>
+    [...(await checkedSkills('?weeks=52')).values()].map(({ name, runs, missing }) => ({ name, runs, missing }));
+  const off = await usage();
+  setShowing(db, [projectKey(LANTERN)]);
+  expect(await usage()).toEqual(off);
+  // The hidden tidepool-api's webhooks run counts.
+  expect(off.find((row) => row.name === 'graphify')?.runs).toBe(1);
+});
+
+test("with showing on, the check's texts are masked and hold no hidden project's name", async () => {
+  db = withCheck(
+    [
+      checked('tidepool-api-release', {
+        description: 'Releases tidepool-api from feature/webhooks.',
+        role: 'Ships tidepool-api.',
+        source: 'example/tidepool-api-skills',
+        redirect: 'Waits for tidepool-api.',
+        overlaps: [{ skill: 'lantern-checklist', reason: 'both check the lantern folder' }],
+        conflicts: [{ skill: 'tidepool-api-deploy', reason: 'both ship tidepool-api' }],
+      }),
+    ],
+    (raw) => {
+      // A project-local skill named after the hidden tidepool-api, loaded by its webhooks run.
+      raw.runs[5].skills[1].name = 'tidepool-api-release';
+    },
+    'report-v6',
+  );
+  const strings = v6Strings();
   expect(strings.forbidden).toEqual(expect.arrayContaining(['feature/webhooks', 'tidepool-api', 'lantern']));
-  const off = await skills('?weeks=52');
   setShowing(db, [projectKey(LANTERN)]);
   const body = await skills('?weeks=52');
-  expect(byName(body.skills).get('another project-release')).toMatchObject({ runs: 1, missing: 2 });
-  expect(byName(body.skills).get('another project-checklist')).toMatchObject({ runs: 1, missing: 1 });
-  const sum = (rows: SkillsResponse['skills'], key: 'runs' | 'missing') => rows.reduce((n, row) => n + row[key], 0);
-  for (const key of ['runs', 'missing'] as const) expect(sum(body.skills, key)).toBe(sum(off.skills, key));
+  expect(body.check?.skills?.[0]).toMatchObject({
+    name: 'another project-release',
+    runs: 1,
+    lastLoaded: '2026-11-12T02:43:30.880Z',
+  });
   expect(leaks(body, [...strings.forbidden, '/Users/example'], strings.shown)).toEqual([]);
 });

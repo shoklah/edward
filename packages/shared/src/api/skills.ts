@@ -9,5 +9,33 @@ export type SkillRow = {
   missing: number;
 };
 
-/** `GET /api/skills`: the period's skills by name, then those required but missing with no load in it. */
-export type SkillsResponse = { skills: SkillRow[] };
+/** A checked skill's overlap or conflict: the other skill and why. */
+export type SkillPair = { skill: string | null; reason: string | null };
+
+/** A skill of the last skills check: the check's facts (null when not known), then the period's usage, as `SkillRow`'s
+ * runs, missing and last load (0, 0 and null with no usage row). */
+export type CheckedSkill = {
+  name: string | null;
+  description: string | null;
+  role: string | null;
+  kind: string | null;
+  source: string | null;
+  versionBefore: string | null;
+  versionAfter: string | null;
+  upstreamChanged: boolean | null;
+  decision: string | null;
+  redirect: string | null;
+  overlaps: SkillPair[] | null;
+  conflicts: SkillPair[] | null;
+  lockUpdatedAt: string | null;
+  runs: number;
+  missing: number;
+  lastLoaded: string | null;
+};
+
+/** The last skills check: when it ran, whether the next is due, and its skills in the export's order (null when its
+ * result couldn't be read, none when no check ran). */
+export type SkillsCheckView = { last: string | null; due: boolean | null; skills: CheckedSkill[] | null };
+
+/** `GET /api/skills`: the last good import's skills check joined with the period's usage, null with none. */
+export type SkillsResponse = { check: SkillsCheckView | null };

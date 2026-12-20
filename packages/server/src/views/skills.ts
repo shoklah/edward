@@ -1,14 +1,14 @@
 import {
   parseTime,
   weekOf,
-  type FindingsQuery,
   type RunEntry,
   type SessionEntry,
   type SkillRow,
+  type SkillsCheck,
   type SkillsResponse,
 } from '@cwd/shared';
 import type { StoredUnit } from '../db/read.ts';
-import { addCount, period, periodUnits, skillOutcomeLabel, storedFacts, storedNames } from './runs.ts';
+import { addCount, period, periodUnits, skillOutcomeLabel } from './runs.ts';
 import { maskText, type Scope } from './scope.ts';
 
 type SkillUnit = { skills?: RunEntry['skills']; missing_skills?: RunEntry['missing_skills']; typed?: RunEntry['typed'] };
@@ -53,35 +53,69 @@ export function skillSums(units: SkillUnit[], missingFrom: SkillUnit[] = units):
 }
 
 /**
- * The Skills page: skillSums over the loads in the query's period (period's weeks, by each load's time), of the runs
- * matching its path and project filters and of every session, with each skill's missing count over the period's runs
- * and sessions (periodUnits). With a scope, each skill name is masked (maskText) first, so names that mask alike merge
- * and the sums still count every project.
+ * The Skills page: the last good import's skills check (null with none), each checked skill in the export's order with
+ * its facts and the period's usage row of its name's commandSkill (runs 0, missing 0 and no last load without one).
+ * The usage is skillSums over every run's and session's loads in the period's weeks (by each load's time), with each
+ * skill's missing count over the period's runs and sessions (periodUnits); the period takes only `weeks`. Every name
+ * goes through commandSkill, so `x:name` counts under `name`, then, with a scope, through maskText, as does every text
+ * of the check, so names that mask alike join and the sums still count every project.
  */
 export function skillsView(input: {
   runs: StoredUnit<RunEntry>[];
   sessions: StoredUnit<SessionEntry>[];
-  query: FindingsQuery;
+  skillsCheck: SkillsCheck | null;
+  weeks: number;
   now: Date;
   scope: Scope | null;
 }): SkillsResponse {
-  const { weeks, filters } = period(input.query, input.now, input.scope);
-  const names = storedNames(input.runs);
-  const mask = (name: string | null | undefined) => maskText(input.scope, name ?? '');
-  const inPeriod = (unit: SkillUnit): SkillUnit => ({
-    skills: (unit.skills ?? [])
+  const check = input.skillsCheck;
+  if (!check) return { check: null };
+  const { scope } = input;
+  const query = { weeks: input.weeks };
+  const { weeks } = period(query, input.now, scope);
+  const text = (value: string | null | undefined) => maskText(scope, value) ?? null;
+  const skill = (name: string | null | undefined) => maskText(scope, commandSkill(name));
+  const loads = [...input.runs, ...input.sessions].map(({ merged }) => ({
+    skills: (merged.skills ?? [])
       .filter((s) => s.time && weeks.includes(weekOf(parseTime(s.time))))
-      .map((s) => ({ ...s, name: mask(s.name) })),
-  });
-  const loads = [
-    ...input.runs.filter((run) => filters(storedFacts(run, names))),
-    ...input.sessions,
-  ].map((unit) => inPeriod(unit.merged));
-  const units = periodUnits(input.runs, input.sessions, input.query, input.now, input.scope);
+      .map((s) => ({ ...s, name: skill(s.name) })),
+  }));
+  const units = periodUnits(input.runs, input.sessions, query, input.now, scope);
   const inUnits: SkillUnit[] = [...units.runs, ...units.sessions];
   const missing = inUnits.map((unit) => ({
-    missing_skills: unit.missing_skills?.map(mask),
-    typed: unit.typed?.map((t) => ({ ...t, skill: mask(t.skill) })),
+    missing_skills: unit.missing_skills?.map(skill),
+    typed: unit.typed?.map((t) => ({ ...t, skill: skill(t.skill) })),
   }));
-  return { skills: skillSums(loads, missing) };
+  const usage = new Map(skillSums(loads, missing).map((row) => [row.name, row]));
+  const pairs = (list: NonNullable<SkillsCheck['skills']>[number]['overlaps']) =>
+    list?.map((pair) => ({ skill: text(pair.skill), reason: text(pair.reason) })) ?? null;
+  return {
+    check: {
+      last: check.last ?? null,
+      due: check.due ?? null,
+      skills:
+        check.skills?.map((s) => {
+          const name = text(s.name);
+          const row = name === null ? undefined : usage.get(commandSkill(name));
+          return {
+            name,
+            description: text(s.description),
+            role: text(s.role),
+            kind: s.kind ?? null,
+            source: text(s.source),
+            versionBefore: s.version_before ?? null,
+            versionAfter: s.version_after ?? null,
+            upstreamChanged: s.upstream_changed ?? null,
+            decision: s.decision ?? null,
+            redirect: text(s.redirect),
+            overlaps: pairs(s.overlaps),
+            conflicts: pairs(s.conflicts),
+            lockUpdatedAt: s.lock_updated_at ?? null,
+            runs: row?.runs ?? 0,
+            missing: row?.missing ?? 0,
+            lastLoaded: row?.last ?? null,
+          };
+        }) ?? null,
+    },
+  };
 }
