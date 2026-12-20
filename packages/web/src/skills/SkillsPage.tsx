@@ -33,7 +33,7 @@ const COLUMNS: ListColumn<CheckedSkill>[] = [
     id: 'decision',
     header: 'Decision',
     value: (s) => s.decision && countName(s.decision),
-    cell: (s) => (s.decision === null ? <Unknown label="no decision" /> : countName(s.decision)),
+    cell: (s) => <Text value={s.decision && countName(s.decision)} unknown="no decision" />,
     fold: true,
   },
   {
@@ -102,7 +102,6 @@ export function SkillsPage() {
           check !== null && (
             <ListFilters
               query={query}
-              projects={undefined}
               paths={false}
               projectFilter={false}
               onChange={(change) => setQuery({ ...query, ...change })}

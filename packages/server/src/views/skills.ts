@@ -8,7 +8,7 @@ import {
   type SkillsResponse,
 } from '@cwd/shared';
 import type { StoredUnit } from '../db/read.ts';
-import { addCount, period, periodUnits, skillOutcomeLabel } from './runs.ts';
+import { addCount, periodUnits, skillOutcomeLabel } from './runs.ts';
 import { maskText, type Scope } from './scope.ts';
 
 type SkillUnit = { skills?: RunEntry['skills']; missing_skills?: RunEntry['missing_skills']; typed?: RunEntry['typed'] };
@@ -71,8 +71,8 @@ export function skillsView(input: {
   const check = input.skillsCheck;
   if (!check) return { check: null };
   const { scope } = input;
-  const query = { weeks: input.weeks };
-  const { weeks } = period(query, input.now, scope);
+  const units = periodUnits(input.runs, input.sessions, { weeks: input.weeks }, input.now, scope);
+  const { weeks } = units;
   const text = (value: string | null | undefined) => maskText(scope, value) ?? null;
   const skill = (name: string | null | undefined) => maskText(scope, commandSkill(name));
   const loads = [...input.runs, ...input.sessions].map(({ merged }) => ({
@@ -80,14 +80,13 @@ export function skillsView(input: {
       .filter((s) => s.time && weeks.includes(weekOf(parseTime(s.time))))
       .map((s) => ({ ...s, name: skill(s.name) })),
   }));
-  const units = periodUnits(input.runs, input.sessions, query, input.now, scope);
   const inUnits: SkillUnit[] = [...units.runs, ...units.sessions];
   const missing = inUnits.map((unit) => ({
     missing_skills: unit.missing_skills?.map(skill),
     typed: unit.typed?.map((t) => ({ ...t, skill: skill(t.skill) })),
   }));
   const usage = new Map(skillSums(loads, missing).map((row) => [row.name, row]));
-  const pairs = (list: NonNullable<SkillsCheck['skills']>[number]['overlaps']) =>
+  const pairs = (list: { skill?: string | null; reason?: string | null }[] | null | undefined) =>
     list?.map((pair) => ({ skill: text(pair.skill), reason: text(pair.reason) })) ?? null;
   return {
     check: {
@@ -96,7 +95,7 @@ export function skillsView(input: {
       skills:
         check.skills?.map((s) => {
           const name = text(s.name);
-          const row = name === null ? undefined : usage.get(commandSkill(name));
+          const row = name === null ? undefined : usage.get(skill(s.name));
           return {
             name,
             description: text(s.description),

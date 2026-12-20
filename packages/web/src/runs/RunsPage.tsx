@@ -67,7 +67,7 @@ export function ListFilters({
   children,
 }: {
   query: WorkQuery;
-  projects: RunsResponse['projects'] | undefined;
+  projects?: RunsResponse['projects'];
   goals?: { key: string; name: string }[];
   paths?: boolean;
   projectFilter?: boolean;
