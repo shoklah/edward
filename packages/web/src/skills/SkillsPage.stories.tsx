@@ -245,6 +245,22 @@ export const Narrow: Story = {
   },
 };
 
+/** A period whose fetch fails keeps the Period select under the error, so it can be undone. */
+export const PeriodFailed: Story = {
+  beforeEach: () => {
+    mockApi({ '/api/status': status, '/api/skills?weeks=4': skillsFull, '/api/skills?weeks=12': 500 });
+  },
+  play: async ({ canvas, userEvent }) => {
+    await canvas.findByRole('region', { name: 'Skills' });
+    await userEvent.selectOptions(canvas.getByRole('combobox', { name: 'Period' }), '12');
+    await expect(
+      await canvas.findByText("Couldn't load the skills. Check that the dashboard server is running, then refresh."),
+    ).toBeVisible();
+    await userEvent.selectOptions(canvas.getByRole('combobox', { name: 'Period' }), '4');
+    await expect(await canvas.findByRole('region', { name: 'Skills' })).toBeVisible();
+  },
+};
+
 /** The Period select alone goes to the API. */
 export const Period: Story = {
   beforeEach: () => {

@@ -94,32 +94,31 @@ export function SkillsPage() {
   return (
     <div className="flex flex-col gap-4">
       <PageTitle>Skills</PageTitle>
-      {skills.isPending && <State>Loading the skills…</State>}
-      {skills.isError && (
-        <State error>Couldn't load the skills. Check that the dashboard server is running, then refresh.</State>
-      )}
-      {check !== undefined && (
-        <Section
-          title="Last check"
-          aside={
-            check && (
-              <ListFilters
-                query={query}
-                projects={undefined}
-                paths={false}
-                projectFilter={false}
-                onChange={(change) => setQuery({ ...query, ...change })}
-              />
-            )
-          }
-        >
-          {check ? (
-            <LastCheck check={check} />
-          ) : (
-            <Line>No skills check facts: the export is from before the reporter exported the skills check.</Line>
-          )}
-        </Section>
-      )}
+      {/* The Period select stays while loading and after an error, so a failed period can be undone; only an export
+          without the check (`check` null) leaves it out. */}
+      <Section
+        title="Last check"
+        aside={
+          check !== null && (
+            <ListFilters
+              query={query}
+              projects={undefined}
+              paths={false}
+              projectFilter={false}
+              onChange={(change) => setQuery({ ...query, ...change })}
+            />
+          )
+        }
+      >
+        {skills.isPending && <State>Loading the skills…</State>}
+        {skills.isError && (
+          <State error>Couldn't load the skills. Check that the dashboard server is running, then refresh.</State>
+        )}
+        {check && <LastCheck check={check} />}
+        {check === null && (
+          <Line>No skills check facts: the export is from before the reporter exported the skills check.</Line>
+        )}
+      </Section>
       <Details summary="How usage is counted">
         <p className="max-w-prose">
           The period chooses the runs and sessions counted in Runs and sessions, Required but missing and Last loaded.
