@@ -273,6 +273,7 @@ describe('importReport', () => {
       totals: fixture('report-later').totals,
       categories: null,
       accounts: null,
+      skillsCheck: null,
     });
     expect(lastImport(db)).toEqual({ at: FIRST, ok: true, error: null });
   });
@@ -288,6 +289,15 @@ describe('importReport', () => {
     });
     importFixture(db, 'report-later', LATER);
     expect(lastGoodImport(db)!.categories).toBeNull();
+  });
+
+  test("an import stores the export's skills_check, and an export without one stores null", () => {
+    const { db } = freshDb();
+    importFixture(db, 'report-work', FIRST);
+    expect(lastGoodImport(db)!.skillsCheck?.skills).toHaveLength(8);
+    expect(lastGoodImport(db)!.skillsCheck?.last).toBe('2026-11-10T09:20:00Z');
+    importFixture(db, 'report-full', LATER);
+    expect(lastGoodImport(db)!.skillsCheck).toBeNull();
   });
 
   test("stores the export's accounts and storedAccounts reads the last good import's", () => {
@@ -323,7 +333,13 @@ describe('importReport', () => {
 
     const db = openDb(file);
     dbs.push(db);
-    expect(lastGoodImport(db)).toEqual({ at: FIRST, totals: { runs: 3 }, categories: null, accounts: null });
+    expect(lastGoodImport(db)).toEqual({
+      at: FIRST,
+      totals: { runs: 3 },
+      categories: null,
+      accounts: null,
+      skillsCheck: null,
+    });
   });
 
   test('a run with no key is skipped', () => {

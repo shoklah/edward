@@ -6,6 +6,7 @@ import {
   type ReportAccount,
   type RunEntry,
   type SessionEntry,
+  type SkillsCheck,
 } from '@cwd/shared';
 import type { Db, Tx } from './open.ts';
 import { imports, state, units, warnings } from './schema.ts';
@@ -138,15 +139,25 @@ export function lastImport(db: Db): { at: Date; ok: boolean; error: string | nul
 }
 
 /**
- * The last successful import, with the export's totals as received and its category list and accounts, each null
- * when it had none.
+ * The last successful import, with the export's totals as received and its category list, accounts and skills check,
+ * each null when it had none.
  */
-export function lastGoodImport(
-  db: Db,
-): { at: Date; totals: unknown; categories: CategoryList | null; accounts: ReportAccount[] | null } | null {
+export function lastGoodImport(db: Db): {
+  at: Date;
+  totals: unknown;
+  categories: CategoryList | null;
+  accounts: ReportAccount[] | null;
+  skillsCheck: SkillsCheck | null;
+} | null {
   const row = db.select().from(imports).where(eq(imports.ok, true)).orderBy(desc(imports.id)).limit(1).get();
   return row
-    ? { at: row.at, totals: row.totals, categories: row.categories ?? null, accounts: row.accounts ?? null }
+    ? {
+        at: row.at,
+        totals: row.totals,
+        categories: row.categories ?? null,
+        accounts: row.accounts ?? null,
+        skillsCheck: row.skillsCheck ?? null,
+      }
     : null;
 }
 
