@@ -3,7 +3,7 @@ import { expect, within } from 'storybook/test';
 import { parseTime, type StatusResponse } from '@cwd/shared';
 import { formatDayTime, NONE } from '../lib/format.ts';
 import { mockApi } from '../test/mock-api.ts';
-import { skillsEmpty, skillsFull, skillsNoCheck, skillsNoFacts, skillsUnreadable } from '../test/skills.ts';
+import { skill, skillsEmpty, skillsFull, skillsNoCheck, skillsNoFacts, skillsUnreadable } from '../test/skills.ts';
 import { cells, expectNoJoined, openedRow, visibleFact, visibleTerms, width } from '../test/table.ts';
 import { SkillsPage } from './SkillsPage.tsx';
 
@@ -54,6 +54,8 @@ export const NoFacts: Story = {
     await expect(within(canvas.getByRole('region', { name: 'Last check' })).getByText(line.textContent!)).toBe(line);
     await expect(canvas.queryByRole('combobox', { name: 'Period' })).toBeNull();
     await expect(canvas.queryByRole('table')).toBeNull();
+    // No list, so nothing for the usage notes to explain.
+    await expect(canvas.queryByText('How usage is counted')).toBeNull();
   },
 };
 
@@ -109,7 +111,7 @@ export const Full: Story = {
     mockApi({ '/api/status': status, '/api/skills?weeks=4': skillsFull });
   },
   play: async ({ canvas, canvasElement, userEvent }) => {
-    const list = within(await canvas.findByRole('region', { name: 'Skills' }));
+    const list = within(await canvas.findByRole('region', { name: 'Last check table' }));
     await expect(canvas.getByRole('heading', { name: 'Skills', level: 1 })).toBeVisible();
     const section = within(canvas.getByRole('region', { name: 'Last check' }));
     await expect(section.getByRole('combobox', { name: 'Period' })).toHaveValue('4');
@@ -179,7 +181,7 @@ export const Full: Story = {
         'The period chooses the runs and sessions counted in Runs and sessions, Required but missing and Last loaded. Every other fact is the last check\'s.',
       ),
     ).toBeInTheDocument();
-    await expect(canvas.getByRole('region', { name: 'Skills' }).compareDocumentPosition(notes)).toBe(
+    await expect(canvas.getByRole('region', { name: 'Last check table' }).compareDocumentPosition(notes)).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING,
     );
   },
@@ -233,7 +235,7 @@ export const Narrow: Story = {
     mockApi({ '/api/status': status, '/api/skills?weeks=4': skillsFull });
   },
   play: async ({ canvas, userEvent }) => {
-    const list = within(await canvas.findByRole('region', { name: 'Skills' }));
+    const list = within(await canvas.findByRole('region', { name: 'Last check table' }));
     await expect(list.getAllByRole('columnheader').filter((c) => c.checkVisibility()).map((c) => c.textContent)).toEqual([
       'Skill',
       'Runs and sessions',
@@ -251,13 +253,30 @@ export const PeriodFailed: Story = {
     mockApi({ '/api/status': status, '/api/skills?weeks=4': skillsFull, '/api/skills?weeks=12': 500 });
   },
   play: async ({ canvas, userEvent }) => {
-    await canvas.findByRole('region', { name: 'Skills' });
+    await canvas.findByRole('region', { name: 'Last check table' });
     await userEvent.selectOptions(canvas.getByRole('combobox', { name: 'Period' }), '12');
     await expect(
       await canvas.findByText("Couldn't load the skills. Check that the dashboard server is running, then refresh."),
     ).toBeVisible();
     await userEvent.selectOptions(canvas.getByRole('combobox', { name: 'Period' }), '4');
-    await expect(await canvas.findByRole('region', { name: 'Skills' })).toBeVisible();
+    await expect(await canvas.findByRole('region', { name: 'Last check table' })).toBeVisible();
+  },
+};
+
+/** A skill new to the list ahead of an opened row, in name order, leaves that row open. */
+export const RowStaysOpen: Story = {
+  decorators: [width(1440)],
+  beforeEach: () => {
+    const added = skill({ name: 'agent-browser', kind: 'local' });
+    const more = { check: { ...skillsFull.check!, skills: [added, ...skillsFull.check!.skills!] } };
+    mockApi({ '/api/status': status, '/api/skills?weeks=4': skillsFull, '/api/skills?weeks=12': more });
+  },
+  play: async ({ canvas, userEvent }) => {
+    const karpathy = await canvas.findByRole('button', { name: 'karpathy-guidelines' });
+    await userEvent.click(karpathy);
+    await userEvent.selectOptions(canvas.getByRole('combobox', { name: 'Period' }), '12');
+    await canvas.findByRole('button', { name: 'agent-browser' });
+    await expect(canvas.getByRole('button', { name: 'karpathy-guidelines' })).toHaveAttribute('aria-expanded', 'true');
   },
 };
 
@@ -267,7 +286,7 @@ export const Period: Story = {
     mockApi({ '/api/status': status, '/api/skills?weeks=4': skillsFull, '/api/skills?weeks=12': skillsFull });
   },
   play: async ({ canvas, userEvent }) => {
-    await canvas.findByRole('region', { name: 'Skills' });
+    await canvas.findByRole('region', { name: 'Last check table' });
     await expect(canvas.queryByRole('combobox', { name: 'Path' })).toBeNull();
     await expect(canvas.queryByRole('combobox', { name: 'Project' })).toBeNull();
     await userEvent.selectOptions(canvas.getByRole('combobox', { name: 'Period' }), '12');

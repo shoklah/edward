@@ -82,9 +82,10 @@ const FACTS: ListFact<CheckedSkill>[] = [
   ['Last loaded', (s) => (s.lastLoaded === null ? <Unknown label="not loaded" /> : <Time iso={s.lastLoaded} />)],
 ];
 
-/** The check's skills by name, a null name last. */
-const byName = (skills: CheckedSkill[]) =>
-  [...skills].sort((a, b) => (a.name === null ? 1 : b.name === null ? -1 : a.name.localeCompare(b.name)));
+/** How many skills before `index` in `skills` share `skill`'s name, so a repeated name's rows keep their keys when a
+ * skill of another name joins the list. */
+const sameName = (skills: CheckedSkill[], skill: CheckedSkill, index: number) =>
+  skills.slice(0, index).filter((s) => s.name === skill.name).length;
 
 /** The Skills page: the last skills check's skills, each with what the check found and the period's usage. */
 export function SkillsPage() {
@@ -102,6 +103,7 @@ export function SkillsPage() {
           check !== null && (
             <ListFilters
               query={query}
+              projects={undefined}
               paths={false}
               projectFilter={false}
               onChange={(change) => setQuery({ ...query, ...change })}
@@ -118,18 +120,21 @@ export function SkillsPage() {
           <Line>No skills check facts: the export is from before the reporter exported the skills check.</Line>
         )}
       </Section>
-      <Details summary="How usage is counted">
-        <p className="max-w-prose">
-          The period chooses the runs and sessions counted in Runs and sessions, Required but missing and Last loaded.
-          Every other fact is the last check's.
-        </p>
-      </Details>
+      {check && (
+        <Details summary="How usage is counted">
+          <p className="max-w-prose">
+            The period chooses the runs and sessions counted in Runs and sessions, Required but missing and Last loaded.
+            Every other fact is the last check's.
+          </p>
+        </Details>
+      )}
     </div>
   );
 }
 
 /** The last check's facts, then its skills. */
 function LastCheck({ check }: { check: SkillsCheckView }) {
+  const { skills } = check;
   return (
     <>
       <Pairs
@@ -138,19 +143,19 @@ function LastCheck({ check }: { check: SkillsCheckView }) {
         pairs={[
           ['Ran', check.last === null ? 'No check yet' : <Time iso={check.last} />],
           ['Due', check.due === null ? <Unknown backdrop /> : check.due ? 'Yes' : 'No'],
-          ['Skills', check.skills === null ? <Unknown backdrop /> : formatWhole(check.skills.length)],
+          ['Skills', skills === null ? <Unknown backdrop /> : formatWhole(skills.length)],
         ]}
       />
-      {check.skills === null ? (
+      {skills === null ? (
         <Line>The last check's skills couldn't be read.</Line>
       ) : (
         <DataList
-          rows={byName(check.skills)}
-          rowKey={(s, i) => `${s.name}\n${i}`}
+          rows={skills}
+          rowKey={(s, i) => JSON.stringify([s.name, sameName(skills, s, i)])}
           name={(s) => s.name ?? 'no name'}
           columns={COLUMNS}
           facts={FACTS}
-          label="Skills"
+          label="Last check table"
           empty={
             check.last === null ? 'The skills show here after the first skills check.' : 'The last check listed no skills.'
           }

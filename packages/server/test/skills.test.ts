@@ -202,6 +202,25 @@ test("each checked skill carries the check's facts and the period's usage", asyn
   });
 });
 
+test('the checked skills come by name, a null name last', async () => {
+  db = withCheck('order', [checked(null), checked('simplify'), checked('brainstorming'), checked('simplify')]);
+  const names = (await skills()).check?.skills?.map((s) => s.name);
+  expect(names).toEqual(['brainstorming', 'simplify', 'simplify', null]);
+});
+
+test("a nameless checked skill's usage isn't known: runs and missing null, whatever nameless loads exist", async () => {
+  db = withCheck('nameless', [checked(null), checked('')], (raw) => {
+    // A nameless load and a nameless missing skill, which a nameless checked skill must not join.
+    raw.runs[4].skills.push({ name: null, time: '2026-11-10T09:00:00.000Z', outcome: 'ran' });
+    raw.runs[6].missing_skills = [''];
+  });
+  const rows = (await skills()).check?.skills ?? [];
+  expect(rows.map(({ name, runs, missing, lastLoaded }) => ({ name, runs, missing, lastLoaded }))).toEqual([
+    { name: '', runs: null, missing: null, lastLoaded: null },
+    { name: null, runs: null, missing: null, lastLoaded: null },
+  ]);
+});
+
 test("a check whose skills couldn't be read has skills null, not none", async () => {
   db = withCheck('unread', null);
   expect(await skills()).toEqual({ check: { last: '2026-11-10T09:20:00Z', due: false, skills: null } });

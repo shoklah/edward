@@ -8,6 +8,7 @@ import {
   type SkillsResponse,
 } from '@cwd/shared';
 import type { StoredUnit } from '../db/read.ts';
+import { byName } from './kits.ts';
 import { addCount, periodUnits, skillOutcomeLabel } from './runs.ts';
 import { maskText, type Scope } from './scope.ts';
 
@@ -53,8 +54,9 @@ export function skillSums(units: SkillUnit[], missingFrom: SkillUnit[] = units):
 }
 
 /**
- * The Skills page: the last good import's skills check (null with none), each checked skill in the export's order with
- * its facts and the period's usage row of its name's commandSkill (runs 0, missing 0 and no last load without one).
+ * The Skills page: the last good import's skills check (null with none), each checked skill by its (masked) name, a
+ * null name last, with its facts and the period's usage row of its name's commandSkill (runs 0, missing 0 and no last
+ * load without one; runs and missing null for a null or empty name, whose usage isn't known).
  * The usage is skillSums over every run's and session's loads in the period's weeks (by each load's time), with each
  * skill's missing count over the period's runs and sessions (periodUnits); the period takes only `weeks`. Every name
  * goes through commandSkill, so `x:name` counts under `name`, then, with a scope, through maskText, as does every text
@@ -95,7 +97,8 @@ export function skillsView(input: {
       skills:
         check.skills?.map((s) => {
           const name = text(s.name);
-          const row = name === null ? undefined : usage.get(skill(s.name));
+          const known = !!s.name;
+          const row = known ? usage.get(skill(s.name)) : undefined;
           return {
             name,
             description: text(s.description),
@@ -110,11 +113,11 @@ export function skillsView(input: {
             overlaps: pairs(s.overlaps),
             conflicts: pairs(s.conflicts),
             lockUpdatedAt: s.lock_updated_at ?? null,
-            runs: row?.runs ?? 0,
-            missing: row?.missing ?? 0,
+            runs: known ? (row?.runs ?? 0) : null,
+            missing: known ? (row?.missing ?? 0) : null,
             lastLoaded: row?.last ?? null,
           };
-        }) ?? null,
+        }).sort((a, b) => byName(a.name, b.name)) ?? null,
     },
   };
 }

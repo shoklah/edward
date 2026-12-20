@@ -14,7 +14,8 @@ test('the skills page lists the last check’s skills and has no axe violations'
   const main = page.getByRole('main');
   await expect(main.getByRole('heading', { name: 'Skills', level: 1 })).toBeVisible();
   // A row's cells: Skill, Role, Upstream, Decision, Overlaps, Conflicts, Runs and sessions.
-  const row = main.getByRole('row').filter({ has: page.getByRole('button', { name: 'brainstorming', exact: true }) });
+  const list = main.getByRole('region', { name: 'Last check table' });
+  const row = list.getByRole('row').filter({ has: page.getByRole('button', { name: 'brainstorming', exact: true }) });
   await expect(row.getByRole('cell').nth(2)).toHaveText('Changed');
   await expect(row.getByRole('cell').nth(3)).toHaveText('Updated');
   await expect(main.getByText('How usage is counted')).toBeVisible();

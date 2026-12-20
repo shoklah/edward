@@ -13,7 +13,7 @@ export type SkillRow = {
 export type SkillPair = { skill: string | null; reason: string | null };
 
 /** A skill of the last skills check: the check's facts (null when not known), then the period's usage, as `SkillRow`'s
- * runs, missing and last load (0, 0 and null with no usage row). */
+ * runs, missing and last load (0, 0 and null with no usage row; runs and missing null for a nameless skill). */
 export type CheckedSkill = {
   name: string | null;
   description: string | null;
@@ -28,12 +28,12 @@ export type CheckedSkill = {
   overlaps: SkillPair[] | null;
   conflicts: SkillPair[] | null;
   lockUpdatedAt: string | null;
-  runs: number;
-  missing: number;
+  runs: number | null;
+  missing: number | null;
   lastLoaded: string | null;
 };
 
-/** The last skills check: when it ran, whether the next is due, and its skills in the export's order (null when its
+/** The last skills check: when it ran, whether the next is due, and its skills by name, a null name last (null when its
  * result couldn't be read, none when no check ran). */
 export type SkillsCheckView = { last: string | null; due: boolean | null; skills: CheckedSkill[] | null };
 

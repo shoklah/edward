@@ -183,7 +183,7 @@ test('a table that scrolls sideways fades at the edge hiding columns, and one th
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/skills', { waitUntil: 'networkidle' });
   // No mask at all on a table that fits: a mask clips the panel's shadow.
-  expect(await mask('Skills')).toBe('none');
+  expect(await mask('Last check table')).toBe('none');
 });
 
 test('under 768 px the menu is behind a Menu button', async ({ page }) => {
