@@ -6,6 +6,9 @@ import {
   cellShade,
   countLabel,
   countName,
+  skillKindLabel,
+  upstreamLabel,
+  shortSha,
   outcomeLabel,
   outcomeWarns,
   roundsLabel,
@@ -97,6 +100,36 @@ describe('countName', () => {
     expect(countName('important')).toBe('Important');
     expect(countName('unneeded')).toBe('Not required');
     expect(countName('couldnt_run')).toBe("Couldn't run");
+  });
+});
+
+describe('skillKindLabel', () => {
+  it('names a skill kind by its two exceptions, else as a count key, null for null', () => {
+    expect(skillKindLabel('lock')).toBe('Lock file');
+    expect(skillKindLabel('builtin')).toBe('Built in');
+    expect(skillKindLabel('vendored')).toBe('Vendored');
+    expect(skillKindLabel(null)).toBeNull();
+  });
+});
+
+describe('upstreamLabel', () => {
+  it('says whether a lock skill changed upstream, null when not known', () => {
+    expect(upstreamLabel('lock', true)).toBe('Changed');
+    expect(upstreamLabel('lock', false)).toBe('No change');
+    expect(upstreamLabel('lock', null)).toBeNull();
+  });
+
+  it('names any other kind, which has no upstream check, and is null with no kind', () => {
+    expect(upstreamLabel('plugin', null)).toBe('Plugin');
+    expect(upstreamLabel('builtin', true)).toBe('Built in');
+    expect(upstreamLabel(null, true)).toBeNull();
+  });
+});
+
+describe('shortSha', () => {
+  it('keeps a SHA\'s first 7 characters, null for null', () => {
+    expect(shortSha('8b04e7d1a2f3c4b5')).toBe('8b04e7d');
+    expect(shortSha(null)).toBeNull();
   });
 });
 

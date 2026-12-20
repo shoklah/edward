@@ -135,6 +135,26 @@ export function countName(key: string): string {
   return COUNT_LABELS[key] ?? capitalize(countLabel(key));
 }
 
+/** The skill kinds whose words aren't their slug's. */
+export const SKILL_KIND_LABELS: Record<string, string> = { lock: 'Lock file', builtin: 'Built in' };
+
+/** A skills check's kind on screen: "Lock file", "Built in", any other kind as a count key ("Plugin"); null for null. */
+export function skillKindLabel(kind: string | null): string | null {
+  return kind === null ? null : (SKILL_KIND_LABELS[kind] ?? countName(kind));
+}
+
+/** A checked skill's Upstream: a lock skill's "Changed" or "No change" (null when not known), any other kind's label,
+ * since only the lock file is checked upstream; null with no kind. */
+export function upstreamLabel(kind: string | null, changed: boolean | null): string | null {
+  if (kind !== 'lock') return skillKindLabel(kind);
+  return changed === null ? null : changed ? 'Changed' : 'No change';
+}
+
+/** A commit SHA as git shortens it: its first 7 characters. */
+export function shortSha(sha: string | null): string | null {
+  return sha === null ? null : sha.slice(0, 7);
+}
+
 /** A finding's outcome on screen: its count name, "No outcome" when it has none. */
 export function outcomeLabel(outcome: Outcome | 'none' | null): string {
   return outcome == null || outcome === 'none' ? 'No outcome' : countName(outcome);

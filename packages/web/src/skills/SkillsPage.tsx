@@ -1,93 +1,163 @@
 import { useState } from 'react';
-import { cn } from 'cn';
-import type { FindingsQuery, SkillsResponse } from '@cwd/shared';
+import type { CheckedSkill, FindingsQuery, SkillPair, SkillsCheckView, SkillsResponse } from '@cwd/shared';
 import { useLiveQuery } from '../api.ts';
-import { EmptyRow, GroupHead, Lines, NUM, Num, SUB, Unknown } from '../components/Num.tsx';
-import { Details, PageTitle, State } from '../components/Panel.tsx';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../components/ui/table.tsx';
+import { DataList, type ListColumn, type ListFact } from '../components/DataList.tsx';
+import { Num, Text, Unknown } from '../components/Num.tsx';
+import { Details, Line, PageTitle, Pairs, Section, State } from '../components/Panel.tsx';
 import { Time } from '../layout/StatusBanner.tsx';
-import { NONE, capitalize } from '../lib/format.ts';
-import { ListFilters, listPath, useProjects } from '../runs/RunsPage.tsx';
+import { countName, formatWhole, shortSha, skillKindLabel, upstreamLabel } from '../lib/format.ts';
+import { ListFilters, listPath } from '../runs/RunsPage.tsx';
 
-const COLUMN_COUNT = 6;
+/** A list of pairs' length, null when the list isn't known. */
+const count = (list: SkillPair[] | null) => list?.length ?? null;
 
-/** The Skills page: the period's skill loads in runs and sessions, by skill, one line per outcome with the skill's
- * cells spanning them. */
+const COLUMNS: ListColumn<CheckedSkill>[] = [
+  {
+    id: 'skill',
+    header: 'Skill',
+    value: (s) => s.name,
+    cell: (s) => <Text value={s.name} unknown="no name" />,
+    text: (s) => s.name,
+    textClass: () => 'whitespace-normal',
+    names: true,
+  },
+  { id: 'role', header: 'Role', value: (s) => s.role, cell: (s) => <Text value={s.role} />, wide: true, fold: true },
+  {
+    id: 'upstream',
+    header: 'Upstream',
+    value: (s) => upstreamLabel(s.kind, s.upstreamChanged),
+    cell: (s) => <Text value={upstreamLabel(s.kind, s.upstreamChanged)} />,
+    fold: true,
+  },
+  {
+    id: 'decision',
+    header: 'Decision',
+    value: (s) => s.decision && countName(s.decision),
+    cell: (s) => (s.decision === null ? <Unknown label="no decision" /> : countName(s.decision)),
+    fold: true,
+  },
+  {
+    id: 'overlaps',
+    header: 'Overlaps',
+    value: (s) => count(s.overlaps),
+    cell: (s) => <Num value={count(s.overlaps)} />,
+    num: true,
+    fold: true,
+  },
+  {
+    id: 'conflicts',
+    header: 'Conflicts',
+    value: (s) => count(s.conflicts),
+    cell: (s) => <Num value={count(s.conflicts)} />,
+    num: true,
+    fold: true,
+  },
+  { id: 'runs', header: 'Runs and sessions', value: (s) => s.runs, cell: (s) => <Num value={s.runs} />, num: true },
+];
+
+/** Overlaps or conflicts, one line per pair ("<skill>: <reason>"), null when there are none or they aren't known. */
+function pairLines(list: SkillPair[] | null) {
+  if (!list?.length) return null;
+  return list.map((p, i) => (
+    <div key={i}>
+      <Text value={p.skill} />: <Text value={p.reason} />
+    </div>
+  ));
+}
+
+/** A version, shortened, only for a lock file skill (the dash when not known); null for any other kind. */
+const version = (s: CheckedSkill, sha: string | null) => (s.kind === 'lock' ? <Text value={shortSha(sha)} /> : null);
+
+const FACTS: ListFact<CheckedSkill>[] = [
+  ['Summary', (s) => s.description],
+  ['Kind', (s) => skillKindLabel(s.kind)],
+  ['Source', (s) => s.source],
+  ['Redirect', (s) => s.redirect],
+  ['Version before', (s) => version(s, s.versionBefore)],
+  ['Version after', (s) => version(s, s.versionAfter)],
+  ['Lock updated', (s) => s.lockUpdatedAt && <Time iso={s.lockUpdatedAt} />],
+  ['Overlaps', (s) => pairLines(s.overlaps)],
+  ['Conflicts', (s) => pairLines(s.conflicts)],
+  ['Required but missing', (s) => <Num value={s.missing} />],
+  ['Last loaded', (s) => (s.lastLoaded === null ? <Unknown label="not loaded" /> : <Time iso={s.lastLoaded} />)],
+];
+
+/** The check's skills by name, a null name last. */
+const byName = (skills: CheckedSkill[]) =>
+  [...skills].sort((a, b) => (a.name === null ? 1 : b.name === null ? -1 : a.name.localeCompare(b.name)));
+
+/** The Skills page: the last skills check's skills, each with what the check found and the period's usage. */
 export function SkillsPage() {
   const [query, setQuery] = useState<FindingsQuery>({ weeks: 4 });
   const skills = useLiveQuery<SkillsResponse>(listPath('/api/skills', query));
-  const projects = useProjects();
+  const check = skills.data?.check;
   return (
     <div className="flex flex-col gap-4">
       <PageTitle>Skills</PageTitle>
-      <ListFilters query={query} projects={projects} onChange={(change) => setQuery({ ...query, ...change })} />
       {skills.isPending && <State>Loading the skills…</State>}
       {skills.isError && (
         <State error>Couldn't load the skills. Check that the dashboard server is running, then refresh.</State>
       )}
-      {skills.data && (
-        <Table containerProps={{ tabIndex: 0, role: 'region', 'aria-label': 'Skills' }}>
-          <TableHeader>
-            <TableRow>
-              <TableHead rowSpan={2}>Skill</TableHead>
-              <TableHead rowSpan={2} className={NUM}>
-                Runs and sessions
-              </TableHead>
-              <TableHead rowSpan={2} className={NUM}>
-                Required but missing
-              </TableHead>
-              <TableHead rowSpan={2}>Last loaded</TableHead>
-              <GroupHead span={2}>Loads, by outcome</GroupHead>
-            </TableRow>
-            <TableRow>
-              <TableHead className={SUB}>Outcome</TableHead>
-              <TableHead className={cn(SUB, NUM)}>Loads</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {skills.data.skills.length === 0 && (
-              <EmptyRow columns={COLUMN_COUNT}>
-                No skill loads in this period. A skill shows here once a run or session loads it.
-              </EmptyRow>
-            )}
-            {skills.data.skills.map((skill) => {
-              const outcomes = Object.entries(skill.outcomes);
-              return (
-                <Lines
-                  key={skill.name}
-                  name={skill.name}
-                  before={[
-                    <Num value={skill.runs} />,
-                    <Num value={skill.missing} />,
-                    <TableCell className="align-top text-muted-foreground tabular-nums">
-                      {skill.last === null ? <Unknown label="never loaded" /> : <Time iso={skill.last} />}
-                    </TableCell>,
-                  ]}
-                  lines={outcomes.length}
-                  line={(i) => (
-                    <>
-                      <TableCell>
-                        {outcomes[i][0] === NONE ? <Unknown label="no outcome recorded" /> : capitalize(outcomes[i][0])}
-                      </TableCell>
-                      <TableCell className={NUM}>
-                        <Num value={outcomes[i][1]} />
-                      </TableCell>
-                    </>
-                  )}
-                  none="No loads"
-                />
-              );
-            })}
-          </TableBody>
-        </Table>
+      {check !== undefined && (
+        <Section
+          title="Last check"
+          aside={
+            check && (
+              <ListFilters
+                query={query}
+                projects={undefined}
+                paths={false}
+                projectFilter={false}
+                onChange={(change) => setQuery({ ...query, ...change })}
+              />
+            )
+          }
+        >
+          {check ? (
+            <LastCheck check={check} />
+          ) : (
+            <Line>No skills check facts: the export is from before the reporter exported the skills check.</Line>
+          )}
+        </Section>
       )}
-      <Details summary="How skills are counted">
+      <Details summary="How usage is counted">
         <p className="max-w-prose">
-          The path and project filters choose the runs; every session's loads count. "Runs and sessions" counts those
-          that loaded the skill. "Required but missing" counts the runs that finished and the sessions that started in
-          the period, a path filter leaving the sessions out.
+          The period chooses the runs and sessions counted in Runs and sessions, Required but missing and Last loaded.
+          Every other fact is the last check's.
         </p>
       </Details>
     </div>
+  );
+}
+
+/** The last check's facts, then its skills. */
+function LastCheck({ check }: { check: SkillsCheckView }) {
+  return (
+    <>
+      <Pairs
+        inline="over"
+        backdrop
+        pairs={[
+          ['Ran', check.last === null ? 'No check yet' : <Time iso={check.last} />],
+          ['Due', check.due === null ? <Unknown backdrop /> : check.due ? 'Yes' : 'No'],
+          ['Skills', check.skills === null ? <Unknown backdrop /> : formatWhole(check.skills.length)],
+        ]}
+      />
+      {check.skills === null ? (
+        <Line>The last check's skills couldn't be read.</Line>
+      ) : (
+        <DataList
+          rows={byName(check.skills)}
+          rowKey={(s, i) => `${s.name}\n${i}`}
+          name={(s) => s.name ?? 'no name'}
+          columns={COLUMNS}
+          facts={FACTS}
+          label="Skills"
+          empty={
+            check.last === null ? 'The skills show here after the first skills check.' : 'The last check listed no skills.'
+          }
+        />
+      )}
+    </>
   );
 }
