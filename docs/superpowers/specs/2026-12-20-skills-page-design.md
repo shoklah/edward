@@ -166,7 +166,11 @@ Ran Dec 20, 10:20   Due No   Skills 9
   check.", as Models' advisor line, and no list. With `last` null (no check yet; gilead exports an empty
   `skills` then), the facts read "No check yet" and the list's `EmptyRow` says "The skills show here after the first
   skills check." (the owner: accept the gap until the first check, which is offered at the first session with no
-  stamp). With a check and no skills, the `EmptyRow` says "The last check listed no skills."
+  stamp). With a check and no skills, the `EmptyRow` says "The last check listed no skills." With `skills` null (gilead: the result file exists
+  but can't be read), the skills are unknown, not none: the list is replaced by one `Line`, "The last check's skills
+  couldn't be read.", and the Skills fact shows `Unknown backdrop`; `SkillsCheckView.skills` is `CheckedSkill[] |
+  null` for it. (Added after approval, from gilead's plan review: null `skills` means unreadable, `[]` means no check
+  has run.)
 - **Explanatory text:** one line under the list, in a `Details` titled "How usage is counted": the period chooses the
   runs and sessions counted in Runs and sessions, Required but missing and Last loaded, and every other fact is the
   last check's. It stays because nothing drawn says which columns the period drives; it replaces today's "How skills
