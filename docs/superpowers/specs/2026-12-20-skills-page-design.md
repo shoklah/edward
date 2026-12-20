@@ -175,7 +175,7 @@ Ran Dec 20, 10:20   Due No   Skills 9
   runs and sessions counted in Runs and sessions, Required but missing and Last loaded, and every other fact is the
   last check's. It stays because nothing drawn says which columns the period drives; it replaces today's "How skills
   are counted".
-- New format helpers (labels for kind, upstream and decision) go in `format.ts`, one map each, as `COUNT_LABELS` does.
+- Labels go in `format.ts`: a kind's through a map of its two exceptions ("Lock file", "Built in") over `countName`, upstream's through one function of kind and flag, and a decision's through `countName` itself, which already gives "Updated", "Held" and "Turned off" (reuse, after the plan simplify).
 
 ### UI kit points
 
