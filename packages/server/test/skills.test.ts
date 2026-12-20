@@ -125,10 +125,11 @@ function checked(name: string | null, facts: Record<string, unknown> = {}) {
   };
 }
 
-/** A database holding `report` with a skills check of `skills`, changed first by `change`. */
-function withCheck(skills: unknown[] | null, change: (raw: any) => void = () => {}, report = 'report-v5'): Db {
+/** A fresh database in the test's folder `name`, holding `report` with a skills check of `skills`, changed first by
+ * `change`. */
+function withCheck(name: string, skills: unknown[] | null, change: (raw: any) => void = () => {}, report = 'report-v5'): Db {
   db.$client.close();
-  return dbWith('check', (raw) => {
+  return dbWith(name, (raw) => {
     change(raw);
     raw.skills_check = { last: '2026-11-10T09:20:00Z', due: false, skills };
   }, report);
@@ -202,12 +203,12 @@ test("each checked skill carries the check's facts and the period's usage", asyn
 });
 
 test("a check whose skills couldn't be read has skills null, not none", async () => {
-  db = withCheck(null);
+  db = withCheck('unread', null);
   expect(await skills()).toEqual({ check: { last: '2026-11-10T09:20:00Z', due: false, skills: null } });
 });
 
 test("a load outside the period's weeks doesn't count, and a longer period counts it", async () => {
-  db = withCheck([checked('subagent-driven-development'), checked('brainstorming')], (raw) => {
+  db = withCheck('old loads', [checked('subagent-driven-development'), checked('brainstorming')], (raw) => {
     // The session's load and the plan run's brainstorming load, moved to the week of 2026-09-27.
     raw.sessions[0].skills[0].time = '2026-10-01T09:00:00Z';
     raw.runs[3].skills[0].time = '2026-10-01T08:00:00Z';
@@ -222,10 +223,10 @@ test("a load outside the period's weeks doesn't count, and a longer period count
 
 test("required but missing counts the period's runs by finish and sessions by start", async () => {
   // grill-me, typed and never met in the webhooks run and in the lantern-notes session of Nov 8.
-  db = withCheck([checked('grill-me')], () => {}, 'report-v6');
+  db = withCheck('v6', [checked('grill-me')], () => {}, 'report-v6');
   expect((await checkedSkills()).get('grill-me')).toMatchObject({ runs: 0, missing: 2, lastLoaded: null });
   // The session, moved to the week of 2026-09-27, is out of the default 4 weeks.
-  db = withCheck([checked('grill-me')], (raw) => {
+  db = withCheck('v6 old session', [checked('grill-me')], (raw) => {
     raw.sessions[1].start = '2026-10-01T09:00:00Z';
   }, 'report-v6');
   expect((await checkedSkills()).get('grill-me')?.missing).toBe(1);
@@ -233,7 +234,7 @@ test("required but missing counts the period's runs by finish and sessions by st
 });
 
 test('missing names and typed triggers go through commandSkill', async () => {
-  db = withCheck([checked('grill-me')], (raw) => {
+  db = withCheck('command names', [checked('grill-me')], (raw) => {
     raw.runs[6].missing_skills = ['superpowers:grill-me'];
     raw.runs[4].typed = [{ skill: 'superpowers:grill-me', time: '2026-11-10T09:00:00.000Z', met: false }];
   });
@@ -241,7 +242,7 @@ test('missing names and typed triggers go through commandSkill', async () => {
 });
 
 test('a unit loading x:name and name counts once, its last load the later of the two', async () => {
-  db = withCheck([checked('brainstorming'), checked('writing-plans')], (raw) => {
+  db = withCheck('x:name times', [checked('brainstorming'), checked('writing-plans')], (raw) => {
     raw.runs[3].skills.push({ name: 'superpowers:brainstorming', time: '2026-11-08T09:30:00.000Z', outcome: 'ran' });
     // The plain name loaded after the x:name one.
     raw.runs[3].skills.push({ name: 'superpowers:writing-plans', time: '2026-11-08T08:00:00.000Z', outcome: 'ran' });
@@ -252,7 +253,7 @@ test('a unit loading x:name and name counts once, its last load the later of the
 });
 
 test('a load recorded as x:name counts under name, a unit once', async () => {
-  db = withCheck([checked('brainstorming')], (raw) => {
+  db = withCheck('x:name once', [checked('brainstorming')], (raw) => {
     raw.runs[4].skills.push(
       { name: 'superpowers:brainstorming', time: '2026-11-10T09:00:00.000Z', outcome: 'ran' },
       { name: 'brainstorming', time: '2026-11-10T09:01:00.000Z', outcome: 'ran' },
@@ -263,7 +264,7 @@ test('a load recorded as x:name counts under name, a unit once', async () => {
 });
 
 test('path and project query params are ignored', async () => {
-  db = withCheck([checked('brainstorming'), checked('subagent-driven-development'), checked('grill-me')], () => {}, 'report-v6');
+  db = withCheck('filters', [checked('brainstorming'), checked('subagent-driven-development'), checked('grill-me')], () => {}, 'report-v6');
   const plain = await skills('?weeks=4');
   expect(await skills(`?weeks=4&path=full&project=${projectKey(TIDEPOOL)}`)).toEqual(plain);
   expect(await skills(`?weeks=4&path=small&project=${projectKey(LANTERN)}`)).toEqual(plain);
@@ -286,7 +287,7 @@ function v6Strings() {
 
 test('with showing on, the usage counts every project', async () => {
   const names = ['brainstorming', 'subagent-driven-development', 'simplify', 'graphify', 'grill-me', 'using-git-worktrees'];
-  db = withCheck(names.map((name) => checked(name)), () => {}, 'report-v6');
+  db = withCheck('showing usage', names.map((name) => checked(name)), () => {}, 'report-v6');
   const usage = async () =>
     [...(await checkedSkills('?weeks=52')).values()].map(({ name, runs, missing }) => ({ name, runs, missing }));
   const off = await usage();
@@ -298,6 +299,7 @@ test('with showing on, the usage counts every project', async () => {
 
 test("with showing on, the check's texts are masked and hold no hidden project's name", async () => {
   db = withCheck(
+    'showing texts',
     [
       checked('tidepool-api-release', {
         description: 'Releases tidepool-api from feature/webhooks.',
