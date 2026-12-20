@@ -77,6 +77,7 @@ The fixture's `skills_check` (invented; all times before its `now`, 2026-11-12T1
   - `karpathy-guidelines`: `plugin`, source `karpathy-skills@example-market`, versions null.
   - `session-summary`: `local`, source null.
   - Every one a `description` and a `role` (but `find-skills`'s), short invented lines like the captures'.
+  - No text in it may contain, in any case, a word or word fragment `leaks` matches against report-work's hidden strings (its project folder names such as `tidepool-api` and `lantern`, its branches): `hosted-viewers.test.ts` checks `/api/skills` for leaks over this fixture.
 
 - [ ] **Step 1: Write the failing loader tests** in `load.test.ts`:
   - `test("an export's skills_check loads, every skill with its facts")`: `loadReport(fixture('report-work'))` is ok; `report.skills_check.last === '2026-11-10T09:20:00Z'`; `skills.length === 8`; the `brainstorming` entry's `upstream_changed === true` and `overlaps[0].skill === 'grill-me'`.
@@ -87,7 +88,7 @@ The fixture's `skills_check` (invented; all times before its `now`, 2026-11-12T1
 - [ ] **Step 5: Write the failing import test** in `import.test.ts`: `test("an import stores the export's skills_check, and an export without one stores null")`: import report-work, `lastGoodImport(db).skillsCheck.skills.length === 8` and `.last === '2026-11-10T09:20:00Z'`; then import report-full into the same database, `lastGoodImport(db).skillsCheck` is `null`.
 - [ ] **Step 6: Run** `pnpm vitest run packages/server/test/import.test.ts`. Expected: FAIL.
 - [ ] **Step 7: Add the column** `skillsCheck: text('skills_check', { mode: 'json' }).$type<SkillsCheck | null>()` to `imports` with a comment as its neighbours have; run `pnpm --filter @cwd/server db:generate`; store `skillsCheck: report.skills_check ?? null` in `importReport`'s insert; return `skillsCheck: row.skillsCheck ?? null` from `lastGoodImport` (update its return type and doc comment).
-- [ ] **Step 8: Run** the import test and `pnpm typecheck`. Expected: PASS, no type error.
+- [ ] **Step 8: Update the three tests that compare `lastGoodImport(db)` whole** (`import.test.ts` near lines 271 and 326, `reporter.test.ts` near line 143) with `skillsCheck: null`. **Run** `pnpm vitest run packages/server/test/import.test.ts packages/server/test/reporter.test.ts packages/server/test/hosted-viewers.test.ts packages/server/test/hosted-app.test.ts` and `pnpm typecheck`. Expected: PASS, no type error.
 - [ ] **Step 9: Commit** `feat: the loader reads skills_check and each import stores it`.
 
 ---
@@ -109,9 +110,9 @@ The fixture's `skills_check` (invented; all times before its `now`, 2026-11-12T1
 ```ts
 export type SkillPair = { skill: string | null; reason: string | null };
 export type CheckedSkill = {
-  name: string; description: string | null; role: string | null; kind: string | null; source: string | null;
+  name: string | null; description: string | null; role: string | null; kind: string | null; source: string | null;
   versionBefore: string | null; versionAfter: string | null; upstreamChanged: boolean | null;
-  decision: string | null; redirect: string | null; overlaps: SkillPair[]; conflicts: SkillPair[];
+  decision: string | null; redirect: string | null; overlaps: SkillPair[] | null; conflicts: SkillPair[] | null;
   lockUpdatedAt: string | null;
   runs: number; missing: number; lastLoaded: string | null;
 };
@@ -125,17 +126,24 @@ Rules the view follows (spec, "The view and response"):
 - `check` null when `skillsCheck` is null; `skills` null when the check's `skills` is null (gilead: the result file exists but can't be read; `[]` means no check ran), never `[]` for it.
 - Usage: today's `skillSums` over the period's loads of every run and every session, `missing` over `periodUnits`, with the period built from `{ weeks }` alone (no path or project). Each load's, missing skill's and typed trigger's name goes through `commandSkill`, then `maskText` under a scope, before summing.
 - A check skill's name, description, role, source, redirect and each pair's skill and reason go through `maskText`; it joins the usage row named `commandSkill` of its masked name; with none, `runs` 0, `missing` 0, `lastLoaded` null.
-- A null `name` reads as `''`; null `overlaps`/`conflicts` read as `[]`. Skills keep the export's order (the page sorts).
+- A null `name`, `overlaps` or `conflicts` stays null (unknown, never `''` or `[]`); a null name joins no usage row. Skills keep the export's order (the page sorts).
 
 - [ ] **Step 1: Write the failing tests** in `skills.test.ts`, each on a database holding report-v5 changed by `dbWith`'s `change` to add a `skills_check` (and the route through `createApp` as the file's tests do):
   - `test('with no skills_check in the last good import, the page has no check')`: response `{ check: null }`.
   - `test("each checked skill carries the check's facts and the period's usage")`: a check with `last` null of `brainstorming` and `never-loaded`; brainstorming's `runs`/`lastLoaded` equal `skillSums`' brainstorming row over the period, and its `upstreamChanged`, `decision`, `redirect`, `overlaps` and `lockUpdatedAt` passed as given; `never-loaded` has `runs` 0, `missing` 0, `lastLoaded` null, and its null `upstream_changed`, `role` and `decision` stay null; the response's `last` is null.
   - `test("a check whose skills couldn't be read has skills null, not none")`: `skills` null in the export → `check.skills` null.
+  - Each test below writes its expected `runs`, `missing` and `lastLoaded` as literal values read from the fixture, never from `skillSums`:
+  - `test("a load outside the period's weeks doesn't count, and a longer period counts it")`: ported from today's test of that name, over a checked skill; `weeks=12` widens it.
+  - `test("required but missing counts the period's runs by finish and sessions by start")`: report-v6 with a check of `grill-me`: `missing` 2 (its typed trigger never met in a run and a session).
+  - `test('missing names and typed triggers go through commandSkill')`: a run's `missing_skills` `['superpowers:grill-me']` counts under a checked `grill-me`.
+  - `test('a unit loading x:name and name counts once, its last load the later of the two')`: extends the x:name test with the two loads' times.
+  - `test('path and project query params are ignored')`: `/api/skills?weeks=4&path=full&project=<key>` gives the same body as `/api/skills?weeks=4` (the route takes only `weeks`).
+  - `test("with showing on, the usage counts every project")`: ported from today's showing test: every checked skill's `runs` and `missing` equal those with showing off.
   - `test('a load recorded as x:name counts under name, a unit once')`: one unit loading `superpowers:brainstorming` and `brainstorming`: brainstorming's `runs` goes up by 1, not 2.
-  - `test("with showing on, the check's texts are masked and hold no hidden project's name")`: a hidden project's folder name inside a role and an overlap reason: `leaks(response, forbiddenStrings(...))` is empty, as the file's existing showing test does.
+  - `test("with showing on, the check's texts are masked and hold no hidden project's name")`: a hidden project's folder name inside a role and an overlap reason, and a checked skill named after the hidden project that some unit loaded: `leaks(response, forbiddenStrings(...))` is empty, as the file's existing showing test does, and that skill still carries its loads (its masked name joins the masked usage row).
 - [ ] **Step 2: Run** `pnpm vitest run packages/server/test/skills.test.ts`. Expected: the new tests FAIL.
 - [ ] **Step 3: Implement** the types, `skillsView` and the route: the route reads `listUnits` for runs and sessions, `lastGoodImport(c.var.db)?.skillsCheck ?? null`, `periodQuery(c).weeks`, `deps.now()`, `scopeFor(c, runs, sessions)`. Delete the page tests the new response makes wrong (the old `skills` list's), keeping every `skillSums` test.
-- [ ] **Step 4: Run** the skills tests, `pnpm vitest run packages/server/test/home.test.ts packages/server/test/check-real.test.ts packages/server/test/showing.test.ts` and `pnpm typecheck`. Expected: PASS.
+- [ ] **Step 4: Run** the skills tests, `pnpm vitest run packages/server/test/home.test.ts packages/server/test/check-real.test.ts packages/server/test/showing.test.ts packages/server/test/hosted-viewers.test.ts packages/server/test/hosted-app.test.ts` and `pnpm --filter @cwd/shared --filter @cwd/server typecheck`. Expected: PASS. The web package's typecheck stays red until Task 3 (its page and story fixtures still read the old `skills` list); that is expected, and Task 3 ends it.
 - [ ] **Step 5: Commit** `feat: the Skills view lists the last check's skills with the period's usage`.
 
 ---
@@ -166,26 +174,26 @@ The page (spec, "The page"; captures in `docs/design/2026-12-20-skills/`):
 - `PageTitle` "Skills"; `query` state `{ weeks: 4 }`; data from `useLiveQuery<SkillsResponse>(listPath('/api/skills', query))`.
 - One `Section` "Last check" whose `aside` is `ListFilters` with `paths={false}`, `projectFilter={false}`, `projects={undefined}` (the Period select alone); the page no longer calls `useProjects()`, so it fetches no runs; while `check` is null, no aside.
 - Facts: `Pairs inline="over" backdrop`: Ran (`Time`, "No check yet" when `last` null), Due ("Yes"/"No", `Unknown backdrop` when null), Skills (the count, `Unknown backdrop` when `skills` is null).
-- `DataList` label "Skills", rows `check.skills`, `rowKey` the name, columns:
-  - Skill: `names`, `text` the name, `textClass` `whitespace-normal` (wraps at a hyphen, never mid-word).
+- `DataList` label "Skills", rows `check.skills` sorted by name first (`localeCompare`, a null name last), `rowKey: (row, i) => \`${row.name}\n${i}\`` (names can repeat: a plugin and a local skill, or names masked alike), columns:
+  - Skill: `names`, `text` the name, `textClass` `whitespace-normal` (wraps at a hyphen, never mid-word); a null name shows `Unknown` "no name".
   - Role: `wide`, `fold`, `Unknown` "not known" when null.
   - Upstream: `fold`, `upstreamLabel`, `Unknown` "not known" when null.
   - Decision: `fold`, `countName(decision)` ("Updated", "Held", "Turned off"), `Unknown` "no decision" when null.
-  - Overlaps, Conflicts: `num`, `fold`, `Num` of the list's length.
+  - Overlaps, Conflicts: `num`, `fold`, `Num` of the list's length, or of null (the dash) when the list is null.
   - Runs and sessions: `num`, `Num` of `runs`.
-- Facts of the opened row, in order: Summary, Kind (`skillKindLabel`), Source, Redirect, Version before and Version after (`shortSha`; only for kind `lock`, `Unknown` when null; left out otherwise), Lock updated (`Time`), Overlaps and Conflicts (one line per pair, "<skill>: <reason>", left out when empty), Required but missing (`Num`), Last loaded (`Time`, `Unknown` "not loaded" when null).
+- Facts of the opened row, in order: Summary, Kind (`skillKindLabel`), Source, Redirect, Version before and Version after (`shortSha`; only for kind `lock`, `Unknown` when null; left out otherwise), Lock updated (`Time`), Overlaps and Conflicts (one line per pair, "<skill>: <reason>", left out when empty or null), Required but missing (`Num`), Last loaded (`Time`, `Unknown` "not loaded" when null).
 - States: loading "Loading the skills…" and the error `State` as today. `check` null: in the section, `Line` "No skills check facts: the export is from before the reporter exported the skills check." and no list. `last` null: the list's `empty` "The skills show here after the first skills check."; a check with skills `[]` and a `last`: "The last check listed no skills."; `skills` null: in place of the list, `Line` "The last check's skills couldn't be read."
 - Under the section: `Details` "How usage is counted", one paragraph: "The period chooses the runs and sessions counted in Runs and sessions, Required but missing and Last loaded. Every other fact is the last check's."
 
 - [ ] **Step 1: Write the failing `format.test.ts` cases**: `skillKindLabel('builtin') === 'Built in'`, `skillKindLabel('vendored') === 'Vendored'`; `upstreamLabel('lock', true) === 'Changed'`, `upstreamLabel('lock', false) === 'No change'`, `upstreamLabel('lock', null) === null`, `upstreamLabel('plugin', null) === 'Plugin'`; `shortSha('8b04e7d1a2…') === '8b04e7d'`, `shortSha(null) === null`.
-- [ ] **Step 2: Rewrite the story fixtures** in `src/test/skills.ts`: `skillsNoFacts` (`{ check: null }`), `skillsNoCheck` (`last` null, `skills` []), `skillsEmpty` (a `last`, `skills` []), `skillsUnreadable` (a `last`, `skills` null), `skillsFull` (the captures' nine skills, `last` `2026-11-10T09:20:00Z`, `due` false).
+- [ ] **Step 2: Rewrite the story fixtures** in `src/test/skills.ts`: `skillsNoFacts` (`{ check: null }`), `skillsNoCheck` (`last` null, `skills` []), `skillsEmpty` (a `last`, `skills` []), `skillsUnreadable` (a `last`, `skills` null), `skillsFull` (the captures' nine skills written out of name order, plus a second `simplify` of kind `local` so a name repeats, `last` `2026-11-10T09:20:00Z`, `due` false).
 - [ ] **Step 3: Rewrite the stories, each a failing test**:
   - Loading, Error: as today.
   - NoFacts: the "No skills check facts…" line, no Period select, no table.
   - NoCheckYet: Ran reads "No check yet"; the empty row's text.
   - Empty: "The last check listed no skills."
   - Unreadable: "The last check's skills couldn't be read.", no table, the Skills fact read out "not known".
-  - Full: rows in name order; `cells` of brainstorming's row `['brainstorming', <role>, 'Changed', 'Updated', '1', '0', '14']` (at the `width` decorator's 1440); find-skills' Role, Upstream and Decision read out "not known", "not known", "no decision"; simplify's Upstream "Built in"; a click on Conflicts sorts subagent-driven-development and executing-plans first.
+  - Full: rows in name order; `cells` of brainstorming's row `['brainstorming', <role>, 'Changed', 'Updated', '1', '0', '14']` (at the `width` decorator's 1440); find-skills' Role, Upstream and Decision read out "not known", "not known", "no decision"; simplify's Upstream "Built in"; two clicks on Conflicts (ascending, then descending: `aria-sort="descending"`) put subagent-driven-development and executing-plans first; opening one `simplify` row opens only that row.
   - Opened: `openedRow` of subagent-driven-development: `visibleFact('Redirect')`, Conflicts "executing-plans: both run a plan, one inline and one through agents", Version before 7 characters; simplify's opened row has no Version before.
   - Narrow (375): only Skill and Runs and sessions columns; Role in the opened row.
   - Period: choosing "Last 12 weeks" fetches `/api/skills?weeks=12`; no Path or Project select.
