@@ -274,6 +274,37 @@ describe('loadReport', () => {
     if (result.ok) return;
     expect(result.fields).toEqual(['runs[].models{}.cost']);
   });
+
+  test("an export's skills_check loads, every skill with its facts", () => {
+    const result = loadReport(fixture('report-work'));
+    if (!result.ok) throw new Error('the work fixture does not load');
+    const check = result.report.skills_check!;
+    expect(check.last).toBe('2026-11-10T09:20:00Z');
+    expect(check.skills).toHaveLength(8);
+    const brainstorming = check.skills!.find((s) => s.name === 'brainstorming')!;
+    expect(brainstorming.upstream_changed).toBe(true);
+    expect(brainstorming.overlaps?.[0].skill).toBe('grill-me');
+  });
+
+  test('a skills_check with an unknown kind or decision, or null facts, still loads', () => {
+    const raw = fixture('report-work');
+    raw.skills_check.skills[0].kind = 'vendored';
+    raw.skills_check.skills[0].decision = 'deferred';
+    raw.skills_check.last = null;
+    raw.skills_check.skills[1].lock_updated_at = null;
+    const result = loadReport(raw);
+    if (!result.ok) throw new Error('the changed check does not load');
+    const check = result.report.skills_check!;
+    expect(check.skills![0]).toMatchObject({ kind: 'vendored', decision: 'deferred' });
+    expect(check.last).toBeNull();
+    expect(check.skills![1].lock_updated_at).toBeNull();
+
+    const none = fixture('report-work');
+    none.skills_check.skills = null;
+    const loaded = loadReport(none);
+    if (!loaded.ok) throw new Error('a check with no skills does not load');
+    expect(loaded.report.skills_check!.skills).toBeNull();
+  });
 });
 
 describe('reporterTotals', () => {

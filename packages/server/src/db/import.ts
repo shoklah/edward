@@ -132,6 +132,7 @@ export function importReport(
         totals: rawUnits.totals,
         categories: report.categories ?? null,
         accounts: report.accounts ?? null,
+        skillsCheck: report.skills_check ?? null,
       })
       .run();
     if (first) setSeenAt(tx, at);

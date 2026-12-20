@@ -382,6 +382,26 @@ const CategoryListSchema = z.object({
     .nullish(),
 });
 
+// The last skills check: when it ran, whether the next is due, and each installed skill's facts; `kind` and
+// `decision` are strings, so a new value never fails an import.
+const SkillPairSchema = z.object({ skill: str, reason: str });
+const CheckedSkillSchema = z.object({
+  name: str,
+  description: str,
+  role: str,
+  kind: str,
+  source: str,
+  version_before: str,
+  version_after: str,
+  upstream_changed: bool,
+  decision: str,
+  redirect: str,
+  overlaps: z.array(SkillPairSchema).nullish(),
+  conflicts: z.array(SkillPairSchema).nullish(),
+  lock_updated_at: str,
+});
+export const SkillsCheckSchema = z.object({ last: str, due: bool, skills: z.array(CheckedSkillSchema).nullish() });
+
 export const ReportSchema = z.object({
   version: z.literal(1),
   generated: str,
@@ -389,6 +409,7 @@ export const ReportSchema = z.object({
   now: str,
   accounts: z.array(AccountSchema).nullish(),
   categories: CategoryListSchema.nullish(),
+  skills_check: SkillsCheckSchema.nullish(),
   runs: z.array(RunEntrySchema),
   sessions: z.array(SessionEntrySchema),
   totals: TotalsSchema,
@@ -410,6 +431,7 @@ export type ReportAccount = z.infer<typeof AccountSchema>;
 export type PctPart = z.infer<typeof PctPartSchema>;
 export type Warning = z.infer<typeof WarningSchema>;
 export type CategoryList = z.infer<typeof CategoryListSchema>;
+export type SkillsCheck = z.infer<typeof SkillsCheckSchema>;
 export type StepKind = (typeof STEP_KINDS)[number];
 export type ScoredKind = (typeof SCORED_KINDS)[number];
 export type Outcome = (typeof OUTCOMES)[number];

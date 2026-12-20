@@ -329,7 +329,8 @@ export function registerRoutes(app: Hono<AppEnv>, deps: AppDeps): void {
     );
   });
 
-  // Slice 2b, task 4: the Skills page, its missing counts over runs and sessions (2c, task 4).
+  // Slice 2b, task 4: the Skills page, its missing counts over runs and sessions (2c, task 4); the last skills check's
+  // skills with the period's usage (the Skills page plan, task 2).
   app.get('/api/skills', (c) => {
     const runs = listUnits(c.var.db, 'run');
     const sessions = listUnits(c.var.db, 'session');
@@ -337,7 +338,8 @@ export function registerRoutes(app: Hono<AppEnv>, deps: AppDeps): void {
       skillsView({
         runs,
         sessions,
-        query: periodQuery(c),
+        skillsCheck: lastGoodImport(c.var.db)?.skillsCheck ?? null,
+        weeks: periodQuery(c).weeks,
         now: deps.now(),
         scope: scopeFor(c, runs, sessions),
       }),

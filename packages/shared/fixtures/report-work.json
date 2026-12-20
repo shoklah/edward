@@ -180,6 +180,158 @@
       }
     ]
   },
+  "skills_check": {
+    "last": "2026-11-10T09:20:00Z",
+    "due": false,
+    "searches": [
+      {
+        "topic": "seo",
+        "matches": []
+      }
+    ],
+    "skills": [
+      {
+        "name": "brainstorming",
+        "description": "Turns an idea into an approved design through questions, one at a time.",
+        "role": "Designs a change before any plan.",
+        "kind": "lock",
+        "source": "acme/superskills",
+        "version_before": "3f9a1c2e7b5d4a6f8e0c1b2d3a4f5e6d7c8b9a01",
+        "version_after": "8b04e7d1c2a3f4e5d6c7b8a9f0e1d2c3b4a5f617",
+        "upstream_changed": true,
+        "decision": "updated",
+        "redirect": null,
+        "overlaps": [
+          {
+            "skill": "grill-me",
+            "reason": "both question a design before approval"
+          }
+        ],
+        "conflicts": [],
+        "lock_updated_at": "2026-11-10T09:18:00Z"
+      },
+      {
+        "name": "subagent-driven-development",
+        "description": "Runs a written plan task by task, a fresh agent for each.",
+        "role": "Builds the approved plan.",
+        "kind": "lock",
+        "source": "acme/superskills",
+        "version_before": "5c2e9a7b1d3f4e6a8c0b2d4f6a8c0e2b4d6f8a0c",
+        "version_after": "e7a1c3e5b7d9f1a3c5e7b9d1f3a5c7e9b1d3f5a7",
+        "upstream_changed": true,
+        "decision": "held",
+        "redirect": "Waits for the Agents rule to name its new review step.",
+        "overlaps": [],
+        "conflicts": [
+          {
+            "skill": "executing-plans",
+            "reason": "both run a plan, one inline and one through agents"
+          }
+        ],
+        "lock_updated_at": "2026-10-02T14:05:00Z"
+      },
+      {
+        "name": "grill-me",
+        "description": "Questions a plan hard until every branch of the decision is settled.",
+        "role": "Stress-tests a design with the owner.",
+        "kind": "lock",
+        "source": "pat/grill-me",
+        "version_before": "a4b6c8d0e2f4a6b8c0d2e4f6a8b0c2d4e6f8a0b2",
+        "version_after": "a4b6c8d0e2f4a6b8c0d2e4f6a8b0c2d4e6f8a0b2",
+        "upstream_changed": false,
+        "decision": null,
+        "redirect": null,
+        "overlaps": [
+          {
+            "skill": "brainstorming",
+            "reason": "both question a design before approval"
+          }
+        ],
+        "conflicts": [],
+        "lock_updated_at": "2026-09-21T11:40:00Z"
+      },
+      {
+        "name": "find-skills",
+        "description": "Searches the open catalogue for a skill that fits a task.",
+        "role": null,
+        "kind": "lock",
+        "source": "acme/skill-finder",
+        "version_before": "0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e",
+        "version_after": "0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e",
+        "upstream_changed": null,
+        "decision": null,
+        "redirect": null,
+        "overlaps": [],
+        "conflicts": [],
+        "lock_updated_at": "2026-10-15T08:30:00Z"
+      },
+      {
+        "name": "executing-plans",
+        "description": "Works through a written plan inline, with checkpoints for review.",
+        "role": "Builds a plan without agents.",
+        "kind": "lock",
+        "source": "acme/superskills",
+        "version_before": "9e8d7c6b5a4f3e2d1c0b9a8f7e6d5c4b3a2f1e0d",
+        "version_after": "1f2e3d4c5b6a7f8e9d0c1b2a3f4e5d6c7b8a9f0e",
+        "upstream_changed": true,
+        "decision": "turned_off",
+        "redirect": null,
+        "overlaps": [],
+        "conflicts": [
+          {
+            "skill": "subagent-driven-development",
+            "reason": "both run a plan, one inline and one through agents"
+          }
+        ],
+        "lock_updated_at": "2026-10-02T14:05:00Z"
+      },
+      {
+        "name": "simplify",
+        "description": "Reviews changed code for reuse, quality and efficiency, then fixes what it finds.",
+        "role": "Cleans up a task before review.",
+        "kind": "builtin",
+        "source": null,
+        "version_before": null,
+        "version_after": null,
+        "upstream_changed": null,
+        "decision": null,
+        "redirect": null,
+        "overlaps": [],
+        "conflicts": [],
+        "lock_updated_at": null
+      },
+      {
+        "name": "karpathy-guidelines",
+        "description": "Keeps a change small, direct and checked against its goal.",
+        "role": "Sets the coding habits of every session.",
+        "kind": "plugin",
+        "source": "karpathy-skills@example-market",
+        "version_before": null,
+        "version_after": null,
+        "upstream_changed": null,
+        "decision": null,
+        "redirect": null,
+        "overlaps": [],
+        "conflicts": [],
+        "lock_updated_at": null
+      },
+      {
+        "name": "session-summary",
+        "description": "Writes a short summary of the session for the next one.",
+        "role": "Hands a session over.",
+        "kind": "local",
+        "source": null,
+        "version_before": null,
+        "version_after": null,
+        "upstream_changed": null,
+        "decision": null,
+        "redirect": null,
+        "overlaps": [],
+        "conflicts": [],
+        "lock_updated_at": null
+      }
+    ]
+  },
   "accounts": [
     {
       "key": "4b1d9e0c7a2f5e81",

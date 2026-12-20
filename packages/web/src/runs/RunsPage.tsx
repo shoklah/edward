@@ -55,12 +55,14 @@ export function useProjects(): RunsResponse['projects'] | undefined {
 }
 
 /** A list's path, project, goal and period filters, then the page's own controls; `projects` are the project
- * options, `goals` the goal options (no Goal select without them), and `paths` false leaves Path out. */
+ * options, `goals` the goal options (no Goal select without them), `paths` false leaves Path out and `projectFilter`
+ * false Project. */
 export function ListFilters({
   query,
   projects,
   goals,
   paths = true,
+  projectFilter = true,
   onChange,
   children,
 }: {
@@ -68,6 +70,7 @@ export function ListFilters({
   projects: RunsResponse['projects'] | undefined;
   goals?: { key: string; name: string }[];
   paths?: boolean;
+  projectFilter?: boolean;
   onChange: (change: Partial<WorkQuery>) => void;
   children?: ReactNode;
 }) {
@@ -86,20 +89,22 @@ export function ListFilters({
           </select>
         </label>
       )}
-      <label className="flex items-center gap-1.5">
-        Project
-        <select
-          value={query.project ?? ''}
-          onChange={(e) => onChange({ project: e.target.value || undefined })}
-        >
-          <option value="">All</option>
-          {projects?.map((project) => (
-            <option key={project.key} value={project.key}>
-              {project.name}
-            </option>
-          ))}
-        </select>
-      </label>
+      {projectFilter && (
+        <label className="flex items-center gap-1.5">
+          Project
+          <select
+            value={query.project ?? ''}
+            onChange={(e) => onChange({ project: e.target.value || undefined })}
+          >
+            <option value="">All</option>
+            {projects?.map((project) => (
+              <option key={project.key} value={project.key}>
+                {project.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       {goals && (
         <label className="flex items-center gap-1.5">
           Goal

@@ -119,8 +119,8 @@ function groupBy<K, T>(items: T[], keyOf: (item: T) => K): Map<K, T[]> {
 }
 
 const nullLast = (a: string | null, b: string | null) => Number(a === null) - Number(b === null);
-// By name, null last.
-const byName = (a: string | null, b: string | null) => nullLast(a, b) || (a ?? '').localeCompare(b ?? '');
+/** By name, null last. */
+export const byName = (a: string | null, b: string | null) => nullLast(a, b) || (a ?? '').localeCompare(b ?? '');
 
 /** A checklist line's findings, by severity and by how they ended. */
 function lineOf(label: string | null, findings: Finding[]): KitLine {
