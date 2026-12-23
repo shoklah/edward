@@ -11,14 +11,18 @@ export const SUMMARY_MAX_BYTES = 4 * 1024 * 1024;
 /** What the views read of the summaries: `text` reads one page's text when called, '' for a hash not stored. */
 export type SummaryStore = { changes: ChangeSummary[]; stored: Set<string>; text: (hash: string) => string };
 
-const DATA_URI = String.raw`data:[\w.+-]+\/[\w.+-]+[;,][^"'\s)>]*`;
-// A comment (matched so that what it holds opens nothing), a `<style>` block or a tag.
-const MARKUP = /<!--[\s\S]*?-->|<style(?:\s[^>]*)?>[\s\S]*?<\/style\s*>|<[a-z][^>]*>/gi;
+const DATA_HEAD = String.raw`data:[\w.+-]+\/[\w.+-]+[;,]`;
+// A comment (matched so that what it holds opens nothing), a `<style>` block or a tag. One never closed runs to the
+// end, as a browser reads it, so no text is scanned twice and the time stays linear.
+const MARKUP = /<!--[\s\S]*?(?:-->|$)|<style(?:\s[^>]*)?>[\s\S]*?(?:<\/style|$)|<[a-z][^>]*(?:>|$)/gi;
 // An attribute's name, then its `=` and value when it has one; a quote the tag doesn't close runs to its end.
 const ATTRIBUTE = /([^\s=/>]+)(?:(\s*=\s*)("[^"]*"?|'[^']*'?|[^\s>"'][^\s>]*))?/g;
-const AT_START = new RegExp(`^(["']?\\s*)${DATA_URI}`, 'i');
-// `url(` with a data: URI, or a whole CSS string, so that a `url(` written inside one is kept.
-const IN_CSS = new RegExp(`(url\\(\\s*(["']?)\\s*)${DATA_URI}(\\s*\\2\\s*\\))|"[^"]*"|'[^']*'`, 'gi');
+const AT_START = new RegExp(`^(["']?\\s*)${DATA_HEAD}[^"'\\s)>]*`, 'i');
+// `url(` with a data: URI, quoted or not, or a whole CSS string, so that a `url(` written inside one is kept.
+const IN_CSS = new RegExp(
+  `(url\\(\\s*)(?:(["'])\\s*${DATA_HEAD}[\\s\\S]*?\\2|${DATA_HEAD}[^"'\\s)>]*)|"[^"]*"|'[^']*'`,
+  'gi',
+);
 
 /**
  * A page's HTML without the `data:` URIs its markup loads, whose encoded bytes name nothing: a `src` or `href` value,
@@ -40,8 +44,8 @@ export function pageText(html: string): string {
 }
 
 function cssText(css: string): string {
-  return css.replace(IN_CSS, (match, open?: string, _quote?: string, close?: string) =>
-    open === undefined ? match : `${open}${close}`,
+  return css.replace(IN_CSS, (match, open?: string, quote = '') =>
+    open === undefined ? match : open + quote + quote,
   );
 }
 

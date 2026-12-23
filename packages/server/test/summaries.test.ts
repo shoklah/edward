@@ -145,6 +145,21 @@ describe('pageText', () => {
   ])('keeps %s as it is', (html) => {
     expect(pageText(html)).toBe(html);
   });
+
+  // Quadratic, each would take seconds to minutes; `<a ` is the slowest, so its text is the shorter one.
+  test.each([
+    ['<a ', 256 * 1024],
+    ['<!--', 1024 * 1024],
+    ['<style>', 1024 * 1024],
+    ['<style>url(data:a/b,', 1024 * 1024],
+    ['<style>url("data:a/b,', 1024 * 1024],
+    ['<', 1024 * 1024],
+  ])('takes linear time on %s never closed', (opener, length) => {
+    const html = opener.repeat(length / opener.length);
+    const start = performance.now();
+    pageText(html);
+    expect(performance.now() - start).toBeLessThan(2000);
+  });
 });
 
 test('an import drops the pages nothing names any more and keeps the others', () => {
