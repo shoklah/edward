@@ -178,12 +178,11 @@ const ENTITY = /&(?:#(\d+)|#x([0-9a-f]+)|(amp|lt|gt|quot|apos|nbsp));?/gi;
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
 
 /**
- * A page's HTML as a reader sees it, near enough for summaryShown: each tag written `tag`, then the entities decoded
- * (an unknown one kept), then each run of whitespace one space.
+ * A page's HTML as a reader sees it, near enough for summaryShown: each tag written `tag`, or kept without one, then
+ * the entities decoded (an unknown one kept), then each run of whitespace one space.
  */
-export function readable(text: string, tag: string): string {
-  return text
-    .replace(TAG, tag)
+export function readable(text: string, tag?: string): string {
+  return (tag === undefined ? text : text.replace(TAG, tag))
     .replace(ENTITY, (entity: string, decimal?: string, hex?: string, name?: string) => {
       if (name) return ENTITIES[name.toLowerCase()]!;
       const code = decimal ? Number(decimal) : parseInt(hex!, 16);
@@ -195,13 +194,14 @@ export function readable(text: string, tag: string): string {
 /**
  * Whether a scope may read a summary's page, from its text (pageText): with no scope always, else only when it holds no
  * hidden project, goal or account name as a whole word (leaks, a shown folder name excepted), no home folder and no
- * session ID, in any case. The text is tested as written and as a reader sees it, each tag joining the words around it
- * and parting them (readable). Hidden branches are not tested, so a page may say "merged into main".
+ * session ID, in any case. The text is tested as a reader sees it (readable), its tags kept for the attributes a reader
+ * sees, then each joining the words around it, then parting them; and as written, for a name holding two spaces. Hidden
+ * branches are not tested, so a page may say "merged into main".
  */
 export function summaryShown(scope: Scope | null, text: string): boolean {
   if (!scope) return true;
   const names = [...scope.hidden, ...scope.goals, ...scope.accounts];
-  return [text, readable(text, ''), readable(text, ' ')].every(
+  return [text, readable(text), readable(text, ''), readable(text, ' ')].every(
     (form) =>
       leaks(form, names, scope.kept, true).length === 0 &&
       leaks(form, scope.homes, []).length === 0 &&

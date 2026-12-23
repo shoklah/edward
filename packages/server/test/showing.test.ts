@@ -465,6 +465,7 @@ test.each([
   'a tidepool-api page',
   '<p>x < y, offline and sync</p>',
   pageText('<img src="data:image/png;base64,lantern-notes">ok'),
+  '<p class="lead" title="Notes &amp; more">Q&amp;A,&nbsp;offline</p><img alt="The team&#39;s\n sync">',
 ])('a summary page holding %j is shown', (text) => {
   expect(summaryShown(PAGE_SCOPE, text)).toBe(true);
 });
@@ -486,13 +487,20 @@ test.each([
   // A tag can part two words as well as join one.
   'Offline<br>sync',
   '<tspan>Offline</tspan><tspan>sync</tspan>',
+  // An attribute a reader sees (a tooltip, an image's text), its entities decoded too.
+  '<svg aria-label="Offline&nbsp;sync">',
+  '<p title="Offline\n sync">',
 ])('a summary page holding %j is held back', (text) => {
   expect(summaryShown(PAGE_SCOPE, text)).toBe(false);
 });
 
-test.each(['Rowan&#39;s team', 'R&amp;D'])('a summary page writing a hidden name as %j is held back', (text) => {
+test.each(['Rowan&#39;s team', 'R&amp;D', '<img alt="R&amp;D">'])('a summary page writing a hidden name as %j is held back', (text) => {
   const scope = { ...PAGE_SCOPE, accounts: ["Rowan's team"], hidden: ['lantern-notes', 'R&D'] };
   expect(summaryShown(scope, text)).toBe(false);
+});
+
+test('a hidden name holding two spaces is found as written', () => {
+  expect(summaryShown({ ...PAGE_SCOPE, goals: ['Big  launch'] }, '<p>Big  launch</p>')).toBe(false);
 });
 
 test('every summary page is shown with no scope', () => {
@@ -503,6 +511,7 @@ test.each([
   ['<b>lantern</b>-notes', '', 'lantern-notes'],
   ['a<br/>b<!-- c --><?d?></p>e', ' ', 'a b e'],
   ['1 < 2 <3', '', '1 < 2 <3'],
+  ['<p title="a&amp;b">c\n d</p>', undefined, '<p title="a&b">c d</p>'],
   ['kept <p never closed', '', 'kept '],
   ['&lt;b&gt; &quot;x&quot; &apos;y&apos; &amp;lt; &#65;&#x42;&#X43;', '', `<b> "x" 'y' &lt; ABC`],
   // A browser reads these with no `;` too.
