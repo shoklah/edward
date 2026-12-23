@@ -108,7 +108,7 @@ function titleOf(runs: StoredUnit<RunEntry>[], spec: SpecRef | null): string {
 }
 
 /** A change's title as a view shows it: with a scope, titleOf its runs in shown projects only, masked (maskText). */
-function changeTitle(change: Change, scope: Scope | null): string {
+export function changeTitle(change: Change, scope: Scope | null): string {
   const runs = scope ? change.runs.filter((run) => showSession(scope, rootOf(run))) : change.runs;
   return maskText(scope, titleOf(runs, change.spec));
 }

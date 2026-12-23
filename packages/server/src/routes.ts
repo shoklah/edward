@@ -44,7 +44,7 @@ import {
   storedAccounts,
   type StoredUnit,
 } from './db/read.ts';
-import { missingHashes, savePages } from './db/summaries.ts';
+import { missingHashes, savePages, summaryPage, summaryStore } from './db/summaries.ts';
 import {
   addInvite,
   addViewer,
@@ -87,6 +87,7 @@ import { skillsView } from './views/skills.ts';
 import { spendView } from './views/spend.ts';
 import { statusView } from './views/status.ts';
 import { stepsView } from './views/steps.ts';
+import { summaryView } from './views/summaries.ts';
 import { weeksView } from './views/weeks.ts';
 import { changeView, goalHomes, goalView, levels, workView } from './views/work.ts';
 
@@ -99,6 +100,17 @@ export function postOnly(c: Context): Response {
 const COLLECT_MAX_BODY = 32 * 1024 * 1024;
 const COLLECT_MAX_JSON = 64 * 1024 * 1024;
 const unzip = promisify(gunzip);
+
+// A summary page's headers: reporter HTML runs no script, loads nothing and has an opaque origin, even opened by itself.
+const SUMMARY_PAGE_HEADERS = {
+  'Content-Type': 'text/html; charset=utf-8',
+  'Content-Security-Policy':
+    "sandbox allow-popups allow-popups-to-escape-sandbox; default-src 'none'; img-src data:; " +
+    "style-src 'unsafe-inline'; font-src data:; frame-ancestors 'self'",
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'no-referrer',
+  'Cache-Control': 'private, no-cache',
+};
 
 // A GitHub login's syntax.
 const GITHUB_LOGIN = /^[A-Za-z0-9-]{1,39}$/;
@@ -492,6 +504,25 @@ export function registerRoutes(app: Hono<AppEnv>, deps: AppDeps): void {
       accounts: storedAccounts(c.var.db),
     });
     return view ? c.json(view) : c.notFound();
+  });
+
+  // Summaries, task 5: a change's or run's summary facts, and its page's HTML while those facts say it has arrived; an
+  // unknown or hidden one is a 404.
+  const summaryOf = (c: Context<AppEnv>, of: string, key: string) => {
+    if (of !== 'change' && of !== 'run') return null;
+    const runs = listUnits(c.var.db, 'run');
+    const sessions = listUnits(c.var.db, 'session');
+    const scope = scopeFor(c, runs, sessions);
+    return summaryView({ of, key, runs, sessions, store: summaryStore(c.var.db), scope });
+  };
+  app.get('/api/summaries/:of/:key', (c) => {
+    const view = summaryOf(c, c.req.param('of'), c.req.param('key'));
+    return view ? c.json(view.response) : c.notFound();
+  });
+  app.get('/api/summaries/:of/:key/page', (c) => {
+    const hash = summaryOf(c, c.req.param('of'), c.req.param('key'))?.hash;
+    const html = hash ? summaryPage(c.var.db, hash) : null;
+    return html === null ? c.body(null, 404) : c.body(html, 200, SUMMARY_PAGE_HEADERS);
   });
 
   // Hosted, task 5: the collector's cursor, export and failure, into the token's own account file. An export whose

@@ -16,7 +16,7 @@ import { trimPaths } from '../text.ts';
  * folder names (`kept`, kept whole where they hold a hidden name), and the folder names of every other root, runs' and
  * sessions' alike, the hidden runs' branches and the goal names none of whose changes' homes is shown, minus any
  * string a shown project also has (as forbiddenStrings), since those reveal nothing, and the account labels
- * (secretLabels).
+ * (secretLabels); `homes` the home folders of every stored root, for summaryShown.
  */
 export type Scope = {
   shown: Set<string>;
@@ -26,10 +26,14 @@ export type Scope = {
   branches: string[];
   goals: string[];
   accounts: string[];
+  homes: string[];
 };
 
 // A session ID, bare or as its `<uuid>.jsonl` file.
 const SESSION_IDS = new RegExp(`${SESSION_ID.source}(?:\\.jsonl)?`, 'gi');
+
+// A path's home folder, `/Users/<name>` or `/home/<name>`.
+const HOME = /^\/(?:Users|home)\/[^/]+/;
 
 // The reporter's own names for who called the advisor (by_role): a main session and a subagent with no agent type, each
 // also "on Fable". Any other role is an agent type, which can name anything.
@@ -85,6 +89,7 @@ export function scopeOf(
     branches: hiddenOnly(hiddenRoots.flatMap((root) => branches.get(root) ?? [])),
     goals: hiddenOnly([...goalHomes.keys()]),
     accounts: hiddenOnly(secretLabels(accounts)),
+    homes: [...new Set([...roots, ...sessionRoots].flatMap((root) => root.match(HOME) ?? []))],
   };
 }
 
@@ -163,6 +168,45 @@ export function leaks(json: unknown, forbidden: string[], shown: string[], words
   const found = textsOf(JSON.parse(JSON.stringify(json))).flatMap((text) => text.match(pattern) ?? []);
   const named = found.map((s) => s.toLowerCase()).filter((s) => hidden.has(s));
   return [...new Set(named)].map((s) => original.get(s)!);
+}
+
+// A tag, a comment or a doctype, one never closed running to the end; a `<` before anything else is text, as a browser
+// reads it.
+const TAG = /<[a-z/!?][^>]*(?:>|$)/gi;
+// A numeric entity or one of the names a UTF-8 page still writes, its `;` optional as in a browser.
+const ENTITY = /&(?:#(\d+)|#x([0-9a-f]+)|(amp|lt|gt|quot|apos|nbsp));?/gi;
+const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
+
+/**
+ * A page's HTML as a reader sees it, near enough for summaryShown: each tag written `tag`, then the entities decoded
+ * (an unknown one kept), then each run of whitespace one space.
+ */
+export function readable(text: string, tag: string): string {
+  return text
+    .replace(TAG, tag)
+    .replace(ENTITY, (entity: string, decimal?: string, hex?: string, name?: string) => {
+      if (name) return ENTITIES[name.toLowerCase()]!;
+      const code = decimal ? Number(decimal) : parseInt(hex!, 16);
+      return code <= 0x10ffff ? String.fromCodePoint(code) : entity;
+    })
+    .replace(/\s+/g, ' ');
+}
+
+/**
+ * Whether a scope may read a summary's page, from its text (pageText): with no scope always, else only when it holds no
+ * hidden project, goal or account name as a whole word (leaks, a shown folder name excepted), no home folder and no
+ * session ID, in any case. The text is tested as written and as a reader sees it, each tag joining the words around it
+ * and parting them (readable). Hidden branches are not tested, so a page may say "merged into main".
+ */
+export function summaryShown(scope: Scope | null, text: string): boolean {
+  if (!scope) return true;
+  const names = [...scope.hidden, ...scope.goals, ...scope.accounts];
+  return [text, readable(text, ''), readable(text, ' ')].every(
+    (form) =>
+      leaks(form, names, scope.kept, true).length === 0 &&
+      leaks(form, scope.homes, []).length === 0 &&
+      !SESSION_ID.test(form),
+  );
 }
 
 // Every key and string value of a parsed JSON value, but a byRole's keys among ROLES.
