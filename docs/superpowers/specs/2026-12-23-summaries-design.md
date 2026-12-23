@@ -1,6 +1,6 @@
 # Summaries: the workflow's run and change summaries, shared from Work
 
-Status: design approved in conversation with the owner on 2026-12-23; spec awaiting the owner's approval. Path: Full (a new fact in the import's schema, a new stored table, a new reporter call in the import and the collector, new routes, showing mode, `check:real`, fixtures, a new page). Goal: summaries. Mockups: `docs/design/2026-12-23-summaries/`, rendered on the real components with invented data on the throwaway branch `claude/summaries-mock` (cut from `main` at `cbab5c0`), approved as drawn.
+Status: design approved in conversation with the owner on 2026-12-23 and grilled the same day (see the last section); spec awaiting the owner's approval. Path: Full (a new fact in the import's schema, a new stored table, a new reporter call in the import and the collector, new routes, showing mode, `check:real`, fixtures, a new page). Goal: summaries. Mockups: `docs/design/2026-12-23-summaries/`, rendered on the real components with invented data on the throwaway branch `claude/summaries-mock` (cut from `main` at `cbab5c0`), approved as drawn.
 
 ## Intent
 
@@ -65,6 +65,8 @@ Written to stand alone, for the workflow's design session (branch slug `summarie
 5. **What a page is: the client copy.** The HTML a viewer may read:
    - The artifact's client sections only, **without "Resume here"** (it holds absolute paths, branch and session names for the owner's next session). The private artifact keeps it.
    - Self-contained: every image, font and style inline (`data:` URIs, `<style>`), no external URL loaded, no script needed to read it (scripts never run in edward).
+   - No absolute path anywhere in it: under a scope edward holds back a page that names the owner's home folder.
+   - Every link opens in a new tab (`target="_blank"`, `rel="noopener"`): edward draws the page in a frame and doesn't rewrite it, so a link without it loads inside the frame, where most sites refuse to draw.
    - UTF-8, one complete document. At most 4 MB; edward fetches nothing larger (the reference's `bytes` says so up front).
 6. **Where the pages are kept is the workflow's call**, as long as mode 4 can print them by hash after the artifact's own text has changed or gone.
 
@@ -89,23 +91,24 @@ Requests 1 to 5 are one change in the workflow. Edward's plan builds on invented
 
 - A new table, `summary_pages`: `hash` (text, primary key), `html` (text), `bytes` (integer), `stored_at` (`timestamp_ms`). It is a **stored fact**: nothing in `unit_versions` can rebuild it, so a migration that drops or recreates it carries its rows over, and it joins the stored-facts convention line.
 - A unit's reference is part of its raw version (`unit_versions.raw`, `units.merged`), so it is derived and survives `rebuildDerived`. `mergeKnown` replaces the stored `summary` whole when a version's isn't null (as its `COUNT_MAPS` are replaced, so a rewritten summary's fields never mix with the old one's), and a later version whose `summary` is null keeps the stored reference.
-- Pages are never deleted except with their account's file. A page no unit names any more stays stored and is served by nothing.
+- A page that no stored unit's reference and no entry of the last good import's `change_summaries` names is deleted at import, in `importReport`'s transaction, so storage holds one page per summary and a change summary the workflow withdraws stops being stored. A run's reference outlives an export that sends none (`mergeKnown`), so a run's page goes only when its summary is rewritten. A hash named again later is fetched again.
 
 ### Who sees what
 
 - **The artifact link** shows only with no scope: never in showing mode and never while viewing another account (a viewer always has a scope). A response under a scope carries no `link`.
 - **The page** shows with no scope whenever it's stored. Under a scope it shows only when both hold, through one function in `views/scope.ts` (`summaryShown`):
   - every project root the unit touches is shown: a run's root; a change's every unit's root, hidden ones included;
-  - the page's text holds none of the scope's hidden names (the owner's ruling on the builder check, 2026-12-23): the page's HTML with every `data:` URI removed (the images are opaque to the test), with no path trimming (`maskText` is not used: its `trimPaths` cuts every `</a></p>`, so nothing would ever pass), matched against the scope's `hidden` (projects' folder names), `goals`, `accounts` and session IDs (`SESSION_IDS`), by whole word and in any case, as `asWords` matches, a whole-word shown folder name (`kept`) excepted as `maskText` excepts it. The scope's `branches` are **not** tested: a page saying "merged into main" shows even when a hidden project has a `main`. A match inside markup or an attribute counts; a false "not shared" is the safe side.
-  Otherwise the unit's summary reads as not shared: the response says `shared: false` and carries no page, link, hash or written time.
+  - the page's text holds none of the scope's hidden names (the owner's ruling on the builder check, 2026-12-23): the page's HTML with every `data:` URI removed (the images are opaque to the test), with no path trimming (`maskText` is not used: its `trimPaths` cuts every `</a></p>`, so nothing would ever pass), matched against the scope's `hidden` (projects' folder names), `goals`, `accounts` and session IDs (`SESSION_IDS`), by whole word and in any case, as `asWords` matches, a whole-word shown folder name (`kept`) excepted as `maskText` excepts it. The scope's `branches` are **not** tested: a page saying "merged into main" shows even when a hidden project has a `main`. A match inside markup or an attribute counts; a page held back wrongly is the safe side.
+  - the page's text (as above) doesn't hold the owner's home folder, in any case: the first two segments of the stored roots (`/Users/<name>`, `/home/<name>`; Claude's call, since a hosted server has no home of the owner's), so a leftover "Resume here" or a quoted path holds the page back.
+  Otherwise the summary is **held back**: under that scope the unit reads exactly as one with no summary (`summary` null, the page route a 404), so a viewer can't tell a held-back summary from none (the owner's ruling in the grilling). The owner sees which are held back by turning showing mode off, and `check:real` counts them.
 - A screenshot can show a hidden name as pixels; no test can see that. The design relies on the workflow's rule that a summary shows only its own project's screens, and the owner accepted it (2026-12-23).
-- The `leaks` check covers the summary routes like every view: each view test runs `leaks` over the summary facts as usual, and over the page route's HTML with the page test's own rule (`data:` URIs removed, whole words, `leaks`' existing `words` option, the scope's forbidden strings without its branches), so a shown page passes by construction. `check:real`'s showing check fetches each listed change's and run's summary facts, and their pages under that same rule.
+- The `leaks` check covers the summary routes like every view: each view test runs `leaks` over the summary facts as usual, and over the page route's HTML with the page test's own rule (`data:` URIs removed, whole words, `leaks`' existing `words` option, the scope's forbidden strings without its branches, plus the home folder), so a shown page passes by construction. `check:real`'s showing check fetches each listed change's and run's summary facts, and their pages under that same rule.
 
 ### Routes
 
-- `GET /api/summaries/change/:key` and `GET /api/summaries/run/:key`: the summary's facts, `{ of: 'change' | 'run', title, summary }`, `title` the change's title (`changeTitle`) or the run's name, `summary` null when the unit has none, else `{ shared, arrived, writtenAt, link }` (`arrived` false while its page isn't stored; under a scope, a not-shared summary is `{ shared: false }` alone). A change key Work doesn't list under the scope, or a run the scope hides, is a 404, as their pages are.
-- `GET /api/summaries/change/:key/page` and `…/run/:key/page`: the page's HTML, only when `shared` and `arrived`, else a 404 with no body. Headers: `Content-Type: text/html; charset=utf-8`, `Content-Security-Policy: sandbox; default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:; frame-ancestors 'self'`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `Cache-Control: private, no-cache`. The CSP's `sandbox` puts the page in an opaque origin with no script, so even opened by itself it reads no cookie and runs nothing.
-- A change's summary is its spec's entry in `change_summaries`, matched by `changeKey` over the entry's `spec`; a change with no spec and one run uses that run's summary (Claude's call: for a Small run the run is the change).
+- `GET /api/summaries/change/:key` and `GET /api/summaries/run/:key`: the summary's facts, `{ of: 'change' | 'run', title, summary }`, `title` the change's title (`changeTitle`) or the run's name, `summary` null when the unit has none or its summary is held back, else `{ arrived, writtenAt, link }` (`arrived` false while its page isn't stored; `link` null under a scope). A change key Work doesn't list under the scope, or a run the scope hides, is a 404, as their pages are.
+- `GET /api/summaries/change/:key/page` and `…/run/:key/page`: the page's HTML, only when the facts route gives a `summary` that has `arrived`, else a 404 with no body. Headers: `Content-Type: text/html; charset=utf-8`, `Content-Security-Policy: sandbox allow-popups allow-popups-to-escape-sandbox; default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:; frame-ancestors 'self'`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `Cache-Control: private, no-cache`. The CSP's `sandbox` puts the page in an opaque origin with no script, so even opened by itself it reads no cookie and runs nothing; its two flags let a link the reader clicks open a normal new tab (the owner's ruling in the grilling), and with scripts off a page opens nothing by itself.
+- A change's summary is its spec's entry in `change_summaries`, matched by `changeKey` over the entry's `spec`; a change with no spec and exactly one run uses that run's summary (kept in the grilling: for a Small run the run is the change), its link opening the run's summary page; a change with no spec and several runs has none.
 - Both are added in `registerRoutes`, one block, behind the existing middleware (so hosted mode's session and Host rules apply to the frame's request too).
 - The change, run, Work and Runs responses gain each listed unit's summary facts as above (`summary`, null without one), for the links.
 
@@ -115,15 +118,15 @@ Requests 1 to 5 are one change in the workflow. Edward's plan builds on invented
 
 The question: what did this change (this run) achieve, as the client reads it?
 
-- A back link to the change's page (its title) or the run's page (`runName`), the page title "Summary", and facts as `Pairs inline="over" backdrop`: **Summary of** ("This change, every run" or "This run"), **Written** (`Time`), and **Artifact** ("Open in Claude" with lucide `SquareArrowOutUpRight`, only when the response carries `link`).
-- Below them a `glass` box with no padding holding an `iframe` (`sandbox=""`, `src` the page route, `title` "Summary of <title>"), as wide as the column and as tall as the window below the header (`calc(100dvh - 15rem)`, at least `28rem`), scrolling inside. Captured: `change-summary-1440-dark.jpg`, `change-summary-375-dark.jpg`, `change-summary-1440-light.jpg`, `run-summary-*`, and `change-summary-viewer-1440-dark.jpg` (no Artifact fact).
+- A back link to the change's page (its title) or the run's page (`runName`), the page title "Summary", and facts as `Pairs inline="over" backdrop`: **Summary of** ("This change, every run" or "This run"), **Written** (`Time`; no mark says a summary is older than its unit's last activity, the owner's ruling: the workflow rewrites it), and **Artifact** ("Open in Claude" with lucide `SquareArrowOutUpRight`, only when the response carries `link`).
+- Below them a `glass` box with no padding holding an `iframe` (`sandbox="allow-popups allow-popups-to-escape-sandbox"`, `src` the page route, `title` "Summary of <title>"), as wide as the column and as tall as the window below the header (`calc(100dvh - 15rem)`, at least `28rem`), scrolling inside. Captured: `change-summary-1440-dark.jpg`, `change-summary-375-dark.jpg`, `change-summary-1440-light.jpg`, `run-summary-*`, and `change-summary-viewer-1440-dark.jpg` (no Artifact fact).
 - Tab title through `PageTitle`: "Summary - edward".
-- States, each through `State` in place of the frame: loading "Loading the summary…"; not shared "This summary isn't shared."; not arrived "The summary hasn't arrived yet. It comes with the next import."; none "This change has no summary." (or run); unknown key, as the change and run pages' not-found; error "Couldn't load the summary.".
+- States, each through `State` in place of the frame: loading "Loading the summary…"; not arrived "The summary hasn't arrived yet. It comes with the next import."; none "This change has no summary." (or run); unknown key, as the change and run pages' not-found; error "Couldn't load the summary.".
 - Widths: at 1440 as captured; at 768 and 375 the facts wrap and the frame keeps the column's width (captured at 375).
 
 #### The change's page (adapted)
 
-- A **Summary** fact after Other projects (or Project): "Read the summary", a link to its summary page; "Not shared", muted, when `shared` is false; left out when the change has none. Captured: `change-1440-dark.jpg`, `change-375-dark.jpg`.
+- A **Summary** fact after Other projects (or Project): "Read the summary", a link to its summary page; left out when the response's `summary` is null. Captured: `change-1440-dark.jpg`, `change-375-dark.jpg`.
 
 #### The run's page (adapted)
 
@@ -131,11 +134,11 @@ The question: what did this change (this run) achieve, as the client reads it?
 
 #### Work: goal sections and the Runs view (adapted)
 
-- `ChangesTable`'s opened row gains a **Summary** fact after Not estimated: the same link, "Not shared", or left out. Captured: `work-opened-1440-dark.jpg`, `work-opened-375-dark.jpg`.
+- `ChangesTable`'s opened row gains a **Summary** fact after Not estimated: the same link, or left out. Captured: `work-opened-1440-dark.jpg`, `work-opened-375-dark.jpg`.
 - The Runs view's opened row gains the same fact for a run, beside `CHANGE_FACTS` (no capture: a fact in an opened row, no layout change).
 - No summary at the goal level: the workflow writes none.
 
-The explanatory texts kept, each by `DESIGN.md`'s test: "Not shared" (necessary: without it a viewer can't tell an unshared summary from none); the not-arrived line (necessary: the page exists but edward lacks it, and says when it comes). Nothing explains the frame.
+The explanatory text kept, by `DESIGN.md`'s test: the not-arrived line (necessary: the page exists but edward lacks it, and says when it comes). Nothing explains the frame.
 
 ### Screens to check
 
@@ -146,7 +149,7 @@ The explanatory texts kept, each by `DESIGN.md`'s test: "Not shared" (necessary:
 | Component | Where | Status |
 |---|---|---|
 | `SummaryPage` | `work/SummaryPage.tsx` | New: no page frames other content. |
-| `SummaryLink` | `components/SummaryLink.tsx` | New: the Summary fact's value (link, "Not shared" or nothing), shared by the four places, as `ChangeLink` is. |
+| `SummaryLink` | `components/SummaryLink.tsx` | New: the Summary fact's value (the link, or nothing), shared by the four places, as `ChangeLink` is. |
 | `ChangePage`, `RunPage`, `ChangesTable`, `RunsTable` | existing | Adapted: one fact each. |
 | `PageTitle`, `Pairs`, `State`, `Time`, `LINK` | existing | Existing. |
 
@@ -154,14 +157,26 @@ The explanatory texts kept, each by `DESIGN.md`'s test: "Not shared" (necessary:
 
 - `report-work.json` gains invented summary references on two runs and one change summary; one run's reference names a hash no fixture page has (the not-arrived state).
 - A new `packages/shared/fixtures/summary-pages.json` holds the invented pages (`{"pages": {…}}`), each hash the true SHA-256 of its page: a change summary and a run summary, written in the summary skills' sections, about the fixture's invented projects, with an inline SVG diagram and no external URL.
-- A showing-mode fixture case: a change touching a hidden project (not shared), a shown run whose page names a hidden project's folder name (not shared by the text test), and a shown run whose page names a hidden project's branch and holds a `data:` image (shared).
+- A showing-mode fixture case: a change touching a hidden project (held back), a shown run whose page names a hidden project's folder name (held back by the text test), a shown run whose page holds an absolute path under the fixture's invented home folder (held back), and a shown run whose page names a hidden project's branch and holds a `data:` image (shown).
 
 ### `check:real`
 
-One line, counts only: `summaries: N references, M pages stored, K missing`, and with any page over 4 MB, `L too large`.
+One line, counts only: `summaries: N references, M pages stored, K missing`, and with any page over 4 MB, `L too large`. Its showing check adds, counts only, how many summaries its scope holds back.
 
 ## Left to the builder
 
 - The exact field names in `report.ts`, as the reporter ships them.
 - How `importOnce` and the collector batch the page calls, within the limits above.
 - The `## Code conventions` lines this design settles: where pages are stored and fetched (`summary_pages` a stored fact; pages only through the page command and `/api/collect/pages`), who sees a page (`summaryShown`, the link only with no scope), the page route's headers, and that a summary page is drawn only inside a sandboxed frame.
+
+## Settled in the owner's grilling (2026-12-23)
+
+- No staleness mark: a summary shows only when it was written.
+- Under a scope, a page that holds the owner's home folder is held back.
+- A change summary is held back when any unit of the change ran in a hidden project, whatever its text says: the text test catches names, the root rule catches content.
+- Links in a page open in a new tab; scripts stay off.
+- A page nothing names any more is deleted at import.
+- A change with no spec and one run shows that run's summary.
+- A held-back summary reads as no summary: no "Not shared" anywhere.
+
+Still Claude's calls: the home folder read from the stored roots; `/api/collect` unchanged with a separate route for the missing hashes; the 4 MB limit and the batch sizes; the Runs view's Summary fact, which has no capture.
