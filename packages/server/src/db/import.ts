@@ -133,6 +133,7 @@ export function importReport(
         categories: report.categories ?? null,
         accounts: report.accounts ?? null,
         skillsCheck: report.skills_check ?? null,
+        changeSummaries: report.change_summaries ?? null,
       })
       .run();
     if (first) setSeenAt(tx, at);

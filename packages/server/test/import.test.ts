@@ -274,6 +274,7 @@ describe('importReport', () => {
       categories: null,
       accounts: null,
       skillsCheck: null,
+      changeSummaries: null,
     });
     expect(lastImport(db)).toEqual({ at: FIRST, ok: true, error: null });
   });
@@ -298,6 +299,18 @@ describe('importReport', () => {
     expect(lastGoodImport(db)!.skillsCheck?.last).toBe('2026-11-10T09:20:00Z');
     importFixture(db, 'report-full', LATER);
     expect(lastGoodImport(db)!.skillsCheck).toBeNull();
+  });
+
+  test("an import stores the export's change_summaries, and an export without them stores null", () => {
+    const { db } = freshDb();
+    const spec = { project: '/invented/lantern', path: 'docs/specs/notes-design.md' };
+    const summaries = [{ spec, hash: 'c'.repeat(64), link: 'summaries/notes.html', bytes: 4096 }];
+    importFixture(db, 'report-full', FIRST, null, (raw) => {
+      raw.change_summaries = summaries;
+    });
+    expect(lastGoodImport(db)!.changeSummaries).toEqual(summaries);
+    importFixture(db, 'report-full', LATER);
+    expect(lastGoodImport(db)!.changeSummaries).toBeNull();
   });
 
   test("stores the export's accounts and storedAccounts reads the last good import's", () => {
@@ -339,6 +352,7 @@ describe('importReport', () => {
       categories: null,
       accounts: null,
       skillsCheck: null,
+      changeSummaries: null,
     });
   });
 

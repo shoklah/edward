@@ -52,6 +52,12 @@ describe('mergeKnown', () => {
     expect(mergeKnown(prev, {})).toEqual(prev);
   });
 
+  test("a run's summary reference replaces whole, and a null one keeps the stored", () => {
+    const merged = mergeKnown({ summary: { hash: 'a', link: 'old', bytes: 1 } }, { summary: { hash: 'b' } });
+    expect((merged as Record<string, unknown>).summary).toEqual({ hash: 'b' });
+    expect(mergeKnown(merged, { summary: null })).toEqual({ summary: { hash: 'b' } });
+  });
+
   test('a count map below a unit merges as any object', () => {
     expect(mergeKnown({ record: { refusals: { a: 1 } } }, { record: { refusals: { b: 2 } } })).toEqual({
       record: { refusals: { a: 1, b: 2 } },

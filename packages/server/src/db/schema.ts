@@ -1,5 +1,5 @@
 import { index, integer, primaryKey, sqliteTable, text } from 'drizzle-orm/sqlite-core';
-import { RELEVANCE, type CategoryList, type ReportAccount, type SkillsCheck } from '@cwd/shared';
+import { RELEVANCE, type CategoryList, type ChangeSummary, type ReportAccount, type SkillsCheck } from '@cwd/shared';
 
 // unitVersions holds every raw JSON a run or session had, in order; units' merged, readable and firstSeenAt, and
 // the warnings table, are derived from it and can be rebuilt (rebuildDerived). missingSince is not derived: it
@@ -62,6 +62,17 @@ export const imports = sqliteTable('imports', {
   accounts: text('accounts', { mode: 'json' }).$type<ReportAccount[] | null>(),
   // The export's last skills check as the loader read it, null when it had none.
   skillsCheck: text('skills_check', { mode: 'json' }).$type<SkillsCheck | null>(),
+  // The export's change summary references as the loader read them, null when it had none.
+  changeSummaries: text('change_summaries', { mode: 'json' }).$type<ChangeSummary[] | null>(),
+});
+
+// The summary pages the reporter wrote, by the content hash they were asked by.
+export const summaryPages = sqliteTable('summary_pages', {
+  hash: text('hash').primaryKey(),
+  html: text('html').notNull(),
+  text: text('text').notNull(),
+  bytes: integer('bytes').notNull(),
+  storedAt: time('stored_at'),
 });
 
 export const state = sqliteTable('state', {

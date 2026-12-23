@@ -3,6 +3,7 @@ import {
   RunEntrySchema,
   SessionEntrySchema,
   type CategoryList,
+  type ChangeSummary,
   type ReportAccount,
   type RunEntry,
   type SessionEntry,
@@ -148,6 +149,7 @@ export function lastGoodImport(db: Db): {
   categories: CategoryList | null;
   accounts: ReportAccount[] | null;
   skillsCheck: SkillsCheck | null;
+  changeSummaries: ChangeSummary[] | null;
 } | null {
   const row = db.select().from(imports).where(eq(imports.ok, true)).orderBy(desc(imports.id)).limit(1).get();
   return row
@@ -157,6 +159,7 @@ export function lastGoodImport(db: Db): {
         categories: row.categories ?? null,
         accounts: row.accounts ?? null,
         skillsCheck: row.skillsCheck ?? null,
+        changeSummaries: row.changeSummaries ?? null,
       }
     : null;
 }

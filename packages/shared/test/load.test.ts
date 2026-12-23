@@ -305,6 +305,47 @@ describe('loadReport', () => {
     if (!loaded.ok) throw new Error('a check with no skills does not load');
     expect(loaded.report.skills_check!.skills).toBeNull();
   });
+
+  const A = 'a'.repeat(64);
+  const B = 'b'.repeat(64);
+
+  test("a run's summary reference loads with it", () => {
+    const raw = fixture('report-full');
+    const summary = { link: 'summaries/run.html', hash: A, bytes: 2048, written_at: '2026-11-10T12:00:00Z' };
+    raw.runs[0].summary = { ...summary, account: 'a1' };
+    const result = loadReport(raw);
+    if (!result.ok) throw new Error('a run with a summary does not load');
+    expect(result.report.runs[0].summary).toEqual(summary);
+  });
+
+  test.each([{ link: 'x' }, { hash: 5 }, { hash: '--cache' }, 3])(
+    'a malformed run summary %j loads as null, the report still ok',
+    (summary) => {
+      const raw = fixture('report-full');
+      raw.runs[0].summary = summary;
+      const result = loadReport(raw);
+      if (!result.ok) throw new Error('a malformed summary fails the import');
+      expect(result.report.runs[0].summary).toBeNull();
+    },
+  );
+
+  test("change_summaries keeps only the entries that parse", () => {
+    const raw = fixture('report-full');
+    const spec = { project: '/invented/lantern', path: 'docs/specs/notes-design.md' };
+    raw.change_summaries = [{ spec, hash: A }, { hash: B }, { spec, hash: 'short' }, 7];
+    const result = loadReport(raw);
+    if (!result.ok) throw new Error('change_summaries fails the import');
+    expect(result.report.change_summaries).toEqual([{ spec, hash: A }]);
+  });
+
+  test('a report without summaries loads', () => {
+    const raw = fixture('report-full');
+    expect(raw).not.toHaveProperty('change_summaries');
+    const result = loadReport(raw);
+    if (!result.ok) throw new Error('the full fixture does not load');
+    expect(result.report.change_summaries).toBeUndefined();
+    expect(result.report.runs[0].summary).toBeUndefined();
+  });
 });
 
 describe('reporterTotals', () => {
