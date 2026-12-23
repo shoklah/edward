@@ -11,9 +11,38 @@ export const SUMMARY_MAX_BYTES = 4 * 1024 * 1024;
 /** What the views read of the summaries: `text` reads one page's text when called, '' for a hash not stored. */
 export type SummaryStore = { changes: ChangeSummary[]; stored: Set<string>; text: (hash: string) => string };
 
-/** A page's HTML without its real `data:` URIs (after a quote, `=` or `(`), whose encoded bytes name nothing. */
+const DATA_URI = String.raw`data:[\w.+-]+\/[\w.+-]+[;,][^"'\s)>]*`;
+// A comment (matched so that what it holds opens nothing), a `<style>` block or a tag.
+const MARKUP = /<!--[\s\S]*?-->|<style(?:\s[^>]*)?>[\s\S]*?<\/style\s*>|<[a-z][^>]*>/gi;
+// An attribute's name, then its `=` and value when it has one; a quote the tag doesn't close runs to its end.
+const ATTRIBUTE = /([^\s=/>]+)(?:(\s*=\s*)("[^"]*"?|'[^']*'?|[^\s>"'][^\s>]*))?/g;
+const AT_START = new RegExp(`^(["']?\\s*)${DATA_URI}`, 'i');
+// `url(` with a data: URI, or a whole CSS string, so that a `url(` written inside one is kept.
+const IN_CSS = new RegExp(`(url\\(\\s*(["']?)\\s*)${DATA_URI}(\\s*\\2\\s*\\))|"[^"]*"|'[^']*'`, 'gi');
+
+/**
+ * A page's HTML without the `data:` URIs its markup loads, whose encoded bytes name nothing: a `src` or `href` value,
+ * or a `url(` in a `style` attribute or a `<style>` block. Any other `data:` stays, since a reader can see it, and so
+ * does one in doubt: this text decides who may read the page.
+ */
 export function pageText(html: string): string {
-  return html.replace(/(?<=["'=(]\s*)data:[\w.+-]+\/[\w.+-]+[;,][^"'\s)>]*/gi, '');
+  return html.replace(MARKUP, (markup) => {
+    if (markup.startsWith('<!--')) return markup;
+    if (/^<style[\s>]/i.test(markup)) return cssText(markup);
+    return markup.replace(ATTRIBUTE, (attribute, name: string, equals: string, value?: string) => {
+      if (!value) return attribute;
+      if (/^(?:src|(?:xlink:)?href)$/i.test(name)) return name + equals + value.replace(AT_START, '$1');
+      // The value's own opening quote is no CSS string's.
+      if (/^style$/i.test(name)) return name + equals + value[0] + cssText(value.slice(1));
+      return attribute;
+    });
+  });
+}
+
+function cssText(css: string): string {
+  return css.replace(IN_CSS, (match, open?: string, _quote?: string, close?: string) =>
+    open === undefined ? match : `${open}${close}`,
+  );
 }
 
 /** Every stored run's summary reference, then the last good import's changes'. A run's merged JSON is raw, so a hash

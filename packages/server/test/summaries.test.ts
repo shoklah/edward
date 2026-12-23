@@ -113,13 +113,36 @@ describe('summaryStore', () => {
 });
 
 describe('pageText', () => {
-  test('drops a real data: URI and keeps the text around it', () => {
-    expect(pageText('<img src="data:image/png;base64,AAA/lantern/BBB"> lantern')).toBe('<img src=""> lantern');
-    expect(pageText('a { background: url(data:image/svg+xml,AAA) }')).toBe('a { background: url() }');
+  test.each([
+    ['<img src="data:image/png;base64,AAA/lantern/BBB"> lantern', '<img src=""> lantern'],
+    ["<img alt='x' src='data:image/png;base64,AAA'>", "<img alt='x' src=''>"],
+    ['<img src=data:image/png;base64,AAA/BBB>', '<img src=>'],
+    ['<img src = " data:image/png;base64,AAA">', '<img src = " ">'],
+    ['<IMG SRC="DATA:image/png;base64,AAA">', '<IMG SRC="">'],
+    ['<image xlink:href="data:image/png;base64,AAA"/>', '<image xlink:href=""/>'],
+    ['<a href="data:text/csv,AAA">notes</a>', '<a href="">notes</a>'],
+    ['<p style="background: url(data:image/png;base64,AAA)">x</p>', '<p style="background: url()">x</p>'],
+    [
+      `<style>a{src:url("data:font/woff2;base64,AAA")} b{background:url( 'data:image/png;base64,BBB' )}</style>`,
+      `<style>a{src:url("")} b{background:url( '' )}</style>`,
+    ],
+  ])('drops the data: URI markup loads from %s', (html, text) => {
+    expect(pageText(html)).toBe(text);
   });
 
-  test('keeps data: in prose', () => {
-    const html = '<td>data:lantern-notes</td> metadata:x';
+  test.each([
+    '<td>data:lantern-notes</td> metadata:x',
+    '<p>The importer reads one feed (data:text/csv;lantern-notes).</p>',
+    '<p>It sends "data:text/csv,lantern-notes" first</p>',
+    '<p>Set src="data:text/csv,lantern-notes" or url(data:text/csv,lantern-notes)</p>',
+    '<img alt="data:text/csv,lantern-notes">',
+    '<img alt="src=data:text/csv,lantern-notes" title="url(data:text/csv,lantern-notes)">',
+    '<img alt="a src=data:text/csv,lantern-notes > b">',
+    '<style>p::before{content:"data:text/csv,lantern-notes"}</style>',
+    '<style>p::before{content:"url(data:text/csv,lantern-notes)"}</style>',
+    '<p>a < b (data:text/csv,lantern-notes) > c</p>',
+    '<!-- <style> --><p>url(data:text/csv,lantern-notes)</p><style></style>',
+  ])('keeps %s as it is', (html) => {
     expect(pageText(html)).toBe(html);
   });
 });
