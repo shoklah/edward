@@ -191,17 +191,32 @@ export function readable(text: string, tag?: string): string {
     .replace(/\s+/g, ' ');
 }
 
+// A text with its links read: each `+` a space, then each run of percent escapes decoded, one that isn't UTF-8 kept.
+function unescaped(text: string): string {
+  return text
+    .replaceAll('+', ' ')
+    .replace(/(?:%[0-9a-f]{2})+/gi, (run) => {
+      try {
+        return decodeURIComponent(run);
+      } catch {
+        return run;
+      }
+    })
+    .replace(/\s+/g, ' ');
+}
+
 /**
  * Whether a scope may read a summary's page, from its text (pageText): with no scope always, else only when it holds no
  * hidden project, goal or account name as a whole word (leaks, a shown folder name excepted), no home folder and no
  * session ID, in any case. The text is tested as a reader sees it (readable), its tags kept for the attributes a reader
- * sees, then each joining the words around it, then parting them; and as written, for a name holding two spaces. Hidden
- * branches are not tested, so a page may say "merged into main".
+ * sees, with and without its links read (unescaped), then each joining the words around it, then parting them; and as
+ * written, for a name holding two spaces. Hidden branches are not tested, so a page may say "merged into main".
  */
 export function summaryShown(scope: Scope | null, text: string): boolean {
   if (!scope) return true;
   const names = [...scope.hidden, ...scope.goals, ...scope.accounts];
-  return [text, readable(text), readable(text, ''), readable(text, ' ')].every(
+  const tagged = readable(text);
+  return [text, tagged, unescaped(tagged), readable(text, ''), readable(text, ' ')].every(
     (form) =>
       leaks(form, names, scope.kept, true).length === 0 &&
       leaks(form, scope.homes, []).length === 0 &&

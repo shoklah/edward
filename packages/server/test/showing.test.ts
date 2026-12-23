@@ -466,6 +466,9 @@ test.each([
   '<p>x < y, offline and sync</p>',
   pageText('<img src="data:image/png;base64,lantern-notes">ok'),
   '<p class="lead" title="Notes &amp; more">Q&amp;A,&nbsp;offline</p><img alt="The team&#39;s\n sync">',
+  '<a href="https://x.test/a%2Fb?q=Notes%20and+offline%2Fqueue">100%</a>',
+  // Not UTF-8, so left as written.
+  '100%ff done',
 ])('a summary page holding %j is shown', (text) => {
   expect(summaryShown(PAGE_SCOPE, text)).toBe(true);
 });
@@ -490,6 +493,11 @@ test.each([
   // An attribute a reader sees (a tooltip, an image's text), its entities decoded too.
   '<svg aria-label="Offline&nbsp;sync">',
   '<p title="Offline\n sync">',
+  // A link's percent escapes, and its `+` for a space.
+  '<a href="claude-cli://open?cwd=%2FUsers%2Fexample%2FWork%2Fx">Resume here</a>',
+  '<a href="https://x.test/?p=a%2Flantern-notes">',
+  '<a href="https://github.com/o/r/issues?q=Offline%20sync">',
+  '<a href="https://x.test/?q=Offline+sync">',
 ])('a summary page holding %j is held back', (text) => {
   expect(summaryShown(PAGE_SCOPE, text)).toBe(false);
 });
@@ -501,6 +509,12 @@ test.each(['Rowan&#39;s team', 'R&amp;D', '<img alt="R&amp;D">'])('a summary pag
 
 test('a hidden name holding two spaces is found as written', () => {
   expect(summaryShown({ ...PAGE_SCOPE, goals: ['Big  launch'] }, '<p>Big  launch</p>')).toBe(false);
+});
+
+test('a hidden name holding a `+` is found in an attribute as in a link', () => {
+  const scope = { ...PAGE_SCOPE, goals: ['C++ port'] };
+  expect(summaryShown(scope, '<img alt="C++&nbsp;port">')).toBe(false);
+  expect(summaryShown(scope, '<a href="https://x.test/?q=C%2B%2B+port">')).toBe(false);
 });
 
 test('every summary page is shown with no scope', () => {
@@ -524,9 +538,9 @@ test.each([
 });
 
 // A tag pattern that needs its `>` is quadratic on the first three, and would take minutes.
-test.each(['<', '<a ', '<!--', '&#', '&#x1', ' '])('readable takes linear time on %j repeated', (opener) => {
+test.each(['<', '<a ', '<!--', '&#', '&#x1', ' ', '%2F', '%ff '])('summaryShown takes linear time on %j repeated', (opener) => {
   const text = opener.repeat((1024 * 1024) / opener.length);
   const start = performance.now();
-  readable(text, '');
+  summaryShown(PAGE_SCOPE, text);
   expect(performance.now() - start).toBeLessThan(2000);
 });
