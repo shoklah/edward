@@ -8,6 +8,7 @@ import { attach, pageCopy, wash } from '../motion/wash.ts';
 import { mockApi } from '../test/mock-api.ts';
 import { Import } from '../test/motion.ts';
 import { changeSummary, runSummary } from '../test/summaries.ts';
+import { pairs } from '../test/table.ts';
 import { SummaryPage } from './SummaryPage.tsx';
 
 const CHANGE_KEY = changeSummary.summary.key;
@@ -23,9 +24,6 @@ const CHANGE = `/api/summaries/change/${CHANGE_KEY}`;
 const RUN = `/api/summaries/run/${RUN_KEY}`;
 const run = { of: 'run', unitKey: RUN_KEY } as const;
 
-/** The header's facts, each term with its value's text. */
-const facts = (root: HTMLElement) =>
-  [...root.querySelectorAll('dl dt')].map((dt) => [dt.textContent, dt.nextElementSibling!.textContent]);
 const written = (iso: string) => formatDayTime(parseTime(iso));
 
 /** In the frame's place, `line` in a panel, under the kept header. */
@@ -33,7 +31,7 @@ async function expectState(root: HTMLElement, line: string | RegExp): Promise<HT
   const state = await within(root).findByText(line);
   await expect(state).toHaveClass('glass');
   await expect(within(root).getByRole('heading', { name: 'Summary', level: 1 })).toBeVisible();
-  await expect(facts(root)[0][0]).toBe('Summary of');
+  await expect(pairs(root)[0][0]).toBe('Summary of');
   await expect(root.querySelector('iframe')).toBeNull();
   return state;
 }
@@ -50,7 +48,7 @@ export const Full: Story = {
     await expect(frame).toHaveAttribute('sandbox', 'allow-popups allow-popups-to-escape-sandbox');
     await expect(canvas.getByRole('heading', { name: 'Summary', level: 1 })).toBeVisible();
     await expect(canvas.getByRole('link', { name: changeSummary.title })).toHaveAttribute('href', `/work/changes/${CHANGE_KEY}`);
-    await expect(facts(canvasElement)).toEqual([
+    await expect(pairs(canvasElement)).toEqual([
       ['Summary of', 'This change, every run'],
       ['Written', written(changeSummary.summary.writtenAt)],
       ['Artifact', 'Open in Claude'],
@@ -86,7 +84,7 @@ export const Run: Story = {
     const frame = await canvas.findByTitle(`Summary of ${runSummary.title}`);
     await expect(frame).toHaveAttribute('src', `/api/summaries/run/${RUN_KEY}/page`);
     await expect(canvas.getByRole('link', { name: runSummary.title })).toHaveAttribute('href', `/runs/${RUN_KEY}`);
-    await expect(facts(canvasElement)[0]).toEqual(['Summary of', 'This run']);
+    await expect(pairs(canvasElement)[0]).toEqual(['Summary of', 'This run']);
   },
 };
 
@@ -99,7 +97,7 @@ export const Unnamed: Story = {
   play: async ({ canvas, canvasElement }) => {
     await expect(await canvas.findByTitle('Summary of no branch')).toBeVisible();
     await expect(canvas.getByRole('link', { name: 'no branch' })).toHaveAttribute('href', `/runs/${RUN_KEY}`);
-    await expect(facts(canvasElement).map(([term]) => term)).toEqual(['Summary of', 'Artifact']);
+    await expect(pairs(canvasElement).map(([term]) => term)).toEqual(['Summary of', 'Artifact']);
   },
 };
 
@@ -110,7 +108,7 @@ export const Viewer: Story = {
   },
   play: async ({ canvas, canvasElement }) => {
     await expect(await canvas.findByTitle(`Summary of ${changeSummary.title}`)).toBeVisible();
-    await expect(facts(canvasElement).map(([term]) => term)).toEqual(['Summary of', 'Written']);
+    await expect(pairs(canvasElement).map(([term]) => term)).toEqual(['Summary of', 'Written']);
   },
 };
 
@@ -121,7 +119,7 @@ export const NotArrived: Story = {
   play: async ({ canvas, canvasElement }) => {
     await expectState(canvasElement, "The summary hasn't arrived yet. It comes with the next import.");
     await expect(canvas.getByRole('link', { name: changeSummary.title })).toBeVisible();
-    await expect(facts(canvasElement).map(([term]) => term)).toEqual(['Summary of', 'Written', 'Artifact']);
+    await expect(pairs(canvasElement).map(([term]) => term)).toEqual(['Summary of', 'Written', 'Artifact']);
   },
 };
 
@@ -132,7 +130,7 @@ export const None: Story = {
   play: async ({ canvas, canvasElement }) => {
     await expectState(canvasElement, 'This change has no summary.');
     await expect(canvas.getByRole('link', { name: changeSummary.title })).toBeVisible();
-    await expect(facts(canvasElement)).toHaveLength(1);
+    await expect(pairs(canvasElement)).toHaveLength(1);
   },
 };
 
@@ -220,7 +218,7 @@ export const Rewritten: Story = {
     live['/api/status'] = { ...status, lastGoodImportAt: '2026-11-12T11:00:00.000Z' };
     live[CHANGE] = { ...changeSummary, summary: { ...changeSummary.summary, writtenAt } };
     await userEvent.click(canvas.getByRole('button', { name: 'Import' }));
-    await waitFor(() => expect(facts(canvasElement)[1]).toEqual(['Written', written(writtenAt)]));
+    await waitFor(() => expect(pairs(canvasElement)[1]).toEqual(['Written', written(writtenAt)]));
     await expect(before.isConnected).toBe(false);
     await expect(canvas.getByTitle(title)).toHaveAttribute('src', `/api/summaries/change/${CHANGE_KEY}/page`);
   },

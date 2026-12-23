@@ -4,7 +4,7 @@
 import { gzipSync } from 'node:zlib';
 import { SUMMARY_HASH } from '@cwd/shared';
 import type { Config } from './config.ts';
-import { SUMMARY_MAX_BYTES } from './db/summaries.ts';
+import { pageIn } from './db/summaries.ts';
 import { createQueue } from './queue.ts';
 import { PAGES_PER_CALL, pagesCommand, reporterCommand, runReporter } from './reporter.ts';
 import { startTriggers } from './triggers.ts';
@@ -75,10 +75,9 @@ async function sendPages(
         console.error(`collect: pages failed (${result.summary})`);
         continue;
       }
-      const pages = (result.json as { pages?: Record<string, unknown> | null } | null)?.pages;
       for (const hash of asked) {
-        const html = pages?.[hash];
-        if (typeof html !== 'string' || Buffer.byteLength(html) > SUMMARY_MAX_BYTES) continue;
+        const html = pageIn(result.json, hash);
+        if (html === null) continue;
         await send(fetch, 'pages', new URL('/api/collect/pages', server), {
           method: 'POST',
           headers: { ...auth, 'Content-Type': 'application/json', 'Content-Encoding': 'gzip' },

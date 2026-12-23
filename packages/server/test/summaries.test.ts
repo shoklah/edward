@@ -1,11 +1,10 @@
-import { createHash } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import { loadReport } from '@cwd/shared';
 import { fixture } from '../../shared/test/fixture.ts';
-import { importReport } from '../src/db/import.ts';
+import { importReport, rebuildDerived } from '../src/db/import.ts';
 import { openDb, type Db } from '../src/db/open.ts';
 import {
   missingHashes,
@@ -16,11 +15,12 @@ import {
   summaryRefs,
   summaryStore,
 } from '../src/db/summaries.ts';
+import { summaryPages } from '../src/db/schema.ts';
+import { sha256 } from '../src/keys.ts';
 
 const AT = new Date('2026-11-10T18:00:00Z');
 const LATER = new Date('2026-11-12T10:00:00Z');
 
-const sha256 = (text: string) => createHash('sha256').update(text).digest('hex');
 const HTML1 = '<p>Lantern notes, été</p><img src="data:image/png;base64,AAA">';
 const HTML2 = '<p>The lantern change</p>';
 const H1 = sha256(HTML1);
@@ -73,25 +73,27 @@ describe('the summary references', () => {
 describe('savePages', () => {
   test('stores only a missing page whose content is its hash', () => {
     const pages = { [H1]: HTML1, [H2]: 'tampered', other: HTML1, [H3]: 5 };
-    expect(savePages(db, { pages }, AT)).toBe(1);
+    savePages(db, { pages }, AT);
     expect(missingHashes(db)).toEqual([H2]);
     expect(summaryPage(db, H1)).toBe(HTML1);
     expect(summaryPage(db, H2)).toBeNull();
-    expect(savePages(db, { pages }, LATER)).toBe(0);
+    savePages(db, { pages }, LATER);
+    expect(summaryStore(db).stored).toEqual(new Set([H1]));
   });
 
   test('stores a page of the size limit in UTF-8 bytes, and none over it', () => {
     const most = 'é'.repeat(SUMMARY_MAX_BYTES / 2);
     const over = `${most}x`;
     importSummaries(LATER, [{ hash: sha256(most) }, { hash: sha256(over) }]);
-    expect(savePages(db, { pages: { [sha256(most)]: most, [sha256(over)]: over } }, LATER)).toBe(1);
+    savePages(db, { pages: { [sha256(most)]: most, [sha256(over)]: over } }, LATER);
     expect(missingHashes(db)).toEqual([sha256(over)]);
   });
 
   test.each([['nonsense'], [{ pages: [] }], [{ pages: 5 }], [{ pages: null }], [null], [undefined]])(
     'stores nothing of %j',
     (pages) => {
-      expect(savePages(db, pages, AT)).toBe(0);
+      savePages(db, pages, AT);
+      expect(missingHashes(db)).toEqual([H1, H2]);
     },
   );
 });
@@ -160,6 +162,14 @@ describe('pageText', () => {
     pageText(html);
     expect(performance.now() - start).toBeLessThan(2000);
   });
+});
+
+test("a rebuild recomputes the stored pages' text from their HTML", () => {
+  savePages(db, { pages: { [H1]: HTML1 } }, AT);
+  const text = summaryStore(db).text(H1);
+  db.update(summaryPages).set({ text: 'an older rule' }).run();
+  rebuildDerived(db);
+  expect(summaryStore(db).text(H1)).toBe(text);
 });
 
 test('an import drops the pages nothing names any more and keeps the others', () => {

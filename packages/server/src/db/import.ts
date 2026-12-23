@@ -5,7 +5,7 @@ import { mergeKnown } from './merge.ts';
 import type { Db, Tx } from './open.ts';
 import { clearCursor, setCursor, setSeenAt } from './read.ts';
 import { imports, units, unitVersions, warnings } from './schema.ts';
-import { prunePages } from './summaries.ts';
+import { prunePages, rebuildPageTexts } from './summaries.ts';
 
 type Kind = 'run' | 'session';
 // The fields of a unit's raw JSON its derived rows read; the loader has already checked their shape.
@@ -148,7 +148,8 @@ export function recordImportFailure(db: Db, error: string, at: Date): void {
   db.insert(imports).values({ at, ok: false, error }).run();
 }
 
-/** Rebuilds every derived value (merged, readable, firstSeenAt, the warnings) from the stored raw versions. */
+/** Rebuilds every derived value: merged, readable, firstSeenAt and the warnings from the stored raw versions, and the
+ * summary pages' text from their HTML. */
 export function rebuildDerived(db: Db): void {
   db.transaction((tx) => {
     tx.delete(warnings).run();
@@ -157,5 +158,6 @@ export function rebuildDerived(db: Db): void {
       const unit = `${v.kind} ${v.key}`;
       merged.set(unit, applyVersion(tx, v.kind, v.key, v.raw, v.receivedAt, merged.get(unit)));
     }
+    rebuildPageTexts(tx);
   });
 }

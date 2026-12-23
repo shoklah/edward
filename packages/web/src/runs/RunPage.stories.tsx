@@ -4,7 +4,7 @@ import { parseTime, type FindingRow, type StatusResponse } from '@cwd/shared';
 import { formatDayTime, LATER_FIXES_TERM, WARNING_INK } from '../lib/format.ts';
 import { mockApi } from '../test/mock-api.ts';
 import { finish, motionOn, played } from '../test/motion.ts';
-import { cells, expectNoJoined, fact } from '../test/table.ts';
+import { cells, expectNoJoined, fact, pairs } from '../test/table.ts';
 import { fullRun, oldRun, planRun, runAlone, runBeforeSteps, runFull, runHandedOff, runKits, runPlanPair, runPlanTwice, runSmall, runStopped, runTwoAccounts, smallRun } from '../test/runs.ts';
 import { RunPage } from './RunPage.tsx';
 
@@ -14,11 +14,6 @@ type Story = StoryObj<typeof meta>;
 
 const AT = '2026-11-12T10:00:00.000Z';
 const status: StatusResponse = { lastImportAt: AT, lastGoodImportAt: AT, error: null, importing: false };
-
-/** Each term of a definition list and its value, in order. */
-function pairs(list: Element): [string | null, string | null][] {
-  return [...list.querySelectorAll('dt')].map((dt) => [dt.textContent, dt.nextElementSibling!.textContent]);
-}
 
 /** The key goes into the API's path URL-encoded. */
 export const Loading: Story = {

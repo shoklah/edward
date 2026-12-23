@@ -215,13 +215,14 @@ function unescaped(text: string): string {
 export function summaryShown(scope: Scope | null, text: string): boolean {
   if (!scope) return true;
   const names = [...scope.hidden, ...scope.goals, ...scope.accounts];
+  const passes = (form: string) =>
+    leaks(form, names, scope.kept, true).length === 0 &&
+    leaks(form, scope.homes, []).length === 0 &&
+    !SESSION_ID.test(form);
+  // As written first, since the other forms cost more to make.
+  if (!passes(text)) return false;
   const tagged = readable(text);
-  return [text, tagged, unescaped(tagged), readable(text, ''), readable(text, ' ')].every(
-    (form) =>
-      leaks(form, names, scope.kept, true).length === 0 &&
-      leaks(form, scope.homes, []).length === 0 &&
-      !SESSION_ID.test(form),
-  );
+  return [tagged, unescaped(tagged), readable(text, ''), readable(text, ' ')].every(passes);
 }
 
 // Every key and string value of a parsed JSON value, but a byRole's keys among ROLES.

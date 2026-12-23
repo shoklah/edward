@@ -4,9 +4,8 @@ import { ChangeLink } from '../components/ChangeLink.tsx';
 import { DataList, type ListColumn, type ListFact } from '../components/DataList.tsx';
 import { Num, Unknown } from '../components/Num.tsx';
 import { Term } from '../components/Panel.tsx';
-import { SummaryLink } from '../components/SummaryLink.tsx';
 import { Time } from '../layout/StatusBanner.tsx';
-import { fableFacts, usageColumns } from '../runs/RunsTable.tsx';
+import { fableFacts, SUMMARY_FACT, usageColumns } from '../runs/RunsTable.tsx';
 import {
   STAGE_LABELS,
   otherCountLabel,
@@ -65,7 +64,7 @@ const columnsOf = (accounts: AccountsView): ListColumn<ChangeRow>[] => [
 const factsOf = (accounts: AccountsView): ListFact<ChangeRow>[] => [
   ...fableFacts(accounts, (c: ChangeRow) => c.estimates.byAccount),
   ['Not estimated', (c) => (c.estimates.notEstimated === 0 ? null : <Num value={c.estimates.notEstimated} />)],
-  ['Summary', (c) => (c.summary ? <SummaryLink summary={c.summary} /> : null)],
+  SUMMARY_FACT,
   ['Runs', (c) => <Num value={c.runs} />],
   ['Sessions', (c) => <Num value={c.sessions} />],
 ];

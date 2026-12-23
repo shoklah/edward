@@ -1,6 +1,6 @@
-import { createHash } from 'node:crypto';
-import { asc, eq, notInArray, sql } from 'drizzle-orm';
-import { SUMMARY_HASH, type ChangeSummary, type SummaryRef } from '@cwd/shared';
+import { and, asc, eq, ne, notInArray, sql } from 'drizzle-orm';
+import { SummaryRefSchema, type ChangeSummary, type SummaryRef } from '@cwd/shared';
+import { sha256 } from '../keys.ts';
 import type { Db, Tx } from './open.ts';
 import { lastGoodImport } from './read.ts';
 import { summaryPages, units } from './schema.ts';
@@ -49,22 +49,19 @@ function cssText(css: string): string {
   );
 }
 
-/** Every stored run's summary reference, then the last good import's changes'. A run's merged JSON is raw, so a hash
- * the loader would refuse is left out here. */
+/** Every stored run's summary reference, then the last good import's changes'. A run's merged JSON is raw, so a
+ * reference the loader would refuse is left out here. */
 export function summaryRefs(db: Db | Tx): SummaryRef[] {
   const runs = db
-    .select({
-      hash: sql<unknown>`json_extract(${units.merged}, '$.summary.hash')`,
-      bytes: sql<number | null>`json_extract(${units.merged}, '$.summary.bytes')`,
-    })
+    .select({ summary: sql<string | null>`${units.merged} -> '$.summary'` })
     .from(units)
     .where(eq(units.kind, 'run'))
     .orderBy(asc(units.key))
     .all()
-    .filter(
-      (ref): ref is { hash: string; bytes: number | null } =>
-        typeof ref.hash === 'string' && SUMMARY_HASH.test(ref.hash),
-    );
+    .flatMap(({ summary }) => {
+      const ref = SummaryRefSchema.safeParse(JSON.parse(summary ?? 'null'));
+      return ref.success ? [ref.data] : [];
+    });
   return [...runs, ...(lastGoodImport(db)?.changeSummaries ?? [])];
 }
 
@@ -75,20 +72,30 @@ export function missingHashes(db: Db): string[] {
   return [...new Set(missing.map((ref) => ref.hash))];
 }
 
-/** Stores the missing pages the page command's parsed output holds, each only under its true SHA-256 and within the
- * size limit, and returns how many; anything else in it, whatever its shape, is ignored. */
-export function savePages(db: Db, pages: unknown, at: Date): number {
-  const given = (pages as { pages?: Record<string, unknown> | null } | null | undefined)?.pages;
-  let saved = 0;
+/** A page of the page command's parsed output, whatever its shape; null when it holds none under the hash or one over
+ * the size limit. */
+export function pageIn(output: unknown, hash: string): string | null {
+  const html = (output as { pages?: Record<string, unknown> | null } | null | undefined)?.pages?.[hash];
+  return typeof html === 'string' && Buffer.byteLength(html) <= SUMMARY_MAX_BYTES ? html : null;
+}
+
+/** Stores the missing pages the page command's parsed output holds (pageIn), each only under its true SHA-256. */
+export function savePages(db: Db, output: unknown, at: Date): void {
   for (const hash of missingHashes(db)) {
-    const html = given?.[hash];
-    if (typeof html !== 'string') continue;
-    const bytes = Buffer.byteLength(html);
-    if (bytes > SUMMARY_MAX_BYTES || createHash('sha256').update(html).digest('hex') !== hash) continue;
-    db.insert(summaryPages).values({ hash, html, text: pageText(html), bytes, storedAt: at }).run();
-    saved += 1;
+    const html = pageIn(output, hash);
+    if (html === null || sha256(html) !== hash) continue;
+    db.insert(summaryPages)
+      .values({ hash, html, text: pageText(html), bytes: Buffer.byteLength(html), storedAt: at })
+      .run();
   }
-  return saved;
+}
+
+/** Recomputes the stored pages' text, so a change to pageText reaches the pages already stored. */
+export function rebuildPageTexts(tx: Tx): void {
+  for (const hash of storedHashes(tx)) {
+    const text = pageText(summaryPage(tx, hash)!);
+    tx.update(summaryPages).set({ text }).where(and(eq(summaryPages.hash, hash), ne(summaryPages.text, text))).run();
+  }
 }
 
 /** Deletes the pages no reference names any more. */
@@ -107,10 +114,10 @@ export function summaryStore(db: Db): SummaryStore {
 }
 
 /** A stored page's HTML, or null. */
-export function summaryPage(db: Db, hash: string): string | null {
+export function summaryPage(db: Db | Tx, hash: string): string | null {
   return db.select({ html: summaryPages.html }).from(summaryPages).where(eq(summaryPages.hash, hash)).get()?.html ?? null;
 }
 
-function storedHashes(db: Db): Set<string> {
+function storedHashes(db: Db | Tx): Set<string> {
   return new Set(db.select({ hash: summaryPages.hash }).from(summaryPages).all().map((row) => row.hash));
 }

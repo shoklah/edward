@@ -16,7 +16,7 @@ import { agentRows, maskModels, modelSums } from './models.ts';
 import { accountsView, rootOf, runView } from './runs.ts';
 import { maskOffers, maskText, type Scope } from './scope.ts';
 import { shownSession } from './sessions.ts';
-import { runSummary, summaryFacts } from './summaries.ts';
+import { runSummary } from './summaries.ts';
 import { levels, listedGoal, runChange } from './work.ts';
 import { maskPhase } from './spend.ts';
 
@@ -71,7 +71,7 @@ export function runPageView(input: {
     ),
     change: runChange(work, scope, run.key),
     goal: listedGoal(work, scope, run.key),
-    summary: summaryFacts(runSummary(run, input.store, scope)),
+    summary: runSummary(run, input.store, scope)?.facts ?? null,
     session: held && shownHeld ? { key: held.key, ...shownHeld } : null,
     handoffTo: sessionOf(handoffTo ? sessions.find((s) => s.key === handoffTo) : undefined),
     // A run with no branch has no branch to share; the others come in the order they finished, unknown times last.

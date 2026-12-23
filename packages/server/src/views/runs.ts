@@ -34,7 +34,7 @@ import type { StoredUnit, StoredWarning } from '../db/read.ts';
 import type { SummaryStore } from '../db/summaries.ts';
 import { projectKey } from '../keys.ts';
 import { maskText, showFacts, showSession, showWarning, type Scope } from './scope.ts';
-import { runSummary, summaryFacts } from './summaries.ts';
+import { runSummary } from './summaries.ts';
 import { goalOptions, inGoal, levels, listedGoal, runChange } from './work.ts';
 
 const WEEK = 7 * 24 * 60 * 60 * 1000;
@@ -297,7 +297,7 @@ export function runsList(
         ...row,
         change: runChange(work, scope, row.key),
         goal: listedGoal(work, scope, row.key),
-        summary: summaryFacts(runSummary(units.get(row.key)!, store, scope)),
+        summary: runSummary(units.get(row.key)!, store, scope)?.facts ?? null,
       })),
     projects: [...new Map(rows.filter((row) => row.project).map((row) => [row.projectKey, row.project]))]
       .map(([key, name]) => ({ key, name }))

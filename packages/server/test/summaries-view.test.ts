@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -10,7 +9,7 @@ import { importReport } from '../src/db/import.ts';
 import { openDb, type Db } from '../src/db/open.ts';
 import { listUnits, setShowing, storedAccounts } from '../src/db/read.ts';
 import { pageText, savePages } from '../src/db/summaries.ts';
-import { changeKey, projectKey } from '../src/keys.ts';
+import { changeKey, projectKey, sha256 } from '../src/keys.ts';
 import { storedBranches, storedSessionRoots } from '../src/views/runs.ts';
 import { forbiddenStrings, leaks, scopeOf } from '../src/views/scope.ts';
 import { goalHomes, levels } from '../src/views/work.ts';
@@ -42,7 +41,6 @@ const HEADERS = {
 let dir: string;
 let db: Db;
 
-const sha256 = (text: string) => createHash('sha256').update(text).digest('hex');
 const runOf = (raw: any, key: string) => raw.runs.find((run: any) => run.key === key);
 
 /** Imports report-work after `change`, with the given pages under their own hashes beside the fixture's. */

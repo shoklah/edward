@@ -69,8 +69,9 @@ export const imports = sqliteTable('imports', {
 // The summary pages the reporter wrote, by the content hash they were asked by.
 export const summaryPages = sqliteTable('summary_pages', {
   hash: text('hash').primaryKey(),
-  html: text('html').notNull(),
+  // Before html, since SQLite reads a row's columns in order and a scoped list reads only the text.
   text: text('text').notNull(),
+  html: text('html').notNull(),
   bytes: integer('bytes').notNull(),
   storedAt: time('stored_at').notNull(),
 });

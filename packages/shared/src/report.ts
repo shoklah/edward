@@ -431,10 +431,10 @@ export const ReportSchema = z.object({
   cursor: str,
   removed: z.object({ runs: strings, sessions: strings }).nullish(),
   // The changes' summary pages; an entry that doesn't parse is dropped, so it never fails an import.
-  change_summaries: z.preprocess(
-    (list) => (Array.isArray(list) ? list.filter((entry) => ChangeSummarySchema.safeParse(entry).success) : list),
-    z.array(ChangeSummarySchema).nullish(),
-  ),
+  change_summaries: z
+    .array(ChangeSummarySchema.nullable().catch(null))
+    .transform((list) => list.filter((entry) => entry !== null))
+    .nullish(),
 });
 
 export type Report = z.infer<typeof ReportSchema>;

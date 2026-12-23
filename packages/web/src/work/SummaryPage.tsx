@@ -47,7 +47,7 @@ export function SummaryPage({ of, unitKey }: { of: 'change' | 'run'; unitKey: st
     if (!summary.arrived) return <State>The summary hasn't arrived yet. It comes with the next import.</State>;
     return (
       // The panel holds the height, so motion's copy, which leaves the frame out, keeps its size.
-      <div className="glass h-[calc(100dvh-15rem)] min-h-112 overflow-hidden p-0">
+      <div className="glass h-[calc(100dvh-15rem)] min-h-112 overflow-hidden">
         {/* Keyed by when it was written, so a rewritten summary landing with an import loads afresh. */}
         <iframe
           key={summary.writtenAt}

@@ -1,11 +1,11 @@
 import { spawnSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { fixture, fixturePath } from '../../shared/test/fixture.ts';
+import { sha256 } from '../src/keys.ts';
 
 const SCRIPT = fileURLToPath(new URL('../src/check-real.ts', import.meta.url));
 
@@ -48,14 +48,13 @@ const pagesFrom = (file: string) => ({ pagesCommand: ['sh', '-c', 'cat "$0"', fi
 
 /** report-work with these pages as its lantern-notes runs' summaries, by run key, and the config that prints them. */
 function withPages(pages: Record<string, string>, change: (raw: any) => void = () => {}) {
-  const hashOf = (html: string) => createHash('sha256').update(html).digest('hex');
   const file = changed('report-work', (raw) => {
     for (const [key, html] of Object.entries(pages)) {
-      raw.runs.find((run: { key: string }) => run.key === key).summary = { hash: hashOf(html) };
+      raw.runs.find((run: { key: string }) => run.key === key).summary = { hash: sha256(html) };
     }
     change(raw);
   });
-  const byHash = Object.fromEntries(Object.values(pages).map((html) => [hashOf(html), html]));
+  const byHash = Object.fromEntries(Object.values(pages).map((html) => [sha256(html), html]));
   return { file, config: pagesFrom(changed('summary-pages', (raw) => (raw.pages = byHash))) };
 }
 

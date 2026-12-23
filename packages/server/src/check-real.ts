@@ -41,7 +41,7 @@ import { storedBranches, storedNames, storedSessionRoots } from './views/runs.ts
 import { forbiddenStrings, leaks } from './views/scope.ts';
 import { skillSums } from './views/skills.ts';
 import { cr6Of, ruleSums, stepSums, unitSums } from './views/steps.ts';
-import { summaryView } from './views/summaries.ts';
+import { changeSummary, runSummary } from './views/summaries.ts';
 import { runTime } from './views/weeks.ts';
 import { goalHomes, goalView, levels } from './views/work.ts';
 
@@ -391,7 +391,7 @@ else {
   const db = openDb(join(dir, 'dashboard.sqlite'));
   try {
     importReport(db, loaded.report, result.json as { runs: unknown[]; sessions: unknown[]; totals: unknown }, new Date());
-    const { failed: pagesFailed } = await fetchPages(db, config, () => new Date());
+    const pagesFailed = await fetchPages(db, config, () => new Date());
     const storedRuns = listUnits(db, 'run');
     const storedSessions = listUnits(db, 'session');
     const units = [...storedRuns, ...storedSessions];
@@ -439,11 +439,12 @@ else {
 
     // The summary references and how many of their pages, each once, are stored, missing or too large to ask for; a
     // failed page command prints a fixed line, since its error can name a hash or a path.
-    const referenced = new Set(summaryRefs(db).map((ref) => ref.hash));
+    const refs = summaryRefs(db);
+    const referenced = new Set(refs.map((ref) => ref.hash));
     const missing = missingHashes(db).length;
     const tooLarge = referenced.size - store.stored.size - missing;
     console.log(
-      `summaries: ${summaryRefs(db).length} references, ${store.stored.size} pages stored, ${missing} missing` +
+      `summaries: ${refs.length} references, ${store.stored.size} pages stored, ${missing} missing` +
         (tooLarge ? `, ${tooLarge} too large` : ''),
     );
     if (pagesFailed) console.log('summary pages: not fetched');
@@ -522,9 +523,15 @@ else {
     const bodies = [list, listed, kits, ...(await Promise.all(fetched.map(get))), ...facts];
     // The references of the listed units whose page is stored and whose summary showing mode answers as none; a change
     // of one run shows that run's (its `of`), counted there.
+    const changesByKey = new Map(work.changes.map((change) => [change.key, change]));
+    const runsByKey = new Map(storedRuns.map((run) => [run.key, run]));
     const heldBack = summaries.filter(({ of, key }, i) => {
-      const own = summaryView({ of, key, runs: storedRuns, sessions: storedSessions, store, scope: null })?.response;
-      return own?.summary?.of === of && own.summary.arrived && facts[i]!.summary === null;
+      const own = (
+        of === 'change'
+          ? changeSummary(changesByKey.get(key)!, store, null)
+          : runSummary(runsByKey.get(key)!, store, null)
+      )?.facts;
+      return own?.of === of && own.arrived && facts[i]!.summary === null;
     });
     console.log(`summaries held back: ${heldBack.length}`);
     // A leak's kinds of hidden string, never the string itself.

@@ -1,9 +1,14 @@
 import { createHash } from 'node:crypto';
 import { projectRoot, type RunEntry, type SessionEntry, type SpecRef } from '@cwd/shared';
 
+/** The text's SHA-256, in lower-case hex. */
+export function sha256(text: string): string {
+  return createHash('sha256').update(text).digest('hex');
+}
+
 /** The first 16 hex characters of the text's SHA-256: a key that holds no path, for URLs and API responses. */
 export function hash(text: string): string {
-  return createHash('sha256').update(text).digest('hex').slice(0, 16);
+  return sha256(text).slice(0, 16);
 }
 
 /**

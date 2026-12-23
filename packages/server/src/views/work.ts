@@ -32,7 +32,7 @@ import { changeKey, goalKey, projectKey } from '../keys.ts';
 import { accountsView, period, periodStoredUnits, rootOf, storedFacts } from './runs.ts';
 import { maskText, showFacts, showSession, type Scope } from './scope.ts';
 import { heldRuns, sessionFacts, sessionRow, shownSession } from './sessions.ts';
-import { changeSummary, summaryFacts } from './summaries.ts';
+import { changeSummary } from './summaries.ts';
 
 /**
  * A change: the runs and plan records sharing a spec (else a plan file under one root, else one run) and the sessions
@@ -239,7 +239,7 @@ function changeRow(change: Change, scope: Scope | null, names: Map<string, strin
     sessions: change.sessions.length,
     findings: change.findings,
     estimates: change.estimates,
-    summary: summaryFacts(changeSummary(change, store, scope)),
+    summary: changeSummary(change, store, scope)?.facts ?? null,
   };
 }
 

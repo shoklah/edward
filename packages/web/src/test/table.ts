@@ -34,6 +34,11 @@ export async function fact(
     .map((tr) => (visibleTerms(tr).includes(term) ? visibleFact(tr, term).textContent : null));
 }
 
+/** Each term of the definition lists in `root` and its value, in order. */
+export function pairs(root: Element): [string, string][] {
+  return [...root.querySelectorAll('dt')].map((dt) => [dt.textContent!, dt.nextElementSibling!.textContent!]);
+}
+
 /** The text of each cell (`td`) of a table row. */
 export function cells(row: HTMLElement): string[] {
   return within(row)

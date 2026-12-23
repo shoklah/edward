@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -10,7 +9,7 @@ import { importReport } from '../src/db/import.ts';
 import { openDb, type Db } from '../src/db/open.ts';
 import { getCursor, lastGoodImport, lastImport, listUnits } from '../src/db/read.ts';
 import { missingHashes, summaryPage, summaryStore } from '../src/db/summaries.ts';
-import { runKey } from '../src/keys.ts';
+import { runKey, sha256 } from '../src/keys.ts';
 import { fetchPages, importOnce, pagesCommand, runReporter } from '../src/reporter.ts';
 
 const AT = new Date('2026-11-10T18:00:00Z');
@@ -350,7 +349,7 @@ describe('pagesCommand', () => {
 
 describe('fetchPages', () => {
   const html = Array.from({ length: 45 }, (_, i) => `<p>Invented page ${i}</p>`);
-  const pages = Object.fromEntries(html.map((page) => [createHash('sha256').update(page).digest('hex'), page]));
+  const pages = Object.fromEntries(html.map((page) => [sha256(page), page]));
 
   /** A database whose last import names the 45 pages, and a page command that logs each call's hashes, fails its second
    * call and otherwise prints the asked pages. */
@@ -391,14 +390,14 @@ describe('fetchPages', () => {
   test('asks for 20 at a time and goes on after a failed call', async () => {
     const { db, config, calls } = setupPages();
     const hashes = missingHashes(db);
-    expect(await fetchPages(db, config, () => AT)).toEqual({ stored: 25, failed: 'reporter exited with 4: call two' });
+    expect(await fetchPages(db, config, () => AT)).toBe('reporter exited with 4: call two');
     expect(calls()).toEqual([hashes.slice(0, 20), hashes.slice(20, 40), hashes.slice(40)]);
     expect(missingHashes(db)).toEqual(hashes.slice(20, 40));
   });
 
   test('with nothing missing, runs no command', async () => {
     const { db, config } = setup([]);
-    expect(await fetchPages(db, config, () => AT)).toEqual({ stored: 0, failed: null });
+    expect(await fetchPages(db, config, () => AT)).toBeNull();
   });
 
   test("a store that throws is a failed call, named by the error's name only", async () => {
@@ -406,9 +405,9 @@ describe('fetchPages', () => {
     db.$client.exec(
       "CREATE TRIGGER fail_page BEFORE INSERT ON summary_pages BEGIN SELECT RAISE(ABORT, 'database is locked'); END",
     );
-    const { stored, failed } = await fetchPages(db, config, () => AT);
-    expect(stored).toBe(0);
-    expect(failed).toBe('pages not stored (SqliteError)');
+    const hashes = missingHashes(db);
+    expect(await fetchPages(db, config, () => AT)).toBe('pages not stored (SqliteError)');
     expect(calls()).toHaveLength(3);
+    expect(missingHashes(db)).toEqual(hashes);
   });
 });

@@ -28,6 +28,11 @@ export const CHANGE_FACT: ListFact<Partial<Pick<RunRow, 'change'>>> = [
 ];
 /** A unit's Change and Goal facts, the Runs and Sessions lists' alike, its goal's name left out without one. */
 export const CHANGE_FACTS: ListFact<Partial<Pick<RunRow, 'change' | 'goal'>>>[] = [CHANGE_FACT, ['Goal', (u) => u.goal?.name ?? null]];
+/** A run's or a change's summary, linking to its page, left out without one. */
+export const SUMMARY_FACT: ListFact<Partial<Pick<RunRow, 'summary'>>> = [
+  'Summary',
+  (u) => (u.summary ? <SummaryLink summary={u.summary} /> : null),
+];
 
 /** The Runs list's columns, one usage column per account of `accounts`. */
 const columnsOf = (accounts: AccountsView): ListColumn<ListedRun>[] => [
@@ -163,7 +168,7 @@ const CLOSED: ListFact<ListedRun> = ['Closed findings', (r) => known(closedFindi
 const factsOf = (accounts: AccountsView): ListFact<ListedRun>[] => [
   ...fableFacts(accounts, (r: ListedRun) => r.pcts),
   ...CHANGE_FACTS,
-  ['Summary', (r) => (r.summary ? <SummaryLink summary={r.summary} /> : null)],
+  SUMMARY_FACT,
   BRANCH,
   ...COUNTS,
   ['Waves', (r) => known(r.tasks === null ? null : r.waves)],

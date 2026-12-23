@@ -76,27 +76,22 @@ export function pagesCommand(config: Config, hashes: string[]): string[] {
 
 /**
  * Asks the page command for the summary pages the database lacks and stores them, going on after a failed call;
- * `failed` is the last failed call's error text, which quotes neither stdout nor a page.
+ * the last failed call's error text, which quotes neither stdout nor a page, or null.
  */
-export async function fetchPages(
-  db: Db,
-  config: Config,
-  now: () => Date,
-): Promise<{ stored: number; failed: string | null }> {
+export async function fetchPages(db: Db, config: Config, now: () => Date): Promise<string | null> {
   const hashes = missingHashes(db);
-  let stored = 0;
   let failed: string | null = null;
   for (let i = 0; i < hashes.length; i += PAGES_PER_CALL) {
     try {
       const command = pagesCommand(config, hashes.slice(i, i + PAGES_PER_CALL));
       const result = await runReporter(command, config.reporterTimeoutMs);
-      if (result.ok) stored += savePages(db, result.json, now());
+      if (result.ok) savePages(db, result.json, now());
       else failed = result.error;
     } catch (error) {
       failed = `pages not stored (${error instanceof Error ? error.name : 'unknown error'})`;
     }
   }
-  return { stored, failed };
+  return failed;
 }
 
 /**
@@ -117,7 +112,7 @@ export async function importOnce(db: Db, config: Config, now: () => Date): Promi
   } catch (error) {
     return recordImportFailure(db, `import failed: ${error instanceof Error ? error.message : String(error)}`, at);
   }
-  const { failed } = await fetchPages(db, config, now);
+  const failed = await fetchPages(db, config, now);
   if (failed) console.error(`summary pages: ${failed}`);
 }
 
