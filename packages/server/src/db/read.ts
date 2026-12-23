@@ -140,10 +140,10 @@ export function lastImport(db: Db): { at: Date; ok: boolean; error: string | nul
 }
 
 /**
- * The last successful import, with the export's totals as received and its category list, accounts and skills check,
- * each null when it had none.
+ * The last successful import, with the export's totals as received and its category list, accounts, skills check
+ * and change summaries, each null when it had none.
  */
-export function lastGoodImport(db: Db): {
+export function lastGoodImport(db: Db | Tx): {
   at: Date;
   totals: unknown;
   categories: CategoryList | null;
