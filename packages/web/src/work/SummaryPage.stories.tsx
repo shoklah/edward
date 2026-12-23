@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { expect, waitFor, within } from 'storybook/test';
 import { parseTime, type StatusResponse } from '@cwd/shared';
 import { formatDayTime } from '../lib/format.ts';
+import { attach, pageCopy, wash } from '../motion/wash.ts';
 import { mockApi } from '../test/mock-api.ts';
 import { Import } from '../test/motion.ts';
 import { changeSummary, runSummary } from '../test/summaries.ts';
@@ -58,6 +59,20 @@ export const Full: Story = {
     await expect(artifact).toHaveAttribute('href', changeSummary.summary.link);
     await expect(artifact).toHaveAttribute('target', '_blank');
     await expect(artifact).toHaveAttribute('rel', 'noopener noreferrer');
+  },
+};
+
+/** Leaving the page: its copy, which holds no frame, keeps the panel at its size, so it washes away whole. */
+export const Leaving: Story = {
+  beforeEach: () => {
+    mockApi({ '/api/status': status, [CHANGE]: changeSummary });
+  },
+  play: async ({ canvas, canvasElement }) => {
+    const panel = (await canvas.findByTitle(`Summary of ${changeSummary.title}`)).closest('.glass')!;
+    const layer = attach('page', [pageCopy(canvasElement)]);
+    await expect(layer.querySelector('iframe')).toBeNull();
+    await expect(layer.querySelector('.glass')!.getBoundingClientRect().height).toBe(panel.getBoundingClientRect().height);
+    wash.clear();
   },
 };
 

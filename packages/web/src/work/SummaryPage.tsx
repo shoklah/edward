@@ -46,14 +46,15 @@ export function SummaryPage({ of, unitKey }: { of: 'change' | 'run'; unitKey: st
     if (!summary) return <State>{`This ${of} has no summary.`}</State>;
     if (!summary.arrived) return <State>The summary hasn't arrived yet. It comes with the next import.</State>;
     return (
-      <div className="glass overflow-hidden p-0">
+      // The panel holds the height, so motion's copy, which leaves the frame out, keeps its size.
+      <div className="glass h-[calc(100dvh-15rem)] min-h-112 overflow-hidden p-0">
         {/* Keyed by when it was written, so a rewritten summary landing with an import loads afresh. */}
         <iframe
           key={summary.writtenAt}
           src={`${path}/page`}
           sandbox="allow-popups allow-popups-to-escape-sandbox"
           title={`Summary of ${name}`}
-          className="block h-[calc(100dvh-15rem)] min-h-112 w-full border-0"
+          className="block size-full border-0"
         />
       </div>
     );
