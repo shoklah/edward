@@ -4,6 +4,10 @@ import type { Config } from './config.ts';
 import type { Db } from './db/open.ts';
 import { importReport, recordImportFailure } from './db/import.ts';
 import { getCursor } from './db/read.ts';
+import { missingHashes, savePages } from './db/summaries.ts';
+
+/** The most pages one page command is asked for. */
+export const PAGES_PER_CALL = 20;
 
 // On failure, `summary` is a fixed message for the kind of failure (no command, no stderr); `error` adds the command or
 // stderr's last line, which may hold a path or session ID.
@@ -65,12 +69,38 @@ export function reporterCommand(config: Config, cursor: string | null): string[]
   return [...config.reporterCommand, '--changed-since', cursor ?? '0'];
 }
 
+/** The command that prints the pages of `hashes`: the config's own, else the reporter's with `--summary-pages`. */
+export function pagesCommand(config: Config, hashes: string[]): string[] {
+  return [...(config.pagesCommand ?? [...config.reporterCommand, '--summary-pages']), ...hashes];
+}
+
+/**
+ * Asks the page command for the summary pages the database lacks and stores them, going on after a failed call;
+ * the last failed call's error text, which quotes neither stdout nor a page, or null.
+ */
+export async function fetchPages(db: Db, config: Config, now: () => Date): Promise<string | null> {
+  const hashes = missingHashes(db);
+  let failed: string | null = null;
+  for (let i = 0; i < hashes.length; i += PAGES_PER_CALL) {
+    try {
+      const command = pagesCommand(config, hashes.slice(i, i + PAGES_PER_CALL));
+      const result = await runReporter(command, config.reporterTimeoutMs);
+      if (result.ok) savePages(db, result.json, now());
+      else failed = result.error;
+    } catch (error) {
+      failed = `pages not stored (${error instanceof Error ? error.name : 'unknown error'})`;
+    }
+  }
+  return failed;
+}
+
 /**
  * Runs the reporter once and imports its report, or records the failure with its error text, a throw included (an
  * empty command, a locked database). The import is timed before the reporter runs, so a transcript that changes
  * during the run is still newer than the import. The reporter gets `--changed-since` with the stored cursor, `0` when
  * none is stored; the export's cursor is stored only with a good import, so after a failure the next run asks again
- * from the same cursor and misses no change.
+ * from the same cursor and misses no change. A good import then fetches the summary pages it lacks, whose failure is
+ * only logged.
  */
 export async function importOnce(db: Db, config: Config, now: () => Date): Promise<void> {
   const at = now();
@@ -78,10 +108,12 @@ export async function importOnce(db: Db, config: Config, now: () => Date): Promi
     const sent = getCursor(db);
     const result = await runReporter(reporterCommand(config, sent), config.reporterTimeoutMs);
     if (!result.ok) return recordImportFailure(db, result.error, at);
-    importJson(db, result.json, sent, at);
+    if (!importJson(db, result.json, sent, at)) return;
   } catch (error) {
-    recordImportFailure(db, `import failed: ${error instanceof Error ? error.message : String(error)}`, at);
+    return recordImportFailure(db, `import failed: ${error instanceof Error ? error.message : String(error)}`, at);
   }
+  const failed = await fetchPages(db, config, now);
+  if (failed) console.error(`summary pages: ${failed}`);
 }
 
 /**

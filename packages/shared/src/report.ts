@@ -170,6 +170,18 @@ const DispatchSchema = z.object({
 
 const SpecRefSchema = z.object({ project: z.string(), path: z.string() });
 
+// A summary page's content hash, the lower-case hex SHA-256 of its UTF-8 bytes; anything else is no reference.
+export const SUMMARY_HASH = /^[0-9a-f]{64}$/;
+// A reference to a summary page the reporter wrote; the page itself comes from a separate reporter call, by its hash.
+export const SummaryRefSchema = z.object({
+  link: str,
+  hash: z.string().regex(SUMMARY_HASH),
+  bytes: num,
+  written_at: str,
+});
+// A change's summary, named by its spec.
+const ChangeSummarySchema = SummaryRefSchema.extend({ spec: SpecRefSchema });
+
 // A unit's or week's part of the weekly limits per account, by the account's key (null: no account known).
 const PctPartSchema = z.object({ account: z.string().nullable(), fable_pct: num, all_pct: num });
 const pctByAccount = z.array(PctPartSchema).nullish();
@@ -228,6 +240,8 @@ export const RunEntrySchema = z.object({
   goal: str,
   // The spec the run implements, by its project and path (#52).
   spec: SpecRefSchema.nullish(),
+  // The run's summary page, null when the reference is malformed, so it never fails an import.
+  summary: SummaryRefSchema.nullish().catch(null),
 });
 
 // A main transcript's rows outside every run window (CR6), with its whole transcript's facts (CR11): its first and
@@ -416,6 +430,11 @@ export const ReportSchema = z.object({
   // `cursor` and `removed` come only with `--changed-since` (CR6).
   cursor: str,
   removed: z.object({ runs: strings, sessions: strings }).nullish(),
+  // The changes' summary pages; an entry that doesn't parse is dropped, so it never fails an import.
+  change_summaries: z
+    .array(ChangeSummarySchema.nullable().catch(null))
+    .transform((list) => list.filter((entry) => entry !== null))
+    .nullish(),
 });
 
 export type Report = z.infer<typeof ReportSchema>;
@@ -427,6 +446,8 @@ export type SessionEntry = z.infer<typeof SessionEntrySchema>;
 export type Totals = z.infer<typeof TotalsSchema>;
 export type UsageWeek = z.infer<typeof UsageWeekSchema>;
 export type SpecRef = z.infer<typeof SpecRefSchema>;
+export type SummaryRef = z.infer<typeof SummaryRefSchema>;
+export type ChangeSummary = z.infer<typeof ChangeSummarySchema>;
 export type ReportAccount = z.infer<typeof AccountSchema>;
 export type PctPart = z.infer<typeof PctPartSchema>;
 export type Warning = z.infer<typeof WarningSchema>;

@@ -65,8 +65,8 @@ export const Full: Story = {
     await userEvent.hover(within(sync).getByText('+2'));
     await expect(await within(document.body).findByRole('tooltip')).toHaveTextContent('tidepool-api, 1 other project');
 
-    // A row opens to its Fable usage (left out when not known), the units not estimated (left out at 0), then its runs
-    // and sessions, zero included.
+    // A row opens to its Fable usage (left out when not known), the units not estimated (left out at 0), its summary
+    // (left out without one), then its runs and sessions, zero included.
     const toggle = canvas.getByRole('button', { name: `Details of ${designChange.title}` });
     await userEvent.click(toggle);
     const opened = openedRow(toggle);
@@ -75,8 +75,13 @@ export const Full: Story = {
     const markupToggle = canvas.getByRole('button', { name: `Details of ${HTML_TEXT}` });
     await userEvent.click(markupToggle);
     const markupOpened = openedRow(markupToggle);
-    await expect(visibleTerms(markupOpened)).toEqual(['Fable (%)', 'Runs', 'Sessions']);
-    await expect(visibleValues(markupOpened)).toEqual(['0.0', '1', '1']);
+    await expect(visibleTerms(markupOpened)).toEqual(['Fable (%)', 'Summary', 'Runs', 'Sessions']);
+    await expect(visibleValues(markupOpened)).toEqual(['0.0', 'Read the summary', '1', '1']);
+    // A change of one run has its run's summary, linked before its page arrives too.
+    await expect(within(markupOpened).getByRole('link', { name: 'Read the summary' })).toHaveAttribute(
+      'href',
+      `/runs/${markupChange.summary!.key}/summary`,
+    );
   },
 };
 
@@ -95,8 +100,12 @@ export const TwoAccounts: Story = {
 
     const toggle = canvas.getByRole('button', { name: `Details of ${syncChange.title}` });
     await userEvent.click(toggle);
-    await expect(visibleTerms(openedRow(toggle))).toEqual(['Fable, Kestrel (%)', 'Not estimated', 'Runs', 'Sessions']);
+    await expect(visibleTerms(openedRow(toggle))).toEqual(['Fable, Kestrel (%)', 'Not estimated', 'Summary', 'Runs', 'Sessions']);
     await expect(visibleValues(openedRow(toggle))[0]).toBe('2.1');
+    await expect(within(openedRow(toggle)).getByRole('link', { name: 'Read the summary' })).toHaveAttribute(
+      'href',
+      `/work/changes/${syncChange.key}/summary`,
+    );
   },
 };
 
@@ -142,6 +151,7 @@ export const Narrow: Story = {
       'All models (%)',
       'Fable (%)',
       'Not estimated',
+      'Summary',
       'Runs',
       'Sessions',
     ]);

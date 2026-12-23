@@ -1026,7 +1026,13 @@
       "sweeps": null,
       "headline": "Tidy the sync module's imports",
       "goal": "Offline sync",
-      "spec": null
+      "spec": null,
+      "summary": {
+        "link": "https://claude.ai/artifact/invented-tidy-imports-run",
+        "hash": "0000000000000000000000000000000000000000000000000000000000000000",
+        "bytes": 2000,
+        "written_at": "2026-11-03T10:50:00Z"
+      }
     },
     {
       "record": {
@@ -3623,6 +3629,12 @@
       "spec": {
         "project": "/Users/example/Work/tidepool-api",
         "path": "docs/superpowers/specs/2026-11-11-webhooks-design.md"
+      },
+      "summary": {
+        "link": "https://claude.ai/artifact/invented-webhooks-run",
+        "hash": "f5e5f2fe05295aca4f633e2b325c498e879353f6d1bd83a4897a0c741a5dff8a",
+        "bytes": 2920,
+        "written_at": "2026-11-12T08:20:00Z"
       }
     },
     {
@@ -4528,6 +4540,18 @@
         "inline": 0,
         "delegated": 0
       }
+    }
+  ],
+  "change_summaries": [
+    {
+      "spec": {
+        "project": "/Users/example/Work/tidepool-api",
+        "path": "docs/superpowers/specs/2026-11-11-webhooks-design.md"
+      },
+      "link": "https://claude.ai/artifact/invented-webhooks-change",
+      "hash": "47cbdc17a02772124f1f4be99c81d90714ccd40fbb71aa70e6ad5d9e1678552a",
+      "bytes": 3459,
+      "written_at": "2026-11-12T08:40:00Z"
     }
   ],
   "totals": {

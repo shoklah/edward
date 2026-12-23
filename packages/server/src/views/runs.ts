@@ -31,8 +31,10 @@ import {
 import { categoryLabels, type ActiveList } from '../categories.ts';
 import { findingKey, type StoredLabel } from '../db/labels.ts';
 import type { StoredUnit, StoredWarning } from '../db/read.ts';
+import type { SummaryStore } from '../db/summaries.ts';
 import { projectKey } from '../keys.ts';
 import { maskText, showFacts, showSession, showWarning, type Scope } from './scope.ts';
+import { runSummary } from './summaries.ts';
 import { goalOptions, inGoal, levels, listedGoal, runChange } from './work.ts';
 
 const WEEK = 7 * 24 * 60 * 60 * 1000;
@@ -255,10 +257,11 @@ export function periodUnits(
 
 /**
  * The runs in the query's period (period) that have a current run warning when it asks "has warnings" and whose
- * change's goal (levels' goalOf) is the goal filter's, newest first, each with its change (runChange) and goal
- * (listedGoal); every stored run's project, by name; and the Goal select's options over the runs finished in the
- * period's weeks (goalOptions). With a scope, only the shown projects' runs and projects, and `hidden` counts the
- * matching runs it left out.
+ * change's goal (levels' goalOf) is the goal filter's, newest first, each with its change (runChange), goal
+ * (listedGoal) and summary (runSummary, for the listed runs only, since with a scope it reads a page's text); every
+ * stored run's project, by name; and the Goal select's options over the runs finished in the period's weeks
+ * (goalOptions). With a scope, only the shown projects' runs and projects, and `hidden` counts the matching runs it
+ * left out.
  */
 export function runsList(
   runs: StoredUnit<RunEntry>[],
@@ -268,7 +271,9 @@ export function runsList(
   now: Date,
   scope: Scope | null,
   accounts: ReportAccount[],
+  store: SummaryStore,
 ): RunsResponse {
+  const units = new Map(runs.map((run) => [run.key, run]));
   const names = storedNames(runs);
   const work = levels(runs, sessions, accounts);
   const all = runs.map((run) => storedFacts(run, names));
@@ -288,7 +293,12 @@ export function runsList(
     ),
     runs: shown
       .sort((a, b) => finishTime(b) - finishTime(a))
-      .map((row) => ({ ...row, change: runChange(work, scope, row.key), goal: listedGoal(work, scope, row.key) })),
+      .map((row) => ({
+        ...row,
+        change: runChange(work, scope, row.key),
+        goal: listedGoal(work, scope, row.key),
+        summary: runSummary(units.get(row.key)!, store, scope)?.facts ?? null,
+      })),
     projects: [...new Map(rows.filter((row) => row.project).map((row) => [row.projectKey, row.project]))]
       .map(([key, name]) => ({ key, name }))
       .sort((a, b) => a.name.localeCompare(b.name)),

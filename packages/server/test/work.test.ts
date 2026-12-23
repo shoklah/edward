@@ -21,10 +21,11 @@ import { createApp } from '../src/app.ts';
 import { openDb } from '../src/db/open.ts';
 import { importReport } from '../src/db/import.ts';
 import { listUnits, setShowing, type StoredUnit } from '../src/db/read.ts';
+import { savePages, type SummaryStore } from '../src/db/summaries.ts';
 import { changeKey, goalKey, hash, projectKey } from '../src/keys.ts';
 import { storedBranches, storedSessionRoots } from '../src/views/runs.ts';
 import { forbiddenStrings, leaks, maskText, scopeOf } from '../src/views/scope.ts';
-import { goalHomes, levels, stepOf } from '../src/views/work.ts';
+import { goalHomes, levels, stepOf, workView } from '../src/views/work.ts';
 
 const NOW = new Date('2026-11-12T12:00:00Z');
 const LANTERN = '/Users/example/Work/lantern-notes';
@@ -240,7 +241,7 @@ describe('stepOf', () => {
   });
 });
 
-/** GET `path` on a fresh database holding `name` after `change`, showing `showing`'s roots when given. */
+/** GET `path` on a fresh database holding `name` after `change` and the fixture's summary pages, showing `showing`'s roots when given. */
 async function api(
   path: string,
   showing?: string[],
@@ -253,6 +254,7 @@ async function api(
   const loaded = loadReport(JSON.parse(JSON.stringify(raw)));
   if (!loaded.ok) throw new Error(`${name} does not load`);
   importReport(db, loaded.report, { runs: raw.runs, sessions: raw.sessions, totals: raw.totals }, NOW);
+  savePages(db, fixture('summary-pages'), NOW);
   if (showing) setShowing(db, showing.map(projectKey));
   const app = createApp({
     db,
@@ -333,6 +335,7 @@ describe('workView', () => {
       sessions: 2,
       findings: 17,
       estimates: OFFLINE_ESTIMATES,
+      summary: null,
     });
   });
 
@@ -838,5 +841,56 @@ describe('the change and goal pages in showing mode', () => {
     expect(leaks(change, forbidden, shown)).toEqual([]);
     expect(leaks(goal, forbidden, shown)).toEqual([]);
     expect(leaks(plain, forbidden, shown)).toEqual([]);
+  });
+});
+
+describe("a change's summary", () => {
+  const [entry] = fixture('report-work').change_summaries;
+  const SUMMARY = { of: 'change', key: WEBHOOKS_CHANGE, arrived: true, writtenAt: entry.written_at, link: entry.link };
+
+  /** The webhooks change's summary in the Changes view, on its page and on its goal's, none holding a hash; nothing of
+   * a hidden project in them with `showing`. */
+  async function summaries(showing?: string[]) {
+    const list = await work('?weeks=4', showing);
+    const page = (await changePage(WEBHOOKS_CHANGE, showing)).body as ChangeResponse;
+    const goal = (await goalPage('Webhooks', showing)).body as GoalResponse;
+    const { forbidden, shown } = forbiddenFor(showing ?? []);
+    for (const body of [list, page, goal]) {
+      expect(JSON.stringify(body)).not.toContain('"hash"');
+      if (showing) expect(leaks(body, forbidden, shown)).toEqual([]);
+    }
+    return [rowOf(list, WEBHOOKS_CHANGE).summary, page.summary, goal.changes[0]!.summary];
+  }
+
+  test("is on the change's row, page and goal's page, and null for a change without one", async () => {
+    expect(await summaries()).toEqual([SUMMARY, SUMMARY, SUMMARY]);
+    expect((await changePage(OFFLINE_CHANGE)).body.summary).toBeNull();
+  });
+
+  test('is null in showing mode while a unit of the change ran in a hidden project, else has no link', async () => {
+    expect(await summaries([TIDEPOOL])).toEqual([null, null, null]);
+    const shown = { ...SUMMARY, link: null };
+    expect(await summaries([TIDEPOOL, LANTERN])).toEqual([shown, shown, shown]);
+  });
+
+  test("reads a page's text only for a change the view lists", () => {
+    const { runs, sessions } = unitsOf('report-work');
+    const shown = [TIDEPOOL, LANTERN].map(projectKey);
+    const scope = scopeOf(shown, storedBranches(runs), {}, storedSessionRoots(sessions), goalHomes(levels(runs, sessions)));
+    const read: string[] = [];
+    const store: SummaryStore = {
+      changes: [entry],
+      stored: new Set([entry.hash]),
+      text: (hash) => {
+        read.push(hash);
+        return '';
+      },
+    };
+    const list = (goal: string) =>
+      workView({ runs, sessions, query: { weeks: 4, goal: goalKey(goal) }, now: NOW, scope, names: new Map(), accounts: [], store });
+    list('Offline sync');
+    expect(read).toEqual([]);
+    list('Webhooks');
+    expect(read).toEqual([entry.hash]);
   });
 });

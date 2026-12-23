@@ -9,12 +9,14 @@ import {
   type RunsResponse,
   type ShowingResponse,
   type StatusResponse,
+  type SummaryResponse,
   type WeeksResponse,
 } from '@cwd/shared';
 import { fixture } from '../../shared/test/fixture.ts';
 import { importReport } from '../src/db/import.ts';
 import { getSeenAt, getShowing, getShownProjects, listUnits, setShownProjects } from '../src/db/read.ts';
 import type { Db } from '../src/db/open.ts';
+import { savePages } from '../src/db/summaries.ts';
 import {
   addInvite,
   addViewer,
@@ -50,6 +52,7 @@ const WEBHOOKS_CHANGE = changeKey(
   '',
 );
 const OFFLINE_RUN = '97d6367dec7d9739';
+const WEBHOOKS_RUN = '2e10cc2ee4d14576'; // feature/webhooks, in tidepool-api
 const RETRY_RUN = '4ff383286fce4ac9'; // fix/retry-backoff, in tidepool-api
 
 const OWNER = { id: 101, login: 'rowan-k' };
@@ -157,6 +160,8 @@ const PAGES = [
   '/api/showing',
   `/api/work/changes/${OFFLINE_CHANGE}`,
   `/api/work/goals/${goalKey('Offline sync')}`,
+  `/api/summaries/change/${OFFLINE_CHANGE}`,
+  `/api/summaries/run/${OFFLINE_RUN}`,
 ];
 
 describe('a viewer of an account', () => {
@@ -194,6 +199,31 @@ describe('a viewer of an account', () => {
     expect((await get(`/api/runs/${RETRY_RUN}`)).status).toBe(404);
     expect((await get(`/api/work/changes/${WEBHOOKS_CHANGE}`)).status).toBe(404);
     expect((await get(`/api/runs/${RETRY_RUN}`, ownerCookie)).status).toBe(200);
+  });
+
+  test("reads a shown project's run summary, with no artifact link, and no summary of a change with a hidden unit", async () => {
+    savePages(db(OWNER.id), fixture('summary-pages'), NOW);
+    setShownProjects(db(OWNER.id), [projectKey(TIDEPOOL)]);
+    await view('rowan-k');
+    const run = `/api/summaries/run/${WEBHOOKS_RUN}`;
+    const change = `/api/summaries/change/${WEBHOOKS_CHANGE}`;
+    expect((await json<SummaryResponse>(run)).summary).toMatchObject({ arrived: true, link: null });
+    expect((await get(`${run}/page`)).status).toBe(200);
+    expect((await json<SummaryResponse>(change)).summary).toBeNull();
+    expect((await get(`${change}/page`)).status).toBe(404);
+    // The owner, with showing mode off, reads both.
+    expect((await json<SummaryResponse>(change, ownerCookie)).summary?.link).toMatch(/^https:/);
+    expect((await get(`${change}/page`, ownerCookie)).status).toBe(200);
+  });
+
+  test("a hidden project's summaries are 404s", async () => {
+    savePages(db(OWNER.id), fixture('summary-pages'), NOW);
+    await view('rowan-k');
+    for (const path of [`run/${WEBHOOKS_RUN}`, `change/${WEBHOOKS_CHANGE}`]) {
+      expect((await get(`/api/summaries/${path}`)).status, path).toBe(404);
+      expect((await get(`/api/summaries/${path}/page`)).status, path).toBe(404);
+      expect((await get(`/api/summaries/${path}/page`, ownerCookie)).status, path).toBe(200);
+    }
   });
 
   test('with an empty kept list, every list is empty', async () => {

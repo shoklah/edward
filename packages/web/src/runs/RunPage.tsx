@@ -11,6 +11,7 @@ import { GoalLink } from '../components/GoalLink.tsx';
 import { runName } from '../components/RunLink.tsx';
 import { SessionChip } from '../components/SessionChip.tsx';
 import { SessionLink } from '../components/SessionLink.tsx';
+import { SummaryLink } from '../components/SummaryLink.tsx';
 import { TableCell } from '../components/ui/table.tsx';
 import { WarningText } from '../components/WarningText.tsx';
 import { Time } from '../layout/StatusBanner.tsx';
@@ -275,16 +276,17 @@ function Chain({ run }: { run: RunPageResponse }) {
   );
 }
 
-/** The run's facts, each a term over its value (its branch when its headline is the title, and its change, goal and
- * session each only when known), then its chain. */
+/** The run's facts, each a term over its value (its branch when its headline is the title, and its change, goal,
+ * session and summary each only when known), then its chain. */
 function Header({ run }: { run: RunPageResponse }) {
-  const { facts, change, goal, session } = run;
+  const { facts, change, goal, session, summary } = run;
   const pairs: [string, ReactNode][] = [
     ['Project', <Text value={facts.project} />],
     ...(facts.headline ? [['Branch', <Text value={facts.branch} />] as [string, ReactNode]] : []),
     ...(change ? [['Change', <ChangeLink changeKey={change.key} title={change.title} />] as [string, ReactNode]] : []),
     ...(goal ? [['Goal', <GoalLink goalKey={goal.key} name={goal.name} />] as [string, ReactNode]] : []),
     ...(session ? [['Session', <SessionLink sessionKey={session.key} title={session.title} />] as [string, ReactNode]] : []),
+    ...(summary ? [['Summary', <SummaryLink summary={summary} />] as [string, ReactNode]] : []),
     ['Path', <Text value={pathLabel(facts.path)} />],
     ['Stage', <Text value={facts.stage} />],
     ['Time', <Num value={facts.minutes} format={formatMinutes} />],

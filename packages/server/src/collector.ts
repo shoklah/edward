@@ -1,10 +1,12 @@
 // The collector: on the machine where Claude Code runs, asks the hosted server for the account's cursor, runs the
-// reporter and sends its export, gzipped, with the account's bearer token. It holds no database, and it logs only a
-// step and a status: never a body, the server's URL or the token.
+// reporter and sends its export, then the summary pages the server lacks, gzipped, with the account's bearer token. It
+// holds no database, and it logs only a step and a status: never a body, a page's hash, the server's URL or the token.
 import { gzipSync } from 'node:zlib';
+import { SUMMARY_HASH } from '@cwd/shared';
 import type { Config } from './config.ts';
+import { pageIn } from './db/summaries.ts';
 import { createQueue } from './queue.ts';
-import { reporterCommand, runReporter } from './reporter.ts';
+import { PAGES_PER_CALL, pagesCommand, reporterCommand, runReporter } from './reporter.ts';
 import { startTriggers } from './triggers.ts';
 
 // The longest error text a collector may record: the collector cuts to it and `/api/collect/failure` refuses past it.
@@ -36,10 +38,63 @@ async function send(
   return null;
 }
 
+/** The hashes of the summary pages the server lacks: none from an older server or any answer but a 200 with a `pages`
+ * list, and never an entry that isn't a hash, since they go on a command line. */
+async function missingPages(
+  fetch: typeof globalThis.fetch,
+  url: URL,
+  headers: Record<string, string>,
+): Promise<string[]> {
+  const response = await send(fetch, 'missing', url, { headers });
+  if (response?.status !== 200) return [];
+  try {
+    const pages = ((await response.json()) as { pages?: unknown } | null)?.pages;
+    if (!Array.isArray(pages)) return [];
+    return pages.filter((hash): hash is string => typeof hash === 'string' && SUMMARY_HASH.test(hash));
+  } catch (error) {
+    logFailed('missing', error);
+    return [];
+  }
+}
+
+/** Sends the server the summary pages it lacks, each in a request of its own so none passes the server's limits. It
+ * never rejects: a failed page command or request is logged and the next still goes. */
+async function sendPages(
+  fetch: typeof globalThis.fetch,
+  config: Config,
+  server: string,
+  auth: Record<string, string>,
+): Promise<void> {
+  const hashes = await missingPages(fetch, new URL('/api/collect/pages/missing', server), auth);
+  for (let i = 0; i < hashes.length; i += PAGES_PER_CALL) {
+    const asked = hashes.slice(i, i + PAGES_PER_CALL);
+    try {
+      const result = await runReporter(pagesCommand(config, asked), config.reporterTimeoutMs);
+      if (!result.ok) {
+        // The summary only: `error` adds stderr's last line, which can name a hash.
+        console.error(`collect: pages failed (${result.summary})`);
+        continue;
+      }
+      for (const hash of asked) {
+        const html = pageIn(result.json, hash);
+        if (html === null) continue;
+        await send(fetch, 'pages', new URL('/api/collect/pages', server), {
+          method: 'POST',
+          headers: { ...auth, 'Content-Type': 'application/json', 'Content-Encoding': 'gzip' },
+          body: gzipSync(JSON.stringify({ pages: { [hash]: html } })),
+        });
+      }
+    } catch (error) {
+      logFailed('pages', error);
+    }
+  }
+}
+
 /**
  * Collects once: the account's cursor, the reporter run with `--changed-since` it (`0` when none), then the export or
- * the reporter's failure sent to the server. Resolves the time it started when the export was stored (a 204), else
- * null, so the next trigger retries.
+ * the reporter's failure sent to the server, and after a stored export the summary pages the server lacks. Resolves
+ * the time it started when the export was stored (a 204), whatever happens to the pages, else null, so the next
+ * trigger retries.
  */
 export async function collectOnce(opts: {
   config: Config;
@@ -85,7 +140,9 @@ export async function collectOnce(opts: {
     },
     body: gzipSync(JSON.stringify(result.json)),
   });
-  return response?.status === 204 ? at : null;
+  if (response?.status !== 204) return null;
+  await sendPages(fetch, config, server, auth);
+  return at;
 }
 
 /** Whether the token may go to `server`: https://, or http:// only to this machine. */

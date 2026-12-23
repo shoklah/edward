@@ -1,5 +1,6 @@
 import type { ChangeResponse, ChangeRow, GoalResponse, GoalSection, RunFacts, SessionGraphData, WorkResponse, WorkSessionRow } from '@cwd/shared';
 import { HTML_TEXT, JUNIPER, KESTREL, NO_ACCOUNT, TWO_ACCOUNTS } from './runs.ts';
+import { changeSummary } from './summaries.ts';
 
 // Invented answers of GET /api/work for the Work page's stories.
 
@@ -17,9 +18,10 @@ export const syncChange: ChangeRow = {
   sessions: 5,
   findings: 23,
   estimates: { byAccount: [{ account: null, all: 4.85, fable: 2.1 }], notEstimated: 1 },
+  summary: changeSummary.summary,
 };
 
-/** A change in one project, its headline markup that must show as text. */
+/** A change of one run in one project, its headline markup that must show as text, its summary its run's, not arrived yet. */
 export const markupChange: ChangeRow = {
   key: 'c2b3c4d5e6f70819',
   title: HTML_TEXT,
@@ -33,6 +35,7 @@ export const markupChange: ChangeRow = {
   sessions: 1,
   findings: 2,
   estimates: { byAccount: [{ account: null, all: 0.22, fable: 0 }], notEstimated: 0 },
+  summary: { of: 'run', key: 'b2c3d4e5f6071829', arrived: false, writtenAt: '2026-11-10T12:20:00Z', link: null },
 };
 
 /** A change still in design, in no stored run's project: no run, no findings, no known usage. */
@@ -49,6 +52,7 @@ export const designChange: ChangeRow = {
   sessions: 1,
   findings: null,
   estimates: { byAccount: [], notEstimated: 1 },
+  summary: null,
 };
 
 const searchChange: ChangeRow = {
@@ -64,6 +68,7 @@ const searchChange: ChangeRow = {
   sessions: 2,
   findings: null,
   estimates: { byAccount: [{ account: null, all: 0.9, fable: 0.35 }], notEstimated: 0 },
+  summary: null,
 };
 
 const looseChange: ChangeRow = {
@@ -79,6 +84,7 @@ const looseChange: ChangeRow = {
   sessions: 1,
   findings: 0,
   estimates: { byAccount: [{ account: null, all: 0.31, fable: 0 }], notEstimated: 0 },
+  summary: null,
 };
 
 /** A goal with a change active this week: open, with a long name that wraps in its column. */
@@ -400,6 +406,7 @@ export const changeFull: ChangeResponse = {
   graph: syncGraph,
   runs: [...syncRuns, plannedRun],
   sessions: syncSessions,
+  summary: changeSummary.summary,
 };
 
 /** Two accounts: changes and sessions on Kestrel, on Juniper or on both; a change with no known usage on neither. */
@@ -445,6 +452,7 @@ export const changeSmall: ChangeResponse = {
   graph: oneGraph,
   runs: [{ ...syncRuns[1], path: 'small' }],
   sessions: [syncSessions[0]],
+  summary: null,
 };
 
 // Invented answers of GET /api/work/goals/:key for a goal's page.

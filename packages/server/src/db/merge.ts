@@ -6,7 +6,9 @@ type Whole = { [key: string]: true | Whole };
 
 // The reporter's per-version maps, a unit's and its advisor's: each replaces the stored one whole when non-null, so a
 // key a new version lacks no longer counts (its rows moved to another unit), sparse or fixed-key (notes, tokens) alike.
+// A run's summary reference replaces whole too, so a new page's reference keeps no field of the old one.
 const COUNT_MAPS: Whole = {
+  summary: true,
   refusals: true,
   models: true,
   efforts: true,

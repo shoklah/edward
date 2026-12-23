@@ -15,6 +15,20 @@ test("a change's page matches its screenshot", async ({ page }) => {
   await expect(page.getByRole('main')).toHaveScreenshot('change.png');
 });
 
+test("a change's summary page matches its screenshot", async ({ page }) => {
+  await pinClock(page);
+  await page.goto('/work/changes/93550f5e88ff2028/summary');
+  await expect(page.frameLocator('iframe').getByRole('heading', { level: 1 })).toBeVisible();
+  await expect(page.getByRole('main')).toHaveScreenshot('change-summary.png');
+});
+
+test("a run's summary page matches its screenshot", async ({ page }) => {
+  await pinClock(page);
+  await page.goto('/runs/2e10cc2ee4d14576/summary');
+  await expect(page.frameLocator('iframe').getByRole('heading', { level: 1 })).toBeVisible();
+  await expect(page.getByRole('main')).toHaveScreenshot('run-summary.png');
+});
+
 test("a goal's page matches its screenshot", async ({ page }) => {
   await pinClock(page);
   await page.goto('/work/goals/843fdb9f8959fb12');

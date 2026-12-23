@@ -13,11 +13,12 @@ import { ChangeLink } from '../components/ChangeLink.tsx';
 import { DataList, type ListColumn, type ListFact } from '../components/DataList.tsx';
 import { Num, Text } from '../components/Num.tsx';
 import { RunLink, runLabel, runName } from '../components/RunLink.tsx';
+import { SummaryLink } from '../components/SummaryLink.tsx';
 import { Time } from '../layout/StatusBanner.tsx';
 import { formatUsage, pathLabel } from '../lib/format.ts';
 
-/** A run as the Runs list takes it: a change's page gives its runs without their change and goal. */
-type ListedRun = RunFacts & Partial<Pick<RunRow, 'change' | 'goal'>>;
+/** A run as the Runs list takes it: a change's page gives its runs without their change, goal and summary. */
+type ListedRun = RunFacts & Partial<Pick<RunRow, 'change' | 'goal' | 'summary'>>;
 
 /** A unit's change, linking to the change's page, left out without one: the Runs and Sessions lists' and a goal's
  * sessions' alike. */
@@ -27,6 +28,11 @@ export const CHANGE_FACT: ListFact<Partial<Pick<RunRow, 'change'>>> = [
 ];
 /** A unit's Change and Goal facts, the Runs and Sessions lists' alike, its goal's name left out without one. */
 export const CHANGE_FACTS: ListFact<Partial<Pick<RunRow, 'change' | 'goal'>>>[] = [CHANGE_FACT, ['Goal', (u) => u.goal?.name ?? null]];
+/** A run's or a change's summary, linking to its page, left out without one. */
+export const SUMMARY_FACT: ListFact<Partial<Pick<RunRow, 'summary'>>> = [
+  'Summary',
+  (u) => (u.summary ? <SummaryLink summary={u.summary} /> : null),
+];
 
 /** The Runs list's columns, one usage column per account of `accounts`. */
 const columnsOf = (accounts: AccountsView): ListColumn<ListedRun>[] => [
@@ -162,13 +168,14 @@ const CLOSED: ListFact<ListedRun> = ['Closed findings', (r) => known(closedFindi
 const factsOf = (accounts: AccountsView): ListFact<ListedRun>[] => [
   ...fableFacts(accounts, (r: ListedRun) => r.pcts),
   ...CHANGE_FACTS,
+  SUMMARY_FACT,
   BRANCH,
   ...COUNTS,
   ['Waves', (r) => known(r.tasks === null ? null : r.waves)],
   CLOSED,
   ['Stops', (r) => known(r.stops)],
 ];
-/** A change's runs: no change, goal, waves or stops. */
+/** A change's runs: no change, goal, summary, waves or stops. */
 const changeRunFactsOf = (accounts: AccountsView): ListFact<ListedRun>[] => [
   ...fableFacts(accounts, (r: ListedRun) => r.pcts),
   BRANCH,
@@ -177,8 +184,8 @@ const changeRunFactsOf = (accounts: AccountsView): ListFact<ListedRun>[] => [
 ];
 
 /** The Runs list: newest first as the API gives them, its title (else its branch) linking to its page, a row opening
- * to its Fable usage, change, goal, branch and other counts; one value per cell, the unit in the header. With `of`, the runs of one
- * change (a change's page): no Warnings column, no change, goal, waves or stops, and Project and Path only as `of` asks
+ * to its Fable usage, change, goal, summary's link, branch and other counts; one value per cell, the unit in the header. With `of`, the
+ * runs of one change (a change's page): no Warnings column, no change, goal, summary, waves or stops, and Project and Path only as `of` asks
  * (several projects, a plan record). Its usage columns and Fable facts follow `accounts`, the response's. */
 export function RunsTable({
   runs,

@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { fixture, fixturePath } from '../../shared/test/fixture.ts';
+import { sha256 } from '../src/keys.ts';
 
 const SCRIPT = fileURLToPath(new URL('../src/check-real.ts', import.meta.url));
 
@@ -23,6 +24,14 @@ const OLD_TOTALS = ['run time', 'steps', 'kits', 'rules', 'skills', 'models', 'u
 // An export with none of the Work facts: its usage estimates still add up the same by change and by goal.
 const WORK = 'work: 2 compared, 0 differ\nwork facts: 0 headline, 0 goal, 0 spec, 0 started_by, 0 starters not stored\n';
 
+// An export with no summary reference.
+const NO_SUMMARIES = 'summaries: 0 references, 0 pages stored, 0 missing\nsummaries held back: 0\n';
+
+// Two runs of report-work in lantern-notes, the one project check:real shows, and the spec of its one change with one.
+const TIDY_RUN = 'db2cf90d5739f4d0';
+const SYNC_LOG_RUN = 'd583c5133a67a663';
+const SYNC_SPEC = { project: LANTERN, path: 'docs/superpowers/specs/2026-11-05-offline-sync-design.md' };
+
 /** Writes a changed copy of a fixture to a temp file and returns its path. */
 function changed(name: string, change: (raw: any) => void): string {
   const raw = fixture(name);
@@ -32,6 +41,21 @@ function changed(name: string, change: (raw: any) => void): string {
   const file = join(dir, `${name}.json`);
   writeFileSync(file, JSON.stringify(raw));
   return file;
+}
+
+/** The config whose page command prints a file, whatever hashes it is asked for. */
+const pagesFrom = (file: string) => ({ pagesCommand: ['sh', '-c', 'cat "$0"', file] });
+
+/** report-work with these pages as its lantern-notes runs' summaries, by run key, and the config that prints them. */
+function withPages(pages: Record<string, string>, change: (raw: any) => void = () => {}) {
+  const file = changed('report-work', (raw) => {
+    for (const [key, html] of Object.entries(pages)) {
+      raw.runs.find((run: { key: string }) => run.key === key).summary = { hash: sha256(html) };
+    }
+    change(raw);
+  });
+  const byHash = Object.fromEntries(Object.values(pages).map((html) => [sha256(html), html]));
+  return { file, config: pagesFrom(changed('summary-pages', (raw) => (raw.pages = byHash))) };
 }
 
 /**
@@ -65,7 +89,7 @@ afterEach(() => {
 describe('check:real', () => {
   test('prints version, fields and key counts only', () => {
     const { stdout, status } = checkReal(['cat', fixturePath('report-full')]);
-    expect(stdout).toBe(`version: 1\nfields: none\nrun keys: 0 duplicates, 0 missing\nreporter keys: not in the export\nweeks: 4 compared, 0 differ\nusage: 4 compared, 0 differ\n${OLD_TOTALS}${WORK}showing: pass\n`);
+    expect(stdout).toBe(`version: 1\nfields: none\nrun keys: 0 duplicates, 0 missing\nreporter keys: not in the export\nweeks: 4 compared, 0 differ\nusage: 4 compared, 0 differ\n${OLD_TOTALS}${WORK}${NO_SUMMARIES}showing: pass\n`);
     expect(status).toBe(0);
   });
 
@@ -74,7 +98,7 @@ describe('check:real', () => {
     expect(stdout).toBe(
       'version: 1\nfields: none\nrun keys: 0 duplicates, 0 missing\nreporter keys: not in the export\nweeks: 4 compared, 0 differ\nusage: 4 compared, 0 differ\n' +
         'run time: compared, 0 differ\nsteps: 8 compared, 0 differ\nkits: 2 compared, 0 differ\nrules: 0 differ\nskills: 6 compared, 0 differ\n' +
-        'models: 0 differ\nunits: 0 differ\ncontext: not in the export\nphases: not in the export\n' + WORK + 'showing: pass\n',
+        'models: 0 differ\nunits: 0 differ\ncontext: not in the export\nphases: not in the export\n' + WORK + NO_SUMMARIES + 'showing: pass\n',
     );
     for (const line of `${stdout}${stderr}`.split('\n')) expect(line).not.toContain('/Users/');
     expect(status).toBe(0);
@@ -102,7 +126,7 @@ describe('check:real', () => {
     expect(stdout).toBe(
       'version: 1\nfields: none\nrun keys: 0 duplicates, 0 missing\nreporter keys: not in the export\nweeks: 4 compared, 1 differ\n2026-10-18\nusage: 4 compared, 1 differ\n2026-11-08\n' +
         'run time: compared, 1 differ\nwith_waves\nsteps: 8 compared, 3 differ\ntask_review\nfinal_review\nfinal_fix_check\n' +
-        'kits: 2 compared, 0 differ\nrules: 2 differ\nstop_rule\noffers\nskills: 7 compared, 2 differ\nmodels: 2 differ\nunits: 0 differ\ncontext: not in the export\nphases: not in the export\n' + WORK + 'showing: pass\n',
+        'kits: 2 compared, 0 differ\nrules: 2 differ\nstop_rule\noffers\nskills: 7 compared, 2 differ\nmodels: 2 differ\nunits: 0 differ\ncontext: not in the export\nphases: not in the export\n' + WORK + NO_SUMMARIES + 'showing: pass\n',
     );
     // A skill or agent name can come from a project, so neither is printed.
     for (const name of ['test-driven-development', 'plan-reviewer', 'graphify', 'grill-me']) {
@@ -115,7 +139,7 @@ describe('check:real', () => {
     expect(stdout).toBe(
       'version: 1\nfields: none\nrun keys: 0 duplicates, 0 missing\nreporter keys: 12 compared, 0 differ\nweeks: 4 compared, 0 differ\nusage: 4 compared, 0 differ\n' +
         'run time: compared, 0 differ\nsteps: 8 compared, 0 differ\nkits: 2 compared, 0 differ\nrules: 0 differ\nskills: 8 compared, 0 differ\n' +
-        'models: 0 differ\nunits: 0 differ\ncontext: not in the export\nphases: not in the export\n' + WORK + 'showing: pass\n',
+        'models: 0 differ\nunits: 0 differ\ncontext: not in the export\nphases: not in the export\n' + WORK + NO_SUMMARIES + 'showing: pass\n',
     );
     for (const line of `${stdout}${stderr}`.split('\n')) expect(line).not.toContain('/Users/');
     expect(status).toBe(0);
@@ -135,7 +159,7 @@ describe('check:real', () => {
     expect(stdout).toBe(
       'version: 1\nfields: none\nrun keys: 0 duplicates, 0 missing\nreporter keys: 12 compared, 0 differ\nweeks: 4 compared, 0 differ\nusage: 4 compared, 0 differ\n' +
         'run time: compared, 0 differ\nsteps: 8 compared, 0 differ\nkits: 2 compared, 0 differ\nrules: 0 differ\nskills: 8 compared, 1 differ\n' +
-        'models: 0 differ\nunits: 3 differ\ndispatch_guard\nstartup\nadvisor\ncontext: not in the export\nphases: not in the export\n' + WORK + 'showing: pass\n',
+        'models: 0 differ\nunits: 3 differ\ndispatch_guard\nstartup\nadvisor\ncontext: not in the export\nphases: not in the export\n' + WORK + NO_SUMMARIES + 'showing: pass\n',
     );
     for (const name of ['grill-me', 'task-reviewer', 'no_model']) expect(`${stdout}${stderr}`).not.toContain(name);
   });
@@ -150,7 +174,7 @@ describe('check:real', () => {
   test("compares the weekly context with the reporter's and checks the context route", () => {
     for (const name of ['report-v7', 'report-projects']) {
       const { stdout, stderr, status } = checkReal(['cat', fixturePath(name)]);
-      expect(stdout).toMatch(/\ncontext: 2 compared, 0 differ\nphases: [^\n]+\nwork: [^\n]+\nwork facts: [^\n]+\nshowing: pass\n/);
+      expect(stdout).toMatch(/\ncontext: 2 compared, 0 differ\nphases: [^\n]+\nwork: [^\n]+\nwork facts: [^\n]+\nsummaries: [^\n]+\nsummaries held back: 0\nshowing: pass\n/);
       for (const line of `${stdout}${stderr}`.split('\n')) expect(line).not.toContain('/Users/');
       expect(status).toBe(0);
     }
@@ -160,7 +184,7 @@ describe('check:real', () => {
     expect(checkReal(['cat', fixturePath('report-v7')]).stdout).toBe(
       'version: 1\nfields: none\nrun keys: 0 duplicates, 0 missing\nreporter keys: 12 compared, 0 differ\nweeks: 4 compared, 0 differ\nusage: 4 compared, 0 differ\n' +
         'run time: compared, 0 differ\nsteps: 8 compared, 0 differ\nkits: 2 compared, 0 differ\nrules: 0 differ\nskills: 8 compared, 0 differ\n' +
-        'models: 0 differ\nunits: 0 differ\ncontext: 2 compared, 0 differ\nphases: 9 compared, 0 differ\n' + WORK + 'showing: pass\n',
+        'models: 0 differ\nunits: 0 differ\ncontext: 2 compared, 0 differ\nphases: 9 compared, 0 differ\n' + WORK + NO_SUMMARIES + 'showing: pass\n',
     );
   });
 
@@ -172,21 +196,21 @@ describe('check:real', () => {
     ['the largest tokens', (row: any) => (row.max_tokens += 1)],
   ])("names a week whose context differs in %s", (_, change) => {
     const file = changed('report-v7', (raw) => change(raw.totals.context.find((w: any) => w.week === '2026-11-08')));
-    expect(checkReal(['cat', file]).stdout).toContain('\ncontext: 2 compared, 1 differ\n2026-11-08\nphases: 9 compared, 0 differ\n' + WORK + 'showing: pass\n');
+    expect(checkReal(['cat', file]).stdout).toContain('\ncontext: 2 compared, 1 differ\n2026-11-08\nphases: 9 compared, 0 differ\n' + WORK + NO_SUMMARIES + 'showing: pass\n');
   });
 
   test('names a week only in the reporter\'s context', () => {
     const file = changed('report-v7', (raw) => {
       raw.totals.context.push({ ...raw.totals.context[0], week: '2026-11-15' });
     });
-    expect(checkReal(['cat', file]).stdout).toContain('\ncontext: 3 compared, 1 differ\n2026-11-15\nphases: 9 compared, 0 differ\n' + WORK + 'showing: pass\n');
+    expect(checkReal(['cat', file]).stdout).toContain('\ncontext: 3 compared, 1 differ\n2026-11-15\nphases: 9 compared, 0 differ\n' + WORK + NO_SUMMARIES + 'showing: pass\n');
   });
 
   test("names a week only in the units' context", () => {
     const file = changed('report-v7', (raw) => {
       raw.totals.context = raw.totals.context.filter((w: any) => w.week !== '2026-11-01');
     });
-    expect(checkReal(['cat', file]).stdout).toContain('\ncontext: 2 compared, 1 differ\n2026-11-01\nphases: 9 compared, 0 differ\n' + WORK + 'showing: pass\n');
+    expect(checkReal(['cat', file]).stdout).toContain('\ncontext: 2 compared, 1 differ\n2026-11-01\nphases: 9 compared, 0 differ\n' + WORK + NO_SUMMARIES + 'showing: pass\n');
   });
 
   test.each([
@@ -198,7 +222,7 @@ describe('check:real', () => {
       change(unit.phases.find((p: any) => p.name === 'implement'));
     });
     const { stdout, stderr } = checkReal(['cat', file]);
-    expect(stdout).toContain('\nphases: 9 compared, 1 differ\n' + WORK + 'showing: pass\n');
+    expect(stdout).toContain('\nphases: 9 compared, 1 differ\n' + WORK + NO_SUMMARIES + 'showing: pass\n');
     for (const key of fixture('report-v7').runs.map((run: any) => run.key)) expect(`${stdout}${stderr}`).not.toContain(key);
   });
 
@@ -218,17 +242,87 @@ describe('check:real', () => {
   });
 
   test('prints phases: not in the export from an export with no phases', () => {
-    expect(checkReal(['cat', fixturePath('report-v6')]).stdout).toContain('\nphases: not in the export\n' + WORK + 'showing: pass\n');
+    expect(checkReal(['cat', fixturePath('report-v6')]).stdout).toContain('\nphases: not in the export\n' + WORK + NO_SUMMARIES + 'showing: pass\n');
   });
 
   test("compares the units' usage estimates with the changes' and the goals', counts the Work facts and checks the Work routes", () => {
     const { stdout, stderr, status } = checkReal(['cat', fixturePath('report-work')]);
     expect(stdout).toContain(
       '\nphases: 9 compared, 0 differ\nwork: 2 compared, 0 differ\n' +
-        'work facts: 5 headline, 8 goal, 6 spec, 2 started_by, 0 starters not stored\nshowing: pass\n',
+        'work facts: 5 headline, 8 goal, 6 spec, 2 started_by, 0 starters not stored\nsummaries: 3 references, ',
     );
     for (const line of `${stdout}${stderr}`.split('\n')) expect(line).not.toContain('/Users/');
     expect(status).toBe(0);
+  });
+
+  test('counts the summary references, the pages stored and those missing, printing no hash or link', () => {
+    const { stdout, stderr, status } = checkReal(['cat', fixturePath('report-work')], pagesFrom(fixturePath('summary-pages')));
+    expect(stdout).toContain(
+      '\nsummaries: 3 references, 2 pages stored, 1 missing\nsummaries held back: 0\nshowing: pass\n',
+    );
+    expect(`${stdout}${stderr}`).not.toMatch(/[0-9a-f]{64}|https:/);
+    expect(status).toBe(0);
+  });
+
+  test('counts a page its reference says is too large apart from the missing ones', () => {
+    const file = changed('report-work', (raw) => {
+      raw.runs.find((run: { key: string }) => run.key === TIDY_RUN).summary.bytes = 5 * 1024 * 1024;
+    });
+    expect(checkReal(['cat', file], pagesFrom(fixturePath('summary-pages'))).stdout).toContain(
+      '\nsummaries: 3 references, 2 pages stored, 0 missing, 1 too large\nsummaries held back: 0\n',
+    );
+  });
+
+  test('says when the pages were not fetched, with no error text, and still checks showing mode', () => {
+    // The default page command, `cat <file> --summary-pages <hash>...`, fails.
+    const { stdout, stderr, status } = checkReal(['cat', fixturePath('report-work')]);
+    expect(stdout).toContain(
+      '\nsummaries: 3 references, 0 pages stored, 3 missing\nsummary pages: not fetched\nsummaries held back: 0\nshowing: pass\n',
+    );
+    expect(stderr).toBe('');
+    expect(status).toBe(0);
+  });
+
+  test("counts a shown run's summary held back once, its one-run change's too, and passes", () => {
+    const { file, config } = withPages({
+      [TIDY_RUN]: '<p>Sorted every import</p>',
+      [SYNC_LOG_RUN]: '<p>As in <b>tidepool</b>-api</p>',
+    });
+    const { stdout, stderr, status } = checkReal(['cat', file], config);
+    expect(stdout).toContain(
+      '\nsummaries: 4 references, 2 pages stored, 2 missing\nsummaries held back: 1\nshowing: pass\n',
+    );
+    expect(`${stdout}${stderr}`).not.toContain('tidepool');
+    expect(status).toBe(0);
+  });
+
+  test("counts a listed change's own summary held back, a session of it being in a hidden project", () => {
+    const html = '<p>Sorted every import</p>';
+    const { file, config } = withPages({ [TIDY_RUN]: html }, (raw) => {
+      const { hash } = raw.runs.find((run: { key: string }) => run.key === TIDY_RUN).summary;
+      raw.change_summaries.push({ spec: SYNC_SPEC, hash });
+    });
+    expect(checkReal(['cat', file], config).stdout).toContain('\nsummaries held back: 1\nshowing: pass\n');
+  });
+
+  test("counts the leaks in a summary's page and facts, a branch in its page aside", () => {
+    // The home folder is no stored root's, so the page naming it is shown, and only check:real's own test finds it; the
+    // headline holds a hidden folder name inside a word, which maskText keeps.
+    const { file, config } = withPages(
+      { [TIDY_RUN]: '<p>Merged after fix/retry-backoff, from /Users/rowan/notes</p>' },
+      (raw) => {
+        raw.runs.find((run: { key: string }) => run.key === TIDY_RUN).headline = 'Tidy the tidepool-apis';
+      },
+    );
+    const { stdout, stderr, status } = checkReal(['cat', file], config, { HOME: '/Users/rowan' });
+    expect(stdout).toContain('\nsummaries held back: 0\n');
+    for (const of of ['change', 'run']) {
+      expect(stdout).toContain(`\nshowing leak: /api/summaries/${of}/:key: project folder name, in a value, inside a word\n`);
+      expect(stdout).toContain(`\nshowing leak: /api/summaries/${of}/:key/page: home folder, in a value\n`);
+    }
+    expect(stdout).not.toContain('/page: branch');
+    expect(`${stdout}${stderr}`).not.toMatch(/rowan|tidepool|retry-backoff/);
+    expect(status).toBe(1);
   });
 
   test('compares usage per week and account, naming a differing week by its date only', () => {
@@ -429,7 +523,7 @@ describe('check:real', () => {
     writeFileSync(file, JSON.stringify(report));
     // The extra run and the one with no date also change their weeks' sums, their unestimated counts too.
     expect(checkReal(['cat', file]).stdout).toBe(
-      `version: 1\nfields: none\nrun keys: 1 duplicates, 1 missing\nreporter keys: not in the export\nweeks: 4 compared, 2 differ\n2026-10-04\n2026-10-18\nusage: 4 compared, 2 differ\n2026-10-04\n2026-10-18\n${OLD_TOTALS}${WORK}showing: pass\n`,
+      `version: 1\nfields: none\nrun keys: 1 duplicates, 1 missing\nreporter keys: not in the export\nweeks: 4 compared, 2 differ\n2026-10-04\n2026-10-18\nusage: 4 compared, 2 differ\n2026-10-04\n2026-10-18\n${OLD_TOTALS}${WORK}${NO_SUMMARIES}showing: pass\n`,
     );
   });
 
@@ -454,7 +548,7 @@ describe('check:real', () => {
     const file = join(dir, 'report weeks.json');
     writeFileSync(file, JSON.stringify(report));
     const { stdout, status } = checkReal(['cat', file]);
-    expect(stdout).toBe(`version: 1\nfields: none\nrun keys: 0 duplicates, 0 missing\nreporter keys: not in the export\nweeks: 4 compared, 1 differ\n2026-11-01\nusage: 4 compared, 0 differ\n${OLD_TOTALS}${WORK}showing: pass\n`);
+    expect(stdout).toBe(`version: 1\nfields: none\nrun keys: 0 duplicates, 0 missing\nreporter keys: not in the export\nweeks: 4 compared, 1 differ\n2026-11-01\nusage: 4 compared, 0 differ\n${OLD_TOTALS}${WORK}${NO_SUMMARIES}showing: pass\n`);
     expect(status).toBe(0);
   });
 

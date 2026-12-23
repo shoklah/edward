@@ -5,7 +5,7 @@ import { DataList, type ListColumn, type ListFact } from '../components/DataList
 import { Num, Unknown } from '../components/Num.tsx';
 import { Term } from '../components/Panel.tsx';
 import { Time } from '../layout/StatusBanner.tsx';
-import { fableFacts, usageColumns } from '../runs/RunsTable.tsx';
+import { fableFacts, SUMMARY_FACT, usageColumns } from '../runs/RunsTable.tsx';
 import {
   STAGE_LABELS,
   otherCountLabel,
@@ -64,13 +64,14 @@ const columnsOf = (accounts: AccountsView): ListColumn<ChangeRow>[] => [
 const factsOf = (accounts: AccountsView): ListFact<ChangeRow>[] => [
   ...fableFacts(accounts, (c: ChangeRow) => c.estimates.byAccount),
   ['Not estimated', (c) => (c.estimates.notEstimated === 0 ? null : <Num value={c.estimates.notEstimated} />)],
+  SUMMARY_FACT,
   ['Runs', (c) => <Num value={c.runs} />],
   ['Sessions', (c) => <Num value={c.sessions} />],
 ];
 
 /** A list of changes, as the API orders them, in a region named `label`: each title linking to its change's page, then
  * (with `project`) its home project with "+N" for its other projects, its path, stage, last activity, findings and
- * all-models usage, a row opening to its Fable usage, the units not estimated (left out at 0), its runs and sessions;
+ * all-models usage, a row opening to its Fable usage, the units not estimated (left out at 0), its summary's link, its runs and sessions;
  * every number a whole change's; its usage columns and Fable facts follow `accounts`, the response's. */
 export function ChangesTable({
   rows,

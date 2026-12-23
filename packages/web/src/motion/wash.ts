@@ -12,8 +12,9 @@ import { drop, warm } from './water.ts';
 /** Where a copy's regions were scrolled, which only an attached one can be. */
 const scrolled = new WeakMap<Element, { left: number; top: number }>();
 
-/** A detached copy of `el` as the reader saw it, with no filter, drop of water or typed password, and no `id` but the ones
- * its own `url(#…)`s point to (a graph's arrowheads and gradients), renamed so none is on the page twice. */
+/** A detached copy of `el` as the reader saw it, with no filter, drop of water, typed password or frame (a copied one
+ * would load its page again and wash away blank), and no `id` but the ones its own `url(#…)`s point to (a graph's
+ * arrowheads and gradients), renamed so none is on the page twice. */
 function copyOf(el: HTMLElement): HTMLElement {
   const copy = el.cloneNode(true) as HTMLElement;
   const twins = [copy, ...copy.querySelectorAll('*')];
@@ -46,7 +47,7 @@ function copyOf(el: HTMLElement): HTMLElement {
     }
   }
   copy.style.filter = '';
-  for (const extra of copy.querySelectorAll('[data-drop] > [aria-hidden]')) extra.remove();
+  for (const extra of copy.querySelectorAll('[data-drop] > [aria-hidden], iframe')) extra.remove();
   return copy;
 }
 
@@ -311,7 +312,8 @@ export function useWash(main: RefObject<HTMLElement | null>): ReactNode {
         if (fromLocation && pathChanged) arrived = true;
         if (!switched || !motionRuns()) return;
         const { rect, link } = sourceOf(switched.at);
-        wave(main.current!, rect, switched.copy, toLocation.pathname.startsWith('/runs/') ? link : null);
+        // A run's own page only: its summary's title isn't the link's.
+        wave(main.current!, rect, switched.copy, /^\/runs\/[^/]+$/.test(toLocation.pathname) ? link : null);
       }),
     ];
     return () => {

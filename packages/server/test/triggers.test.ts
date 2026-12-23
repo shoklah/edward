@@ -19,6 +19,7 @@ function tempConfig(): Config {
     dataDir: join(dir, 'data dir'),
     port: 4317,
     reporterCommand: ['cat'],
+    pagesCommand: null,
     runLog: join(dir, 'claude dir', 'workflow-log.jsonl'),
     projectsDir: join(dir, 'claude dir', 'projects'),
     reporterTimeoutMs: 1000,

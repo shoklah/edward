@@ -4,7 +4,7 @@ import { parseTime, type FindingRow, type StatusResponse } from '@cwd/shared';
 import { formatDayTime, LATER_FIXES_TERM, WARNING_INK } from '../lib/format.ts';
 import { mockApi } from '../test/mock-api.ts';
 import { finish, motionOn, played } from '../test/motion.ts';
-import { cells, expectNoJoined, fact } from '../test/table.ts';
+import { cells, expectNoJoined, fact, pairs } from '../test/table.ts';
 import { fullRun, oldRun, planRun, runAlone, runBeforeSteps, runFull, runHandedOff, runKits, runPlanPair, runPlanTwice, runSmall, runStopped, runTwoAccounts, smallRun } from '../test/runs.ts';
 import { RunPage } from './RunPage.tsx';
 
@@ -14,11 +14,6 @@ type Story = StoryObj<typeof meta>;
 
 const AT = '2026-11-12T10:00:00.000Z';
 const status: StatusResponse = { lastImportAt: AT, lastGoodImportAt: AT, error: null, importing: false };
-
-/** Each term of a definition list and its value, in order. */
-function pairs(list: Element): [string | null, string | null][] {
-  return [...list.querySelectorAll('dt')].map((dt) => [dt.textContent, dt.nextElementSibling!.textContent]);
-}
 
 /** The key goes into the API's path URL-encoded. */
 export const Loading: Story = {
@@ -95,11 +90,11 @@ export const Empty: Story = {
     mockApi({ '/api/status': status, [`/api/runs/${oldRun.key}`]: runBeforeSteps });
   },
   play: async ({ canvas, canvasElement, userEvent }) => {
-    // Without a headline the branch stays the title, and no change, goal or session is known.
+    // Without a headline the branch stays the title, and no change, goal, session or summary is known.
     await expect(await canvas.findByRole('heading', { name: 'feat/import', level: 1 })).toBeVisible();
     const terms = pairs(canvasElement.querySelector('dl')!).map(([term]) => term);
     await expect(terms[0]).toBe('Project');
-    for (const term of ['Branch', 'Change', 'Goal', 'Session']) await expect(terms).not.toContain(term);
+    for (const term of ['Branch', 'Change', 'Goal', 'Session', 'Summary']) await expect(terms).not.toContain(term);
     const flow = canvas.getByRole('region', { name: 'Flow' });
     await expect(within(flow).getByText('Recorded before steps were logged: there is no flow to draw.')).toBeVisible();
     await expect(canvas.queryByRole('group', { name: "The run's flow" })).toBeNull();
@@ -134,13 +129,14 @@ export const Full: Story = {
   },
   play: async ({ canvas, canvasElement, userEvent }) => {
     await expect(await canvas.findByRole('heading', { name: fullRun.headline!, level: 1 })).toBeVisible();
-    // With a headline as its title, the branch moves into the facts, beside its change, goal and session.
+    // With a headline as its title, the branch moves into the facts, beside its change, goal, session and summary.
     await expect(pairs(canvasElement.querySelector('dl')!)).toEqual([
       ['Project', 'atlas'],
       ['Branch', 'feat/search'],
       ['Change', 'Plan full-text search'],
       ['Goal', 'Findability'],
       ['Session', 'Search page build'],
+      ['Summary', 'Read the summary'],
       ['Path', 'Full'],
       ['Stage', '1'],
       ['Time', '2 h 10'],
@@ -159,6 +155,7 @@ export const Full: Story = {
       'href',
       `/work?view=sessions&session=${runFull.session!.key}`,
     );
+    await expect(header.getByRole('link', { name: 'Read the summary' })).toHaveAttribute('href', `/runs/${fullRun.key}/summary`);
     const flow = canvas.getByRole('region', { name: 'Flow' });
     await expect(within(flow).getByRole('group', { name: "The run's flow" })).toBeVisible();
 

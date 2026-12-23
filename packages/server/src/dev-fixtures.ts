@@ -1,6 +1,7 @@
 // The dashboard on invented data, for the frontend's tests: a temp data dir, each named fixture imported in order an
 // hour apart (the first is the baseline, so the feed shows what the later ones add), labels.json's invented labels,
-// a fixed clock, a reporter that prints the last fixture again, no triggers and the labeller off. Usage:
+// a fixed clock, a reporter that prints the last fixture again, a page command that prints summary-pages.json, no
+// triggers and the labeller off. Usage:
 // `pnpm --filter @cwd/server dev:fixtures [fixture...]` (default report-full report-later report-v6 report-v7
 // report-kits report-work); the port is the config's default unless PORT is set. With `DEV_MODE=hosted` it serves
 // hosted mode on `localhost:<port>` instead, the fixtures imported into account 1's file, and a stub GitHub that signs
@@ -33,7 +34,8 @@ const names =
     : ['report-full', 'report-later', 'report-v6', 'report-v7', 'report-kits', 'report-work'];
 const files = names.map((name) => fileURLToPath(new URL(`../../shared/fixtures/${name}.json`, import.meta.url)));
 const dataDir = mkdtempSync(join(tmpdir(), 'cwd fixtures '));
-const base = loadConfig(dataDir);
+const pagesFile = fileURLToPath(new URL('../../shared/fixtures/summary-pages.json', import.meta.url));
+const base = { ...loadConfig(dataDir), pagesCommand: ['sh', '-c', 'cat "$0"', pagesFile] };
 const port = process.env.PORT ? Number(process.env.PORT) : base.port;
 const hosted =
   process.env.DEV_MODE === 'hosted'

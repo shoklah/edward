@@ -2,8 +2,9 @@
 // paths, the run key counts, the count of the reporter's unit keys that differ from the app's, the weeks, run time
 // groups, step kinds, rules, unit figures, usage weeks and context weeks whose sums differ from the reporter's totals,
 // the count of skills, of models, of the kit reviews' figures and of units whose phases differ from their models and
-// advisor, whether the units' usage adds up by change and by goal, the counts of units carrying each Work fact, and the
-// leaks showing mode lets through, each by route and kind. It prints no value from the data but those weeks' dates, and
+// advisor, whether the units' usage adds up by change and by goal, the counts of units carrying each Work fact, of
+// summary references and of their pages stored, missing and held back by showing mode, and the leaks showing mode lets
+// through, each by route and kind. It prints no value from the data but those weeks' dates, and
 // no skill, agent or kit name, since a project can name one. Usage:
 // `pnpm --filter @cwd/server check:real [dataDir]`; the data dir defaults to the real one.
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -21,6 +22,7 @@ import {
   type RunEntry,
   type RunsResponse,
   type SessionEntry,
+  type SummaryResponse,
   type WorkResponse,
 } from '@cwd/shared';
 import { createApp } from './app.ts';
@@ -28,8 +30,9 @@ import { loadConfig } from './config.ts';
 import { importReport } from './db/import.ts';
 import { openDb } from './db/open.ts';
 import { listUnits, setSeenAt, setShowing, type StoredUnit } from './db/read.ts';
+import { missingHashes, pageText, summaryRefs, summaryStore } from './db/summaries.ts';
 import { goalKey, projectKey, runKey, sessionKey } from './keys.ts';
-import { runReporter } from './reporter.ts';
+import { fetchPages, runReporter } from './reporter.ts';
 import { contextSums } from './views/context.ts';
 import { weekSums } from './views/home.ts';
 import { dispatchCost, kitsOf, reviewSums } from './views/kits.ts';
@@ -38,6 +41,7 @@ import { storedBranches, storedNames, storedSessionRoots } from './views/runs.ts
 import { forbiddenStrings, leaks } from './views/scope.ts';
 import { skillSums } from './views/skills.ts';
 import { cr6Of, ruleSums, stepSums, unitSums } from './views/steps.ts';
+import { changeSummary, runSummary } from './views/summaries.ts';
 import { runTime } from './views/weeks.ts';
 import { goalHomes, goalView, levels } from './views/work.ts';
 
@@ -387,6 +391,7 @@ else {
   const db = openDb(join(dir, 'dashboard.sqlite'));
   try {
     importReport(db, loaded.report, result.json as { runs: unknown[]; sessions: unknown[]; totals: unknown }, new Date());
+    const pagesFailed = await fetchPages(db, config, () => new Date());
     const storedRuns = listUnits(db, 'run');
     const storedSessions = listUnits(db, 'session');
     const units = [...storedRuns, ...storedSessions];
@@ -398,9 +403,10 @@ else {
     const unitParts = (unit: StoredUnit<RunEntry | SessionEntry>) => unitPcts(unit.merged);
     const estimateParts = (estimates: Estimates | undefined) => estimates?.byAccount ?? [];
     const names = storedNames(storedRuns);
+    const store = summaryStore(db);
     const goalParts = (goal: string) =>
       estimateParts(
-        goalView({ runs: storedRuns, sessions: storedSessions, key: goalKey(goal), scope: null, names, accounts })
+        goalView({ runs: storedRuns, sessions: storedSessions, key: goalKey(goal), scope: null, names, accounts, store })
           ?.estimates,
       );
     const workParts = {
@@ -431,6 +437,18 @@ else {
         `${starters.filter((key) => !sessionKeys.has(key)).length} starters not stored`,
     );
 
+    // The summary references and how many of their pages, each once, are stored, missing or too large to ask for; a
+    // failed page command prints a fixed line, since its error can name a hash or a path.
+    const refs = summaryRefs(db);
+    const referenced = new Set(refs.map((ref) => ref.hash));
+    const missing = missingHashes(db).length;
+    const tooLarge = referenced.size - store.stored.size - missing;
+    console.log(
+      `summaries: ${refs.length} references, ${store.stored.size} pages stored, ${missing} missing` +
+        (tooLarge ? `, ${tooLarge} too large` : ''),
+    );
+    if (pagesFailed) console.log('summary pages: not fetched');
+
     // Everything was seen before the import, so the home feed holds every run and warning.
     setSeenAt(db, new Date(0));
     const branches = storedBranches(storedRuns);
@@ -458,8 +476,8 @@ else {
     app.onError((error) => {
       throw error;
     });
-    const get = async (path: string) =>
-      (await app.request(path, { headers: { Host: `localhost:${config.port}` } })).json();
+    const request = (path: string) => app.request(path, { headers: { Host: `localhost:${config.port}` } });
+    const get = async (path: string) => (await request(path)).json();
     const list = (await get('/api/runs?weeks=52')) as RunsResponse;
     const paths = [
       '/api/status',
@@ -483,6 +501,12 @@ else {
     const kits = (await get('/api/kits?weeks=52')) as KitsResponse;
     const kitPages = kits.kits.map((kit) => `/api/kits?weeks=52&kit=${encodeURIComponent(kit)}`);
     const pages = list.runs.map((run) => `/api/runs/${run.key}`);
+    // Each listed change's and run's summary.
+    const summaries = [
+      ...listed.goals.flatMap((goal) => goal.rows.map((row) => ({ of: 'change' as const, key: row.key }))),
+      ...list.runs.map((run) => ({ of: 'run' as const, key: run.key })),
+    ];
+    const summaryPaths = summaries.map(({ of, key }) => `/api/summaries/${of}/${key}`);
     const routes = [
       '/api/runs?weeks=52',
       '/api/work?weeks=52',
@@ -492,9 +516,24 @@ else {
       ...changePages.map(() => '/api/work/changes/:key'),
       ...goalPages.map(() => '/api/work/goals/:key'),
       ...kitPages.map(() => '/api/kits?weeks=52'),
+      ...summaries.map(({ of }) => `/api/summaries/${of}/:key`),
     ];
     const fetched = [...paths, ...pages, ...changePages, ...goalPages, ...kitPages];
-    const bodies = [list, listed, kits, ...(await Promise.all(fetched.map(get)))];
+    const facts = (await Promise.all(summaryPaths.map(get))) as SummaryResponse[];
+    const bodies = [list, listed, kits, ...(await Promise.all(fetched.map(get))), ...facts];
+    // The references of the listed units whose page is stored and whose summary showing mode answers as none; a change
+    // of one run shows that run's (its `of`), counted there.
+    const changesByKey = new Map(work.changes.map((change) => [change.key, change]));
+    const runsByKey = new Map(storedRuns.map((run) => [run.key, run]));
+    const heldBack = summaries.filter(({ of, key }, i) => {
+      const own = (
+        of === 'change'
+          ? changeSummary(changesByKey.get(key)!, store, null)
+          : runSummary(runsByKey.get(key)!, store, null)
+      )?.facts;
+      return own?.of === of && own.arrived && facts[i]!.summary === null;
+    });
+    console.log(`summaries held back: ${heldBack.length}`);
     // A leak's kinds of hidden string, never the string itself.
     const kindsOf = (s: string) => (s === homedir() ? ['home folder'] : (strings.kinds.get(s) ?? [])).join(', ');
     // A leak found as a whole word in no response (leaks' words) is counted apart, since it may be part of a key or a
@@ -512,6 +551,18 @@ else {
         const place = [inKeys.includes(s) && 'a key', inValues.includes(s) && 'a value'].filter(Boolean).join(' and ');
         const word = words.includes(s) ? '' : ', inside a word';
         lines.add(`showing leak: ${routes[i]}: ${kindsOf(s)}, in ${place}${word}`);
+      }
+    }
+    // The summary pages showing mode serves, by the page's own rule (summaryShown): whole words of its pageText, hidden
+    // branches aside.
+    const inPages = forbidden.filter((s) => kindsOf(s) !== 'branch');
+    for (const [i, path] of summaryPaths.entries()) {
+      const page = await request(`${path}/page`);
+      if (page.status !== 200) continue;
+      const found = leaks(pageText(await page.text()), inPages, strings.shown, true);
+      count += found.length;
+      for (const s of found) {
+        lines.add(`showing leak: /api/summaries/${summaries[i]!.of}/:key/page: ${kindsOf(s)}, in a value`);
       }
     }
     console.log(count === 0 ? 'showing: pass' : `showing: ${count} leaks (${inside} inside words)`);

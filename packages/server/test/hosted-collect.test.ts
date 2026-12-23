@@ -7,6 +7,7 @@ import type { StatusResponse } from '@cwd/shared';
 import { fixture } from '../../shared/test/fixture.ts';
 import { imports } from '../src/db/schema.ts';
 import { clearCursor, getCursor, lastImport, listUnits } from '../src/db/read.ts';
+import { missingHashes, summaryPage } from '../src/db/summaries.ts';
 import { getAccount, listTokens, revokeToken } from '../src/hosted/accounts.ts';
 import { runKey } from '../src/keys.ts';
 import { A, B, hostedApp, NOW, PUBLIC_HOST, twoAccounts } from './hosted-helpers.ts';
@@ -195,6 +196,56 @@ describe('POST /api/collect', () => {
 
   test('a GET is a 405', async () => {
     expect((await collect('/api/collect', tokenA)).status).toBe(405);
+  });
+});
+
+describe('the summary pages', () => {
+  const { pages } = fixture('summary-pages') as { pages: Record<string, string> };
+  const missing = async (token: string) => (await collect('/api/collect/pages/missing', token)).json();
+  const postPages = (token: string, body: BodyInit) => collect('/api/collect/pages', token, { method: 'POST', body });
+
+  test("the missing ones are listed, and those posted are stored in the token's own account file only", async () => {
+    expect(await missing(tokenA)).toEqual({ pages: [] });
+    expect((await post(tokenA, exportWith('state-a:3'))).status).toBe(204);
+    const before = (await missing(tokenA)) as { pages: string[] };
+    expect([...before.pages].sort()).toEqual(['0'.repeat(64), ...Object.keys(pages)].sort());
+
+    expect((await postPages(tokenA, gzipSync(JSON.stringify({ pages })))).status).toBe(204);
+    expect(await missing(tokenA)).toEqual({ pages: ['0'.repeat(64)] });
+    for (const [hash, html] of Object.entries(pages)) {
+      expect(summaryPage(db(A.id), hash)).toBe(html);
+      expect(summaryPage(db(B.id), hash)).toBeNull();
+    }
+  });
+
+  test('a page not asked for, or under another hash, is not stored', async () => {
+    const body = gzipSync(JSON.stringify({ pages: { ...pages, ['0'.repeat(64)]: '<p>invented</p>' } }));
+    expect((await postPages(tokenA, body)).status).toBe(204);
+    expect((await post(tokenA, exportWith('state-a:3'))).status).toBe(204);
+    expect(missingHashes(db(A.id))).toHaveLength(3);
+    expect((await postPages(tokenA, body)).status).toBe(204);
+    expect(missingHashes(db(A.id))).toEqual(['0'.repeat(64)]);
+  });
+
+  test('a body that is not gzipped JSON is a 400, with no failure stored', async () => {
+    expect((await postPages(tokenA, JSON.stringify({ pages }))).status).toBe(400);
+    expect((await postPages(tokenA, gzipSync('not json'))).status).toBe(400);
+    expect(lastImport(db(A.id))).toBeNull();
+  });
+
+  test('a body past 32 MB, or that unzips past 64 MB, is a 413', async () => {
+    expect((await postPages(tokenA, new Uint8Array(33 * 1024 * 1024))).status).toBe(413);
+    expect((await postPages(tokenA, gzipSync(Buffer.alloc(65 * 1024 * 1024, ' ')))).status).toBe(413);
+  });
+
+  test('a GET of the pages is a 405', async () => {
+    expect((await collect('/api/collect/pages', tokenA)).status).toBe(405);
+  });
+
+  test('both routes are a 401 without a token', async () => {
+    const headers = { Host: PUBLIC_HOST };
+    expect((await hosted.app.request('/api/collect/pages/missing', { headers })).status).toBe(401);
+    expect((await hosted.app.request('/api/collect/pages', { method: 'POST', headers })).status).toBe(401);
   });
 });
 

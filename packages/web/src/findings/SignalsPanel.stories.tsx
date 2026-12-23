@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect } from 'storybook/test';
 import { findingsEmpty, findingsFull } from '../test/findings.ts';
+import { pairs } from '../test/table.ts';
 import { SignalsPanel } from './SignalsPanel.tsx';
 
 const meta = { component: SignalsPanel } satisfies Meta<typeof SignalsPanel>;
@@ -15,11 +16,6 @@ const SIGNALS = [
   'Findings declined or ruled',
   'Findings the session judged invalid',
 ];
-
-/** Each term of the panel's labelled pairs, with its value. */
-function pairs(canvasElement: HTMLElement): [string, string][] {
-  return [...canvasElement.querySelectorAll('dt')].map((dt) => [dt.textContent!, dt.nextElementSibling!.textContent!]);
-}
 
 /** Empty: every signal 0, and no API key, so the labeller is off. */
 export const Empty: Story = {

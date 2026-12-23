@@ -89,6 +89,15 @@ test("an unknown change's key says it isn't in the data any more", async ({ page
   await expect(page.getByRole('main').getByRole('link', { name: 'Work' })).toHaveAttribute('href', '/work');
 });
 
+test("a change's row opens to a link to its summary's page", async ({ page }) => {
+  await page.goto('/work');
+  await page.getByRole('button', { name: 'Details of Send webhooks for note changes' }).click();
+  await page.getByRole('link', { name: 'Read the summary' }).click();
+  await expect(page).toHaveURL(/\/work\/changes\/93550f5e88ff2028\/summary$/);
+  await expect(page.getByRole('heading', { name: 'Summary', level: 1 })).toBeVisible();
+  await expect(page.frameLocator('iframe').getByRole('heading', { name: 'Send webhooks for note changes', level: 1 })).toBeVisible();
+});
+
 // The Offline sync goal of report-work: `goalKey('Offline sync')` (server/test/work.test.ts).
 const GOAL = '/work/goals/843fdb9f8959fb12';
 

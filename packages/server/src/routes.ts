@@ -44,6 +44,7 @@ import {
   storedAccounts,
   type StoredUnit,
 } from './db/read.ts';
+import { missingHashes, savePages, summaryPage, summaryStore } from './db/summaries.ts';
 import {
   addInvite,
   addViewer,
@@ -86,6 +87,7 @@ import { skillsView } from './views/skills.ts';
 import { spendView } from './views/spend.ts';
 import { statusView } from './views/status.ts';
 import { stepsView } from './views/steps.ts';
+import { summaryView } from './views/summaries.ts';
 import { weeksView } from './views/weeks.ts';
 import { changeView, goalHomes, goalView, levels, workView } from './views/work.ts';
 
@@ -98,6 +100,17 @@ export function postOnly(c: Context): Response {
 const COLLECT_MAX_BODY = 32 * 1024 * 1024;
 const COLLECT_MAX_JSON = 64 * 1024 * 1024;
 const unzip = promisify(gunzip);
+
+// A summary page's headers: reporter HTML runs no script, loads nothing and has an opaque origin, even opened by itself.
+const SUMMARY_PAGE_HEADERS = {
+  'Content-Type': 'text/html; charset=utf-8',
+  'Content-Security-Policy':
+    "sandbox allow-popups allow-popups-to-escape-sandbox; default-src 'none'; img-src data:; " +
+    "style-src 'unsafe-inline'; font-src data:; frame-ancestors 'self'",
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'no-referrer',
+  'Cache-Control': 'private, no-cache',
+};
 
 // A GitHub login's syntax.
 const GITHUB_LOGIN = /^[A-Za-z0-9-]{1,39}$/;
@@ -226,6 +239,7 @@ export function registerRoutes(app: Hono<AppEnv>, deps: AppDeps): void {
         deps.now(),
         scopeFor(c, runs, sessions),
         storedAccounts(c.var.db),
+        summaryStore(c.var.db),
       ),
     );
   });
@@ -245,6 +259,7 @@ export function registerRoutes(app: Hono<AppEnv>, deps: AppDeps): void {
       labels,
       list,
       accounts: storedAccounts(c.var.db),
+      store: summaryStore(c.var.db),
     });
     // A hidden project's run is a 404, as if it weren't stored.
     return view ? c.json(view) : c.notFound();
@@ -458,6 +473,7 @@ export function registerRoutes(app: Hono<AppEnv>, deps: AppDeps): void {
         scope: scopeFor(c, runs, sessions),
         names: storedNames(runs),
         accounts: storedAccounts(c.var.db),
+        store: summaryStore(c.var.db),
       }),
     );
   });
@@ -475,6 +491,7 @@ export function registerRoutes(app: Hono<AppEnv>, deps: AppDeps): void {
       scope,
       names: storedNames(runs),
       accounts: storedAccounts(c.var.db),
+      store: summaryStore(c.var.db),
     });
     return view ? c.json(view) : c.notFound();
   });
@@ -489,49 +506,81 @@ export function registerRoutes(app: Hono<AppEnv>, deps: AppDeps): void {
       scope,
       names: storedNames(runs),
       accounts: storedAccounts(c.var.db),
+      store: summaryStore(c.var.db),
     });
     return view ? c.json(view) : c.notFound();
   });
 
+  // Summaries, task 5: a change's or run's summary facts, and its page's HTML while those facts say it has arrived; an
+  // unknown or hidden one is a 404.
+  const summaryOf = (c: Context<AppEnv>, of: string, key: string) => {
+    if (of !== 'change' && of !== 'run') return null;
+    const runs = listUnits(c.var.db, 'run');
+    const sessions = listUnits(c.var.db, 'session');
+    const scope = scopeFor(c, runs, sessions);
+    return summaryView({ of, key, runs, sessions, store: summaryStore(c.var.db), scope });
+  };
+  app.get('/api/summaries/:of/:key', (c) => {
+    const view = summaryOf(c, c.req.param('of'), c.req.param('key'));
+    return view ? c.json(view.response) : c.notFound();
+  });
+  app.get('/api/summaries/:of/:key/page', (c) => {
+    const hash = summaryOf(c, c.req.param('of'), c.req.param('key'))?.hash;
+    const html = hash ? summaryPage(c.var.db, hash) : null;
+    return html === null ? c.body(null, 404) : c.body(html, 200, SUMMARY_PAGE_HEADERS);
+  });
+
   // Hosted, task 5: the collector's cursor, export and failure, into the token's own account file. An export whose
   // reporter ran with another cursor than the stored one (`X-Collector-Cursor`), or, while a cursor is stored, with
-  // another state id or none, is refused before anything is stored: one machine feeds an account.
+  // another state id or none, is refused before anything is stored: one machine feeds an account. Then the summary
+  // pages: the hashes the account lacks, and the pages the collector sends for them (savePages checks each).
   const { hosted } = deps;
   if (hosted) {
     // The middleware sets the caller on every hosted /api/collect* (a token), /api/account* and /api/view (a session)
     // request.
     const caller = (c: Context<AppEnv>) => c.var.account as Account;
     const collected = (c: Context<AppEnv>) => setLastCollect(hosted.accounts, caller(c).id, deps.now());
+    const collectLimit = bodyLimit({ maxSize: COLLECT_MAX_BODY, onError: (c) => c.body(null, 413) });
+    // A gzipped JSON body, or the status that refuses it.
+    const gzippedJson = async (c: Context<AppEnv>): Promise<{ json: unknown } | { refused: 400 | 413 }> => {
+      try {
+        const body = await unzip(Buffer.from(await c.req.arrayBuffer()), { maxOutputLength: COLLECT_MAX_JSON });
+        return { json: JSON.parse(body.toString('utf8')) };
+      } catch (error) {
+        return { refused: error instanceof RangeError ? 413 : 400 };
+      }
+    };
     app.get('/api/collect/cursor', (c) => c.json({ cursor: getCursor(c.var.db) }));
-    app.post(
-      '/api/collect',
-      bodyLimit({ maxSize: COLLECT_MAX_BODY, onError: (c) => c.body(null, 413) }),
-      async (c) => {
-        const at = deps.now();
-        let json: unknown;
-        try {
-          const body = await unzip(Buffer.from(await c.req.arrayBuffer()), { maxOutputLength: COLLECT_MAX_JSON });
-          json = JSON.parse(body.toString('utf8'));
-        } catch (error) {
-          if (error instanceof RangeError) return c.body(null, 413);
-          recordImportFailure(c.var.db, 'collect failed: body is not gzipped JSON', at);
-          return c.body(null, 400);
-        }
-        // The cursor the collector's reporter ran with, none when the header is absent; it must still be the stored one.
-        const sent = c.req.header('X-Collector-Cursor') ?? null;
-        const stored = getCursor(c.var.db);
-        const cursor = (json as { cursor?: unknown } | null)?.cursor;
-        const id = typeof cursor === 'string' ? splitCursor(cursor)?.id : undefined;
-        if (sent !== stored || (stored !== null && (id === undefined || id !== splitCursor(stored)?.id))) {
-          return c.json({ error: 'another machine feeds this account' }, 409);
-        }
-        if (!importJson(c.var.db, json, sent, at)) return c.body(null, 400);
-        collected(c);
-        hosted.requestLabels();
-        return c.body(null, 204);
-      },
-    );
+    app.post('/api/collect', collectLimit, async (c) => {
+      const at = deps.now();
+      const body = await gzippedJson(c);
+      if ('refused' in body) {
+        if (body.refused === 400) recordImportFailure(c.var.db, 'collect failed: body is not gzipped JSON', at);
+        return c.body(null, body.refused);
+      }
+      const { json } = body;
+      // The cursor the collector's reporter ran with, none when the header is absent; it must still be the stored one.
+      const sent = c.req.header('X-Collector-Cursor') ?? null;
+      const stored = getCursor(c.var.db);
+      const cursor = (json as { cursor?: unknown } | null)?.cursor;
+      const id = typeof cursor === 'string' ? splitCursor(cursor)?.id : undefined;
+      if (sent !== stored || (stored !== null && (id === undefined || id !== splitCursor(stored)?.id))) {
+        return c.json({ error: 'another machine feeds this account' }, 409);
+      }
+      if (!importJson(c.var.db, json, sent, at)) return c.body(null, 400);
+      collected(c);
+      hosted.requestLabels();
+      return c.body(null, 204);
+    });
     app.all('/api/collect', postOnly);
+    app.get('/api/collect/pages/missing', (c) => c.json({ pages: missingHashes(c.var.db) }));
+    app.post('/api/collect/pages', collectLimit, async (c) => {
+      const body = await gzippedJson(c);
+      if ('refused' in body) return c.body(null, body.refused);
+      savePages(c.var.db, body.json, deps.now());
+      return c.body(null, 204);
+    });
+    app.all('/api/collect/pages', postOnly);
     app.post('/api/collect/failure', async (c) => {
       const body = await c.req.json().catch(() => null);
       const error: unknown = body?.error;

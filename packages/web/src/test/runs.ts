@@ -8,6 +8,7 @@ import type {
   TimelineGroup,
   TimelineStep,
 } from '@cwd/shared';
+import { runSummary } from './summaries.ts';
 
 // Invented runs for the Runs list's and the run page's stories.
 
@@ -51,6 +52,7 @@ export const fullRun: RunRow = {
   tasks: 4,
   waves: 2,
   beforeSteps: false,
+  summary: runSummary.summary,
 };
 
 export const smallRun: RunRow = {
@@ -74,6 +76,7 @@ export const smallRun: RunRow = {
   tasks: 1,
   waves: 0,
   beforeSteps: false,
+  summary: null,
 };
 
 /** A record from before steps were logged: what it can't give is null. */
@@ -98,6 +101,7 @@ export const oldRun: RunRow = {
   tasks: null,
   waves: 0,
   beforeSteps: true,
+  summary: null,
 };
 
 export const runsFull: RunsResponse = {
@@ -296,6 +300,7 @@ export const runFull: RunPageResponse = {
   ],
   kits: [],
   kitChecks: [],
+  summary: runSummary.summary,
 };
 
 /** Findings for Left for later: the full run's (one deferred, one ruled, one applied, one open, two fixed), with one
@@ -336,6 +341,7 @@ export const runBeforeSteps: RunPageResponse = {
   phases: [],
   kits: [],
   kitChecks: [],
+  summary: null,
 };
 
 /** The full run on two accounts: Kestrel's and Juniper's estimates, Juniper with no Fable limit. */

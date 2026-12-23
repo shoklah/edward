@@ -1,13 +1,16 @@
 import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, describe, expect, test } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
+import { loadReport } from '@cwd/shared';
 import { fixture, fixturePath } from '../../shared/test/fixture.ts';
 import type { Config } from '../src/config.ts';
+import { importReport } from '../src/db/import.ts';
 import { openDb, type Db } from '../src/db/open.ts';
 import { getCursor, lastGoodImport, lastImport, listUnits } from '../src/db/read.ts';
-import { runKey } from '../src/keys.ts';
-import { importOnce, runReporter } from '../src/reporter.ts';
+import { missingHashes, summaryPage, summaryStore } from '../src/db/summaries.ts';
+import { runKey, sha256 } from '../src/keys.ts';
+import { fetchPages, importOnce, pagesCommand, runReporter } from '../src/reporter.ts';
 
 const AT = new Date('2026-11-10T18:00:00Z');
 const TIMEOUT = 10_000;
@@ -118,25 +121,27 @@ describe('runReporter', () => {
   });
 });
 
-describe('importOnce', () => {
-  function setup(reporterCommand: string[]): { db: Db; config: Config } {
-    const dataDir = join(tempDir(), 'data dir');
-    const db = openDb(join(dataDir, 'dashboard.sqlite'));
-    dbs.push(db);
-    const config: Config = {
-      dataDir,
-      port: 4317,
-      reporterCommand,
-      runLog: join(dataDir, 'workflow-log.jsonl'),
-      projectsDir: join(dataDir, 'projects'),
-      reporterTimeoutMs: TIMEOUT,
-      aliases: {},
-      mode: 'local',
-      server: null,
-    };
-    return { db, config };
-  }
+/** A fresh database and a config whose reporter is `reporterCommand`. */
+function setup(reporterCommand: string[]): { db: Db; config: Config } {
+  const dataDir = join(tempDir(), 'data dir');
+  const db = openDb(join(dataDir, 'dashboard.sqlite'));
+  dbs.push(db);
+  const config: Config = {
+    dataDir,
+    port: 4317,
+    reporterCommand,
+    pagesCommand: null,
+    runLog: join(dataDir, 'workflow-log.jsonl'),
+    projectsDir: join(dataDir, 'projects'),
+    reporterTimeoutMs: TIMEOUT,
+    aliases: {},
+    mode: 'local',
+    server: null,
+  };
+  return { db, config };
+}
 
+describe('importOnce', () => {
   test('imports the report', async () => {
     const { db, config } = setup(['sh', '-c', 'cat "$0"', fixturePath('report-full')]);
     await importOnce(db, config, () => AT);
@@ -146,6 +151,7 @@ describe('importOnce', () => {
       categories: null,
       accounts: fixture('report-full').accounts,
       skillsCheck: null,
+      changeSummaries: null,
     });
     expect(listUnits(db, 'run')).toHaveLength(5);
   });
@@ -286,5 +292,122 @@ describe('importOnce', () => {
     const last = lastImport(db);
     expect(last).toMatchObject({ at: AT, ok: false });
     expect(last?.error).toMatch(/^import failed: /);
+  });
+
+  test('fetches the summary pages the export names', async () => {
+    const { db, config } = setup(['sh', '-c', 'cat "$0"', fixturePath('report-work')]);
+    const pages = ['sh', '-c', 'cat "$0"', fixturePath('summary-pages')];
+    await importOnce(db, { ...config, pagesCommand: pages }, () => AT);
+    expect(lastImport(db)).toEqual({ at: AT, ok: true, error: null });
+    expect(missingHashes(db)).toEqual(['0'.repeat(64)]);
+    const { pages: written } = fixture('summary-pages') as { pages: Record<string, string> };
+    expect(Object.keys(written)).toHaveLength(2);
+    for (const [hash, html] of Object.entries(written)) expect(summaryPage(db, hash)).toBe(html);
+  });
+
+  test('a failing page command is only logged, without its output, and the import stays good', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const { db, config } = setup(['sh', '-c', 'cat "$0"', fixturePath('report-work')]);
+      await importOnce(db, { ...config, pagesCommand: ['sh', '-c', 'echo nope; exit 3'] }, () => AT);
+      expect(lastImport(db)).toEqual({ at: AT, ok: true, error: null });
+      expect(summaryStore(db).stored.size).toBe(0);
+      expect(log.mock.calls).toEqual([['summary pages: reporter exited with 3']]);
+    } finally {
+      log.mockRestore();
+    }
+  });
+
+  test('a failed import asks for no page', async () => {
+    const marker = join(tempDir(), 'pages asked');
+    const { db, config } = setup(['sh', '-c', 'cat "$0"', fixturePath('report-work')]);
+    await importOnce(db, config, () => AT);
+    const pages = ['sh', '-c', 'touch "$0"', marker];
+    await importOnce(db, { ...config, reporterCommand: ['sh', '-c', ':'], pagesCommand: pages }, () => AT);
+    expect(lastImport(db)?.ok).toBe(false);
+    expect(existsSync(marker)).toBe(false);
+  });
+});
+
+describe('pagesCommand', () => {
+  const hashes = ['a'.repeat(64), 'b'.repeat(64)];
+
+  test("is the reporter's with --summary-pages and the hashes", () => {
+    const { config } = setup(['python3', 'report.py', '--json']);
+    expect(pagesCommand(config, hashes)).toEqual(['python3', 'report.py', '--json', '--summary-pages', ...hashes]);
+  });
+
+  test("is the config's own when it names one, followed by the hashes", () => {
+    const { config } = setup(['python3', 'report.py', '--json']);
+    expect(pagesCommand({ ...config, pagesCommand: ['cat', 'pages.json'] }, hashes)).toEqual([
+      'cat',
+      'pages.json',
+      ...hashes,
+    ]);
+  });
+});
+
+describe('fetchPages', () => {
+  const html = Array.from({ length: 45 }, (_, i) => `<p>Invented page ${i}</p>`);
+  const pages = Object.fromEntries(html.map((page) => [sha256(page), page]));
+
+  /** A database whose last import names the 45 pages, and a page command that logs each call's hashes, fails its second
+   * call and otherwise prints the asked pages. */
+  function setupPages(): { db: Db; config: Config; calls: () => string[][] } {
+    const { db, config } = setup([]);
+    const raw = fixture('report-full');
+    const spec = { project: '/invented/harbor', path: 'docs/specs/pages-design.md' };
+    raw.change_summaries = Object.keys(pages).map((hash) => ({ spec, hash }));
+    const loaded = loadReport(raw);
+    if (!loaded.ok) throw new Error('the fixture does not load');
+    importReport(db, loaded.report, { runs: raw.runs, sessions: raw.sessions, totals: raw.totals }, AT);
+    const dir = tempDir();
+    const file = join(dir, 'pages.json');
+    const callsFile = join(dir, 'calls.txt');
+    writeFileSync(file, JSON.stringify(pages));
+    const script = `
+      const { appendFileSync, readFileSync } = require('node:fs');
+      const [file, callsFile, ...hashes] = process.argv.slice(1);
+      appendFileSync(callsFile, hashes.join(' ') + '\\n');
+      if (readFileSync(callsFile, 'utf8').trim().split('\\n').length === 2) {
+        console.error('call two');
+        process.exit(4);
+      }
+      const pages = JSON.parse(readFileSync(file, 'utf8'));
+      console.log(JSON.stringify({ pages: Object.fromEntries(hashes.map((hash) => [hash, pages[hash]])) }));
+    `;
+    return {
+      db,
+      config: { ...config, pagesCommand: [...nodeScript(script), file, callsFile] },
+      calls: () =>
+        readFileSync(callsFile, 'utf8')
+          .trim()
+          .split('\n')
+          .map((line) => line.split(' ')),
+    };
+  }
+
+  test('asks for 20 at a time and goes on after a failed call', async () => {
+    const { db, config, calls } = setupPages();
+    const hashes = missingHashes(db);
+    expect(await fetchPages(db, config, () => AT)).toBe('reporter exited with 4: call two');
+    expect(calls()).toEqual([hashes.slice(0, 20), hashes.slice(20, 40), hashes.slice(40)]);
+    expect(missingHashes(db)).toEqual(hashes.slice(20, 40));
+  });
+
+  test('with nothing missing, runs no command', async () => {
+    const { db, config } = setup([]);
+    expect(await fetchPages(db, config, () => AT)).toBeNull();
+  });
+
+  test("a store that throws is a failed call, named by the error's name only", async () => {
+    const { db, config, calls } = setupPages();
+    db.$client.exec(
+      "CREATE TRIGGER fail_page BEFORE INSERT ON summary_pages BEGIN SELECT RAISE(ABORT, 'database is locked'); END",
+    );
+    const hashes = missingHashes(db);
+    expect(await fetchPages(db, config, () => AT)).toBe('pages not stored (SqliteError)');
+    expect(calls()).toHaveLength(3);
+    expect(missingHashes(db)).toEqual(hashes);
   });
 });

@@ -17,8 +17,9 @@ import { openDb, type Db } from '../src/db/open.ts';
 import { importReport, recordImportFailure } from '../src/db/import.ts';
 import { getShowing, getShownProjects, setSeenAt, setShowing } from '../src/db/read.ts';
 import { state } from '../src/db/schema.ts';
+import { pageText } from '../src/db/summaries.ts';
 import { projectKey, runKey } from '../src/keys.ts';
-import { forbiddenStrings, leaks, maskText, scopeOf, showFacts } from '../src/views/scope.ts';
+import { forbiddenStrings, leaks, maskText, readable, scopeOf, showFacts, summaryShown, type Scope } from '../src/views/scope.ts';
 
 const PORT = 4317;
 const HOST = `localhost:${PORT}`;
@@ -164,6 +165,7 @@ test('maskText replaces only whole words', () => {
     branches: [],
     goals: [],
     accounts: [],
+    homes: [],
   };
   expect(maskText(scope, 'rapid api')).toBe('rapid another project');
   expect(maskText(scope, 'rapid-api')).toBe('rapid-another project');
@@ -437,4 +439,123 @@ test('with report-v6 and showing on, home and compliance hold no hidden root, br
   for (const body of [home, await get('/api/compliance?resolved=1&weeks=52')]) {
     expect(leaks(body, [...strings.forbidden, '/Users/example'], strings.shown)).toEqual([]);
   }
+});
+
+// What a summary page is tested against: a hidden project, goal and branch, a shown project and the owner's home.
+const PAGE_SCOPE: Scope = {
+  shown: new Set(),
+  names: new Map(),
+  kept: ['tidepool-api'],
+  hidden: ['lantern-notes'],
+  branches: ['main'],
+  goals: ['Offline sync'],
+  accounts: [],
+  homes: ['/Users/example'],
+};
+
+test("scopeOf holds the home folders of every stored root, runs' and sessions' alike", () => {
+  expect(scopeOf([projectKey(WORK)], BRANCHES, {}, SESSION_ROOTS)!.homes).toEqual(['/Users/example']);
+  const sessions = ['/home/mika/notes', '/home/mika/Work/x', '/srv/notes'];
+  expect(scopeOf([projectKey(WORK)], BRANCHES, {}, sessions)!.homes).toEqual(['/Users/example', '/home/mika', '/srv/notes']);
+});
+
+test.each([
+  ['/var/home/mika/Work/app', '/var/home/mika'],
+  ['/mnt/c/Users/mika/app', '/mnt/c/Users/mika'],
+  ['/Volumes/Data/Users/mika/Work/app', '/Volumes/Data/Users/mika'],
+  // The first one wins: a longer prefix would let the owner's other paths through.
+  ['/home/mika/Work/home/app', '/home/mika'],
+  ['/root/app', '/root/app'],
+  ['/srv/code/app', '/srv/code'],
+])('with a root %s, a page holding a path under %s is held back', (root, home) => {
+  const scope = scopeOf([projectKey(root)], new Map([[root, ['main']]]), {}, [])!;
+  expect(scope.homes).toEqual([home]);
+  expect(summaryShown(scope, `<code>cd ${home}/src</code>`)).toBe(false);
+  expect(summaryShown(scope, '<p>Merged into main</p>')).toBe(true);
+});
+
+test.each([
+  'merged into main',
+  'lantern-notesy',
+  'a tidepool-api page',
+  '<p>x < y, offline and sync</p>',
+  pageText('<img src="data:image/png;base64,lantern-notes">ok'),
+  '<p class="lead" title="Notes &amp; more">Q&amp;A,&nbsp;offline</p><img alt="The team&#39;s\n sync">',
+  '<a href="https://x.test/a%2Fb?q=Notes%20and+offline%2Fqueue">100%</a>',
+  // Not UTF-8, so left as written.
+  '100%ff done',
+])('a summary page holding %j is shown', (text) => {
+  expect(summaryShown(PAGE_SCOPE, text)).toBe(true);
+});
+
+test.each([
+  'for Lantern-Notes users',
+  '<p class="lantern-notes">',
+  'Offline sync is next',
+  'see /users/example/Work/x',
+  'session 0f3c9a2e-5b7d-4c1e-9a8f-2d6b4e1c7a35',
+  '0f3c9a2e-5b7d-<b>4c1e</b>-9a8f-2d6b4e1c7a35',
+  'Offline\n   sync',
+  'Offline&nbsp;sync',
+  '<b>lantern</b>-notes',
+  '&#x2F;Users&#x2F;example&#x2F;x',
+  pageText('<td>data:lantern-notes</td>'),
+  // A bare `<` opens no tag, so the text after it is read.
+  '<p>x < Offline&nbsp;sync</p>',
+  // A tag can part two words as well as join one.
+  'Offline<br>sync',
+  '<tspan>Offline</tspan><tspan>sync</tspan>',
+  // An attribute a reader sees (a tooltip, an image's text), its entities decoded too.
+  '<svg aria-label="Offline&nbsp;sync">',
+  '<p title="Offline\n sync">',
+  // A link's percent escapes, and its `+` for a space.
+  '<a href="claude-cli://open?cwd=%2FUsers%2Fexample%2FWork%2Fx">Resume here</a>',
+  '<a href="https://x.test/?p=a%2Flantern-notes">',
+  '<a href="https://github.com/o/r/issues?q=Offline%20sync">',
+  '<a href="https://x.test/?q=Offline+sync">',
+])('a summary page holding %j is held back', (text) => {
+  expect(summaryShown(PAGE_SCOPE, text)).toBe(false);
+});
+
+test.each(['Rowan&#39;s team', 'R&amp;D', '<img alt="R&amp;D">'])('a summary page writing a hidden name as %j is held back', (text) => {
+  const scope = { ...PAGE_SCOPE, accounts: ["Rowan's team"], hidden: ['lantern-notes', 'R&D'] };
+  expect(summaryShown(scope, text)).toBe(false);
+});
+
+test('a hidden name holding two spaces is found as written', () => {
+  expect(summaryShown({ ...PAGE_SCOPE, goals: ['Big  launch'] }, '<p>Big  launch</p>')).toBe(false);
+});
+
+test('a hidden name holding a `+` is found in an attribute as in a link', () => {
+  const scope = { ...PAGE_SCOPE, goals: ['C++ port'] };
+  expect(summaryShown(scope, '<img alt="C++&nbsp;port">')).toBe(false);
+  expect(summaryShown(scope, '<a href="https://x.test/?q=C%2B%2B+port">')).toBe(false);
+});
+
+test('every summary page is shown with no scope', () => {
+  expect(summaryShown(null, 'lantern-notes in /Users/example/Work/lantern-notes')).toBe(true);
+});
+
+test.each([
+  ['<b>lantern</b>-notes', '', 'lantern-notes'],
+  ['a<br/>b<!-- c --><?d?></p>e', ' ', 'a b e'],
+  ['1 < 2 <3', '', '1 < 2 <3'],
+  ['<p title="a&amp;b">c\n d</p>', undefined, '<p title="a&b">c d</p>'],
+  ['kept <p never closed', '', 'kept '],
+  ['&lt;b&gt; &quot;x&quot; &apos;y&apos; &amp;lt; &#65;&#x42;&#X43;', '', `<b> "x" 'y' &lt; ABC`],
+  // A browser reads these with no `;` too.
+  ['R&ampD &#82&#x44', '', 'R&D RD'],
+  ['a &nbsp;\n\u00a0 b', '', 'a b'],
+  // Not a character, or a name this doesn't decode: as written.
+  ['&#1114112; &#x110000; &eacute;', '', '&#1114112; &#x110000; &eacute;'],
+])('readable reads %j with a tag as %j', (text, tag, read) => {
+  expect(readable(text, tag)).toBe(read);
+});
+
+// A tag pattern that needs its `>` is quadratic on the first three, and would take minutes.
+test.each(['<', '<a ', '<!--', '&#', '&#x1', ' ', '%2F', '%ff '])('summaryShown takes linear time on %j repeated', (opener) => {
+  const text = opener.repeat((1024 * 1024) / opener.length);
+  const start = performance.now();
+  summaryShown(PAGE_SCOPE, text);
+  expect(performance.now() - start).toBeLessThan(2000);
 });

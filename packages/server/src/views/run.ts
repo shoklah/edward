@@ -10,11 +10,13 @@ import {
 import type { ActiveList } from '../categories.ts';
 import type { StoredLabel } from '../db/labels.ts';
 import type { StoredUnit, StoredWarning } from '../db/read.ts';
+import type { SummaryStore } from '../db/summaries.ts';
 import { maskKits } from './kits.ts';
 import { agentRows, maskModels, modelSums } from './models.ts';
 import { accountsView, rootOf, runView } from './runs.ts';
 import { maskOffers, maskText, type Scope } from './scope.ts';
 import { shownSession } from './sessions.ts';
+import { runSummary } from './summaries.ts';
 import { levels, listedGoal, runChange } from './work.ts';
 import { maskPhase } from './spend.ts';
 
@@ -24,8 +26,8 @@ function finished(at: string | null): number {
 }
 
 /**
- * The run page: runView of the run (null when its project is hidden), with its change (runChange) and goal (listedGoal),
- * its session (the stored one whose file is its transcript, with its key) and the one it handed off to (its context's
+ * The run page: runView of the run (null when its project is hidden), with its change (runChange), goal
+ * (listedGoal) and summary (runSummary), its session (the stored one whose file is its transcript, with its key) and the one it handed off to (its context's
  * `handoff_to`), each as shownSession names it; the other stored runs of
  * its project root and branch, in the order they finished (none without a branch); its offers, later fixes (no sha), agents (agentRows over modelSums), main session, phases'
  * costs (modelsCost) and kits with their last check results (maskKits), never a kit's files. With a scope, offers' skills (maskOffers) and fixes' subjects (maskText) are masked, agents and the main session
@@ -41,6 +43,7 @@ export function runPageView(input: {
   labels: Map<string, StoredLabel>;
   list: ActiveList | null;
   accounts: ReportAccount[];
+  store: SummaryStore;
 }): RunPageResponse | null {
   const { run, runs, sessions, names, scope } = input;
   const view = runView(run, input.warnings, names, scope, input.labels, input.list);
@@ -68,6 +71,7 @@ export function runPageView(input: {
     ),
     change: runChange(work, scope, run.key),
     goal: listedGoal(work, scope, run.key),
+    summary: runSummary(run, input.store, scope)?.facts ?? null,
     session: held && shownHeld ? { key: held.key, ...shownHeld } : null,
     handoffTo: sessionOf(handoffTo ? sessions.find((s) => s.key === handoffTo) : undefined),
     // A run with no branch has no branch to share; the others come in the order they finished, unknown times last.

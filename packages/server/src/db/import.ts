@@ -5,6 +5,7 @@ import { mergeKnown } from './merge.ts';
 import type { Db, Tx } from './open.ts';
 import { clearCursor, setCursor, setSeenAt } from './read.ts';
 import { imports, units, unitVersions, warnings } from './schema.ts';
+import { prunePages, rebuildPageTexts } from './summaries.ts';
 
 type Kind = 'run' | 'session';
 // The fields of a unit's raw JSON its derived rows read; the loader has already checked their shape.
@@ -88,6 +89,7 @@ export function isIncremental(sent: string | null, got: string | null | undefine
  * export's cursor, and then only its `removed` keys are marked missing; any other export is full, and a stored unit
  * absent from it is marked missing. A unit is never deleted. The export's cursor is stored with the import; an export
  * with none clears the stored cursor, so the next import resyncs in full. The first successful import sets the "seen" time, so the feed starts empty.
+ * The summary pages no reference names any more are deleted.
  */
 export function importReport(
   db: Db,
@@ -133,9 +135,11 @@ export function importReport(
         categories: report.categories ?? null,
         accounts: report.accounts ?? null,
         skillsCheck: report.skills_check ?? null,
+        changeSummaries: report.change_summaries ?? null,
       })
       .run();
     if (first) setSeenAt(tx, at);
+    prunePages(tx);
   });
 }
 
@@ -144,7 +148,8 @@ export function recordImportFailure(db: Db, error: string, at: Date): void {
   db.insert(imports).values({ at, ok: false, error }).run();
 }
 
-/** Rebuilds every derived value (merged, readable, firstSeenAt, the warnings) from the stored raw versions. */
+/** Rebuilds every derived value: merged, readable, firstSeenAt and the warnings from the stored raw versions, and the
+ * summary pages' text from their HTML. */
 export function rebuildDerived(db: Db): void {
   db.transaction((tx) => {
     tx.delete(warnings).run();
@@ -153,5 +158,6 @@ export function rebuildDerived(db: Db): void {
       const unit = `${v.kind} ${v.key}`;
       merged.set(unit, applyVersion(tx, v.kind, v.key, v.raw, v.receivedAt, merged.get(unit)));
     }
+    rebuildPageTexts(tx);
   });
 }

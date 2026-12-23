@@ -27,10 +27,12 @@ import {
   type WorkStep,
 } from '@cwd/shared';
 import type { StoredUnit } from '../db/read.ts';
+import type { SummaryStore } from '../db/summaries.ts';
 import { changeKey, goalKey, projectKey } from '../keys.ts';
 import { accountsView, period, periodStoredUnits, rootOf, storedFacts } from './runs.ts';
 import { maskText, showFacts, showSession, type Scope } from './scope.ts';
 import { heldRuns, sessionFacts, sessionRow, shownSession } from './sessions.ts';
+import { changeSummary } from './summaries.ts';
 
 /**
  * A change: the runs and plan records sharing a spec (else a plan file under one root, else one run) and the sessions
@@ -108,7 +110,7 @@ function titleOf(runs: StoredUnit<RunEntry>[], spec: SpecRef | null): string {
 }
 
 /** A change's title as a view shows it: with a scope, titleOf its runs in shown projects only, masked (maskText). */
-function changeTitle(change: Change, scope: Scope | null): string {
+export function changeTitle(change: Change, scope: Scope | null): string {
   const runs = scope ? change.runs.filter((run) => showSession(scope, rootOf(run))) : change.runs;
   return maskText(scope, titleOf(runs, change.spec));
 }
@@ -219,8 +221,8 @@ function rootName(scope: Scope | null, names: Map<string, string>, root: string)
 }
 
 /** A change's row: its whole totals, its title masked (maskText), its home named, its other projects the shown, named
- * ones by name and every one in the count. */
-function changeRow(change: Change, scope: Scope | null, names: Map<string, string>): ChangeRow {
+ * ones by name and every one in the count, and its summary (changeSummary), which with a scope reads its page's text. */
+function changeRow(change: Change, scope: Scope | null, names: Map<string, string>, store: SummaryStore): ChangeRow {
   const others = change.roots.filter((root) => root !== change.home);
   return {
     key: change.key,
@@ -237,6 +239,7 @@ function changeRow(change: Change, scope: Scope | null, names: Map<string, strin
     sessions: change.sessions.length,
     findings: change.findings,
     estimates: change.estimates,
+    summary: changeSummary(change, store, scope)?.facts ?? null,
   };
 }
 
@@ -472,12 +475,13 @@ export function changeView(input: {
   scope: Scope | null;
   names: Map<string, string>;
   accounts: ReportAccount[];
+  store: SummaryStore;
 }): ChangeResponse | null {
   const { scope, names, accounts } = input;
   const pages = pagesOf(input.runs, input.sessions, scope, names, accounts);
   const change = pages.levels.changes.find((c) => c.key === input.key);
   if (!change || !showSession(scope, change.home)) return null;
-  const { runs, sessions, findings, ...row } = changeRow(change, scope, names);
+  const { runs, sessions, findings, ...row } = changeRow(change, scope, names, input.store);
   const members = new Set(change.sessions.map((s) => s.key));
   return {
     ...row,
@@ -512,6 +516,7 @@ export function goalView(input: {
   scope: Scope | null;
   names: Map<string, string>;
   accounts: ReportAccount[];
+  store: SummaryStore;
 }): GoalResponse | null {
   const { scope, names, accounts } = input;
   const pages = pagesOf(input.runs, input.sessions, scope, names, accounts);
@@ -550,7 +555,7 @@ export function goalView(input: {
     findings: changes.reduce<number | null>((sum, c) => addKnown(sum, c.findings), null),
     estimates,
     graph: graphOf(pages, members, false, listed, 'Other goals', goal, unlisted),
-    changes: listed.map((change) => changeRow(change, scope, names)),
+    changes: listed.map((change) => changeRow(change, scope, names, input.store)),
     sessions: shownSessions(pages, members).map((unit) => workRow(pages, unit)),
   };
 }
@@ -572,6 +577,7 @@ export function workView(input: {
   scope: Scope | null;
   names: Map<string, string>;
   accounts: ReportAccount[];
+  store: SummaryStore;
 }): WorkResponse {
   const { query, scope, names, accounts } = input;
   const all = levels(input.runs, input.sessions, accounts);
@@ -597,7 +603,7 @@ export function workView(input: {
   }
 
   const goals: GoalSection[] = [...sections].map(([goal, members]) => {
-    const rows = members.map((change) => changeRow(change, scope, names));
+    const rows = members.map((change) => changeRow(change, scope, names, input.store));
     return {
       key: goal === null ? null : goalKey(goal),
       name: maskText(scope, goal),

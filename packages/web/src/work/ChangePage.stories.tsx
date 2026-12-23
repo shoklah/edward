@@ -64,6 +64,7 @@ export const Full: Story = {
       'Goal',
       'Project',
       'Other projects',
+      'Summary',
       'Path',
       'Stage',
       'Started',
@@ -80,6 +81,10 @@ export const Full: Story = {
       `/work/goals/${changeFull.goal!.key}`,
     );
     await expect(fact(header, 'Other projects')).toHaveTextContent('tidepool-api');
+    await expect(within(fact(header, 'Summary') as HTMLElement).getByRole('link', { name: 'Read the summary' })).toHaveAttribute(
+      'href',
+      `/work/changes/${changeFull.key}/summary`,
+    );
     await expect(fact(header, 'Started')).toHaveTextContent(formatDayTime(parseTime(changeFull.startedAt!)));
     await expect(fact(header, 'All-models usage')).toHaveTextContent('4.9%');
     await expect(fact(header, 'Fable usage')).toHaveTextContent('2.1%');
@@ -121,7 +126,7 @@ export const Full: Story = {
   },
 };
 
-/** A change of one project and one run, with no goal, spec or known usage: no Other projects or Spec, the dash for the
+/** A change of one project and one run, with no goal, spec, summary or known usage: no Other projects, Summary or Spec, the dash for the
  * goal and each usage, and no Project or Path column. */
 export const Small: Story = {
   args: { changeKey: changeSmall.key },
@@ -133,6 +138,7 @@ export const Small: Story = {
     const header = canvas.getByRole('heading', { level: 1 }).parentElement!.querySelector('dl')!;
     const terms = [...header.querySelectorAll('dt')].map((dt) => dt.textContent);
     await expect(terms).not.toContain('Other projects');
+    await expect(terms).not.toContain('Summary');
     await expect(terms).not.toContain('Spec');
     await expect(fact(header, 'Goal')).toHaveTextContent('no goal');
     await expect(fact(header, 'All-models usage')).toHaveTextContent('not known');
