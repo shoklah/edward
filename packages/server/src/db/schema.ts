@@ -72,7 +72,7 @@ export const summaryPages = sqliteTable('summary_pages', {
   html: text('html').notNull(),
   text: text('text').notNull(),
   bytes: integer('bytes').notNull(),
-  storedAt: time('stored_at'),
+  storedAt: time('stored_at').notNull(),
 });
 
 export const state = sqliteTable('state', {

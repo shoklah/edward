@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "aaae5018-f1d0-4cd7-857d-27dc12f3ba5d",
+  "id": "8304492b-15e8-45ee-8dbc-5d1e38e477a0",
   "prevId": "633bf659-3d22-4664-9b65-2ff5ccefdd2c",
   "tables": {
     "finding_labels": {
@@ -258,7 +258,7 @@
           "name": "stored_at",
           "type": "integer",
           "primaryKey": false,
-          "notNull": false,
+          "notNull": true,
           "autoincrement": false
         }
       },
