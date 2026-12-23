@@ -95,11 +95,11 @@ export const Empty: Story = {
     mockApi({ '/api/status': status, [`/api/runs/${oldRun.key}`]: runBeforeSteps });
   },
   play: async ({ canvas, canvasElement, userEvent }) => {
-    // Without a headline the branch stays the title, and no change, goal or session is known.
+    // Without a headline the branch stays the title, and no change, goal, session or summary is known.
     await expect(await canvas.findByRole('heading', { name: 'feat/import', level: 1 })).toBeVisible();
     const terms = pairs(canvasElement.querySelector('dl')!).map(([term]) => term);
     await expect(terms[0]).toBe('Project');
-    for (const term of ['Branch', 'Change', 'Goal', 'Session']) await expect(terms).not.toContain(term);
+    for (const term of ['Branch', 'Change', 'Goal', 'Session', 'Summary']) await expect(terms).not.toContain(term);
     const flow = canvas.getByRole('region', { name: 'Flow' });
     await expect(within(flow).getByText('Recorded before steps were logged: there is no flow to draw.')).toBeVisible();
     await expect(canvas.queryByRole('group', { name: "The run's flow" })).toBeNull();
@@ -134,13 +134,14 @@ export const Full: Story = {
   },
   play: async ({ canvas, canvasElement, userEvent }) => {
     await expect(await canvas.findByRole('heading', { name: fullRun.headline!, level: 1 })).toBeVisible();
-    // With a headline as its title, the branch moves into the facts, beside its change, goal and session.
+    // With a headline as its title, the branch moves into the facts, beside its change, goal, session and summary.
     await expect(pairs(canvasElement.querySelector('dl')!)).toEqual([
       ['Project', 'atlas'],
       ['Branch', 'feat/search'],
       ['Change', 'Plan full-text search'],
       ['Goal', 'Findability'],
       ['Session', 'Search page build'],
+      ['Summary', 'Read the summary'],
       ['Path', 'Full'],
       ['Stage', '1'],
       ['Time', '2 h 10'],
@@ -159,6 +160,7 @@ export const Full: Story = {
       'href',
       `/work?view=sessions&session=${runFull.session!.key}`,
     );
+    await expect(header.getByRole('link', { name: 'Read the summary' })).toHaveAttribute('href', `/runs/${fullRun.key}/summary`);
     const flow = canvas.getByRole('region', { name: 'Flow' });
     await expect(within(flow).getByRole('group', { name: "The run's flow" })).toBeVisible();
 

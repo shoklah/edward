@@ -68,16 +68,23 @@ export const Full: Story = {
     await expect(visibleTerms(opened)).toEqual(['Fable (%)', 'Time (min)', 'Tasks', 'Waves', 'Closed findings', 'Stops']);
     await expect(visibleValues(opened)).toEqual(['0.0', '25', '1', '0', '1', '0']);
 
-    // A titled run's chevron reads its title, and its opened row its change, linking to the change's page, goal and
-    // branch.
+    // A titled run's chevron reads its title, and its opened row its change, linking to the change's page, goal,
+    // summary, linking to its page, and branch.
     await userEvent.click(canvas.getByRole('button', { name: `Details of ${fullRun.headline}` }));
     const fullOpened = canvas.getAllByRole('row')[4];
-    await expect(visibleTerms(fullOpened).slice(0, 4)).toEqual(['Fable (%)', 'Change', 'Goal', 'Branch']);
-    await expect(visibleValues(fullOpened).slice(0, 4)).toEqual(['0.3', fullRun.change!.title, fullRun.goal!.name, 'feat/search']);
+    await expect(visibleTerms(fullOpened).slice(0, 5)).toEqual(['Fable (%)', 'Change', 'Goal', 'Summary', 'Branch']);
+    await expect(visibleValues(fullOpened).slice(0, 5)).toEqual([
+      '0.3',
+      fullRun.change!.title,
+      fullRun.goal!.name,
+      'Read the summary',
+      'feat/search',
+    ]);
     await expect(within(fullOpened).getByRole('link', { name: fullRun.change!.title })).toHaveAttribute(
       'href',
       `/work/changes/${fullRun.change!.key}`,
     );
+    await expect(within(fullOpened).getByRole('link', { name: 'Read the summary' })).toHaveAttribute('href', `/runs/${fullRun.key}/summary`);
 
     // A record from before steps with no title knows nothing more, so wide it has no toggle.
     await expect(canvas.queryByRole('button', { name: 'Details of feat/import' })).toBeNull();
@@ -108,6 +115,7 @@ export const Narrow: Story = {
       'Fable (%)',
       'Change',
       'Goal',
+      'Summary',
       'Branch',
       'Time (min)',
       'Tasks',
@@ -179,8 +187,8 @@ export const NoBranch: Story = {
   },
 };
 
-/** The runs of one change (a change's page): no Warnings column and no change, goal, waves or stops in the opened
- * row; Project and Path only when the change asks for them (several projects, a plan record). */
+/** The runs of one change (a change's page): no Warnings column and no change, goal, summary, waves or stops in
+ * the opened row; Project and Path only when the change asks for them (several projects, a plan record). */
 export const OfAChange: Story = {
   args: { runs: [fullRun, { ...smallRun, path: 'plan' }], of: { project: true, path: true } },
   decorators: [width(1000)],

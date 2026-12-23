@@ -8,6 +8,7 @@ import type {
   TimelineGroup,
   TimelineStep,
 } from '@cwd/shared';
+import { runSummary } from './summaries.ts';
 
 // Invented runs for the Runs list's and the run page's stories.
 
@@ -51,7 +52,7 @@ export const fullRun: RunRow = {
   tasks: 4,
   waves: 2,
   beforeSteps: false,
-  summary: null,
+  summary: runSummary.summary,
 };
 
 export const smallRun: RunRow = {
@@ -299,7 +300,7 @@ export const runFull: RunPageResponse = {
   ],
   kits: [],
   kitChecks: [],
-  summary: null,
+  summary: runSummary.summary,
 };
 
 /** Findings for Left for later: the full run's (one deferred, one ruled, one applied, one open, two fixed), with one

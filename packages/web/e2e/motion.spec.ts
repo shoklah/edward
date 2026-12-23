@@ -530,6 +530,20 @@ test.describe('a run', () => {
     expect(all.filter((a) => a.tag === 'H1')).toMatchObject([{ verb: 'condense', ms: 640 }]);
   });
 
+  test("a run's summary opened by its link: its title doesn't travel, as a change's", async ({ page }) => {
+    await watchPlayed(page);
+    await page.goto('/runs/2e10cc2ee4d14576', { waitUntil: 'networkidle' });
+    await rested(page);
+    await takePlayed(page);
+    await page.getByRole('link', { name: 'Read the summary' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Summary' })).toBeVisible();
+    await rested(page);
+    const all = await takePlayed(page);
+    // It condenses with the block that holds it.
+    expect(all.some((a) => a.verb === 'condense' && a.ms === 640)).toBe(true);
+    expect(all.filter((a) => a.tag === 'H1')).toEqual([]);
+  });
+
   test("a run opened from Home's feed, on the right, doesn't make the page scroll while its title travels", async ({ page }) => {
     await watchPlayed(page);
     await page.goto('/', { waitUntil: 'networkidle' });

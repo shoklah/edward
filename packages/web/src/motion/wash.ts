@@ -312,7 +312,8 @@ export function useWash(main: RefObject<HTMLElement | null>): ReactNode {
         if (fromLocation && pathChanged) arrived = true;
         if (!switched || !motionRuns()) return;
         const { rect, link } = sourceOf(switched.at);
-        wave(main.current!, rect, switched.copy, toLocation.pathname.startsWith('/runs/') ? link : null);
+        // A run's own page only: its summary's title isn't the link's.
+        wave(main.current!, rect, switched.copy, /^\/runs\/[^/]+$/.test(toLocation.pathname) ? link : null);
       }),
     ];
     return () => {

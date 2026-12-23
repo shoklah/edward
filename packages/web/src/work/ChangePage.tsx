@@ -6,6 +6,7 @@ import { ApiError, useLiveQuery } from '../api.ts';
 import { GoalLink } from '../components/GoalLink.tsx';
 import { Unknown } from '../components/Num.tsx';
 import { LINK, PageTitle, Pairs, Section, State } from '../components/Panel.tsx';
+import { SummaryLink } from '../components/SummaryLink.tsx';
 import { Time } from '../layout/StatusBanner.tsx';
 import {
   STAGE_LABELS,
@@ -36,7 +37,7 @@ export function estimateFacts(estimates: Estimates, accounts: AccountsView): [st
   ];
 }
 
-/** The change's facts, each a term over its value on the backdrop: Other projects and Spec only when it has them. */
+/** The change's facts, each a term over its value on the backdrop: Other projects, Summary and Spec only when it has them. */
 function Facts({ change }: { change: ChangeResponse }) {
   const time = (iso: string | null) => (iso ? <Time iso={iso} /> : <Unknown backdrop />);
   const pairs: [string, ReactNode][] = [
@@ -52,6 +53,7 @@ function Facts({ change }: { change: ChangeResponse }) {
     ...(change.otherCount > 0
       ? [['Other projects', otherProjectsLabel(change.otherProjects, change.otherCount)] as [string, ReactNode]]
       : []),
+    ...(change.summary ? [['Summary', <SummaryLink summary={change.summary} />] as [string, ReactNode]] : []),
     ['Path', pathLabel(change.path)],
     ['Stage', STAGE_LABELS[change.stage]],
     ['Started', time(change.startedAt)],
