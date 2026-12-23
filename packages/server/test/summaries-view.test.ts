@@ -8,10 +8,11 @@ import { createApp } from '../src/app.ts';
 import { importReport } from '../src/db/import.ts';
 import { openDb, type Db } from '../src/db/open.ts';
 import { listUnits, setShowing, storedAccounts } from '../src/db/read.ts';
-import { pageText, savePages } from '../src/db/summaries.ts';
+import { pageText, savePages, type SummaryStore } from '../src/db/summaries.ts';
 import { changeKey, projectKey, sha256 } from '../src/keys.ts';
 import { storedBranches, storedSessionRoots } from '../src/views/runs.ts';
-import { forbiddenStrings, leaks, scopeOf } from '../src/views/scope.ts';
+import { forbiddenStrings, leaks, scopeOf, type Scope } from '../src/views/scope.ts';
+import { runSummary } from '../src/views/summaries.ts';
 import { goalHomes, levels } from '../src/views/work.ts';
 
 const HOST = 'localhost:4317';
@@ -272,5 +273,87 @@ describe('with showing mode on', () => {
     for (const path of [`run/${WEBHOOKS_RUN}`, `change/${WEBHOOKS}`]) {
       expect((await facts(path)).title, path).toBe('Send webhooks to another project');
     }
+  });
+});
+
+describe("a page's remembered answer", () => {
+  // The scope showing tidepool-api alone, made anew as each request makes it, with these strings to test for.
+  const scopeWith = (strings: Partial<Scope> = {}): Scope => ({
+    ...scopeOf([projectKey(TIDEPOOL)], new Map([[TIDEPOOL, ['main']]]), {}, [])!,
+    ...strings,
+  });
+
+  /** Whether the webhooks run's summary shows under a scope while its page is `text`, and how often a page was read. */
+  function reader() {
+    importWork();
+    const run = listUnits(db, 'run').find((r) => r.key === WEBHOOKS_RUN)!;
+    let reads = 0;
+    const shows = (text: string, scope: Scope) => {
+      const hash = sha256(text);
+      const read = () => {
+        reads += 1;
+        return text;
+      };
+      const store: SummaryStore = { changes: [], stored: new Set([hash]), text: read };
+      const merged = { ...run.merged, summary: { hash } };
+      return runSummary({ ...run, merged }, store, scope) !== null;
+    };
+    return { shows, reads: () => reads };
+  }
+
+  test.each([
+    ['shown', 'Read once', true],
+    ['held back', 'Read once in /Users/example/x', false],
+  ])('a page %s is read once for equal scopes', (_, text, shown) => {
+    const { shows, reads } = reader();
+    expect([shows(text, scopeWith()), shows(text, scopeWith())]).toEqual([shown, shown]);
+    expect(reads()).toBe(1);
+  });
+
+  test.each([
+    ['hidden', { hidden: ['otter'] }],
+    ['goals', { goals: ['otter'] }],
+    ['accounts', { accounts: ['otter'] }],
+    ['homes', { homes: ['otter'] }],
+  ])("is not another scope's, whose %s differ", (field, strings) => {
+    const { shows } = reader();
+    const text = `An otter page, ${field}`;
+    expect(shows(text, scopeWith())).toBe(true);
+    expect(shows(text, scopeWith(strings))).toBe(false);
+    expect(shows(text, scopeWith())).toBe(true);
+  });
+
+  test("is not another scope's, whose kept names differ", () => {
+    const { shows } = reader();
+    const text = 'An otter-den page';
+    expect(shows(text, scopeWith({ hidden: ['otter'], kept: ['otter-den'] }))).toBe(true);
+    expect(shows(text, scopeWith({ hidden: ['otter'], kept: [] }))).toBe(false);
+  });
+
+  test("is not another scope's, whose names join to the same text", () => {
+    const { shows } = reader();
+    const text = 'An otter and a heron';
+    expect(shows(text, scopeWith({ hidden: ['otter,heron'] }))).toBe(true);
+    expect(shows(text, scopeWith({ hidden: ['otter', 'heron'] }))).toBe(false);
+    expect(shows(text, scopeWith({ hidden: ['otter","heron'] }))).toBe(true);
+  });
+
+  test('follows a change of the shown projects', async () => {
+    importRunPage('<p>As in lantern-notes</p>');
+    const summary = async () => (await facts(`run/${WEBHOOKS_RUN}`)).summary;
+    show(TIDEPOOL, LANTERN);
+    expect(await summary()).not.toBeNull();
+    show(TIDEPOOL);
+    expect(await summary()).toBeNull();
+    show(TIDEPOOL, LANTERN);
+    expect(await summary()).not.toBeNull();
+  });
+
+  test('is forgotten after 10,000 others', () => {
+    const { shows, reads } = reader();
+    shows('The first page', scopeWith());
+    for (let i = 0; i < 10_000; i += 1) shows(`Page ${i}`, scopeWith());
+    shows('The first page', scopeWith());
+    expect(reads()).toBe(10_002);
   });
 });

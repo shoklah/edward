@@ -17,6 +17,7 @@ export function SummaryPage({ of, unitKey }: { of: 'change' | 'run'; unitKey: st
   const path = `/api/summaries/${of}/${encodeURIComponent(unitKey)}`;
   const { data, error, isPending, isError } = useLiveQuery<SummaryResponse>(path);
   const summary = data?.summary;
+  // "no branch" in words, since the link back sits on the backdrop, where the dash would be muted.
   const name = data && runLabel(data.title, null);
   const facts: [string, ReactNode][] = [['Summary of', of === 'change' ? 'This change, every run' : 'This run']];
   if (summary?.writtenAt) facts.push(['Written', <Time iso={summary.writtenAt} />]);

@@ -88,7 +88,7 @@ export const Run: Story = {
   },
 };
 
-/** A run with no headline or branch, written at no known time: named as its link reads anywhere, and no Written. */
+/** A run with no headline or branch, written at no known time: its link back reads the words, not the dash, and no Written. */
 export const Unnamed: Story = {
   args: run,
   beforeEach: () => {

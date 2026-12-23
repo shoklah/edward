@@ -32,8 +32,9 @@ export type Scope = {
 // A session ID, bare or as its `<uuid>.jsonl` file.
 const SESSION_IDS = new RegExp(`${SESSION_ID.source}(?:\\.jsonl)?`, 'gi');
 
-// A path's home folder, `/Users/<name>` or `/home/<name>`.
-const HOME = /^\/(?:Users|home)\/[^/]+/;
+// A root's home folder: up to its first `/Users/<name>` or `/home/<name>`, wherever that sits, else its first two
+// segments.
+const HOME = /^.*?\/(?:Users|home)\/[^/]+|^(?:\/[^/]+){2}/;
 
 // The reporter's own names for who called the advisor (by_role): a main session and a subagent with no agent type, each
 // also "on Fable". Any other role is an agent type, which can name anything.

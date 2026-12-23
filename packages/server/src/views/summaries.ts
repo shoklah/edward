@@ -2,12 +2,30 @@ import { projectRoot } from '@cwd/shared';
 import type { RunEntry, SessionEntry, SummaryFacts, SummaryRef, SummaryResponse } from '@cwd/shared';
 import type { StoredUnit } from '../db/read.ts';
 import type { SummaryStore } from '../db/summaries.ts';
+import { sha256 } from '../keys.ts';
 import { rootOf } from './runs.ts';
 import { maskText, showSession, summaryShown, type Scope } from './scope.ts';
 import { changeTitle, levels, type Change } from './work.ts';
 
 /** A unit's summary: the facts a response carries, and beside them its page's hash, which none does. */
 type FoundSummary = { facts: SummaryFacts; hash: string };
+
+// summaryShown's answers, by page hash and every string of the scope it tests, so a repeat request neither reads nor
+// tests a page; emptied when full. A page's text depends on its hash alone, so accounts can share them.
+const ANSWERS = new Map<string, boolean>();
+const MAX_ANSWERS = 10_000;
+
+function pageShown(scope: Scope, hash: string, store: SummaryStore): boolean {
+  const { hidden, goals, accounts, kept, homes } = scope;
+  // As JSON, so no two scopes make one key.
+  const key = sha256(JSON.stringify([hash, hidden, goals, accounts, kept, homes]));
+  const known = ANSWERS.get(key);
+  if (known !== undefined) return known;
+  const shown = summaryShown(scope, store.text(hash));
+  if (ANSWERS.size >= MAX_ANSWERS) ANSWERS.clear();
+  ANSWERS.set(key, shown);
+  return shown;
+}
 
 // A reference's facts; with a scope, null unless its page is stored and summaryShown passes its text, and no link.
 function factsOf(
@@ -18,7 +36,7 @@ function factsOf(
   scope: Scope | null,
 ): FoundSummary | null {
   const arrived = store.stored.has(ref.hash);
-  if (scope && !(arrived && summaryShown(scope, store.text(ref.hash)))) return null;
+  if (scope && !(arrived && pageShown(scope, ref.hash, store))) return null;
   const link = scope ? null : (ref.link ?? null);
   return { facts: { of, key, arrived, writtenAt: ref.written_at ?? null, link }, hash: ref.hash };
 }

@@ -456,7 +456,22 @@ const PAGE_SCOPE: Scope = {
 test("scopeOf holds the home folders of every stored root, runs' and sessions' alike", () => {
   expect(scopeOf([projectKey(WORK)], BRANCHES, {}, SESSION_ROOTS)!.homes).toEqual(['/Users/example']);
   const sessions = ['/home/mika/notes', '/home/mika/Work/x', '/srv/notes'];
-  expect(scopeOf([projectKey(WORK)], BRANCHES, {}, sessions)!.homes).toEqual(['/Users/example', '/home/mika']);
+  expect(scopeOf([projectKey(WORK)], BRANCHES, {}, sessions)!.homes).toEqual(['/Users/example', '/home/mika', '/srv/notes']);
+});
+
+test.each([
+  ['/var/home/mika/Work/app', '/var/home/mika'],
+  ['/mnt/c/Users/mika/app', '/mnt/c/Users/mika'],
+  ['/Volumes/Data/Users/mika/Work/app', '/Volumes/Data/Users/mika'],
+  // The first one wins: a longer prefix would let the owner's other paths through.
+  ['/home/mika/Work/home/app', '/home/mika'],
+  ['/root/app', '/root/app'],
+  ['/srv/code/app', '/srv/code'],
+])('with a root %s, a page holding a path under %s is held back', (root, home) => {
+  const scope = scopeOf([projectKey(root)], new Map([[root, ['main']]]), {}, [])!;
+  expect(scope.homes).toEqual([home]);
+  expect(summaryShown(scope, `<code>cd ${home}/src</code>`)).toBe(false);
+  expect(summaryShown(scope, '<p>Merged into main</p>')).toBe(true);
 });
 
 test.each([
