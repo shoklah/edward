@@ -4,16 +4,18 @@ import type { AccountsView } from '../projects.ts';
 import type { Outcome, Path, ScoredKind } from '../report.ts';
 import type { AgentModels } from './models.ts';
 import type { SessionRow } from './sessions.ts';
+import type { SummaryFacts } from './summaries.ts';
 
 /** `GET /api/runs`'s query: `path`, `project` (a project's key), `weeks` (default 4), `warnings=1` and `goal` (a goal's
  * key). */
 export type RunsQuery = { path?: Path; project?: string; weeks: number; warnings: boolean; goal?: string };
 
 /** A run as the Runs view lists it: its facts, its change as Work lists it (null for a change of one run with no spec,
- * or one Work doesn't list) and its goal as Work lists it. */
+ * or one Work doesn't list), its goal as Work lists it and its own summary, null when it has none to show. */
 export type RunRow = RunFacts & {
   change: { key: string; title: string } | null;
   goal: { key: string; name: string } | null;
+  summary: SummaryFacts | null;
 };
 
 /** `GET /api/runs`: the runs finished in the last `weeks` weeks that match the filters, newest first, the key and
@@ -118,14 +120,15 @@ export type RunResponse = {
   categoryLabels: Record<string, string>;
 };
 
-/** `GET /api/runs/:key`: the run as `runView` builds it, with what surrounds it: its change and goal as the Runs view
- * gives them, the session whose file is its transcript (with its key) and the one it handed off to (null when not
+/** `GET /api/runs/:key`: the run as `runView` builds it, with what surrounds it: its change, goal and summary
+ * as the Runs view gives them, the session whose file is its transcript (with its key) and the one it handed off to (null when not
  * stored or not shown), the other runs of its project and branch, its offers, its later fixes (no sha), its agents as
  * modelSums names them, its main session's model and effort, its phases' costs, and its kits with each kit task's last
  * check result (the task null on a Small run). */
 export type RunPageResponse = RunResponse & AccountsView & {
   change: RunRow['change'];
   goal: RunRow['goal'];
+  summary: RunRow['summary'];
   session: Pick<SessionRow, 'key' | 'title' | 'sessionId'> | null;
   handoffTo: Pick<SessionRow, 'title' | 'sessionId'> | null;
   related: { key: string; path: Path | null; finishedAt: string | null }[];

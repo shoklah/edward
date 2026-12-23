@@ -2,6 +2,7 @@ import type { Estimates, RunFacts } from '../facts.ts';
 import type { AccountsView } from '../projects.ts';
 import type { FindingsQuery } from './findings.ts';
 import type { SessionRow } from './sessions.ts';
+import type { SummaryFacts } from './summaries.ts';
 
 /** How far a change got, or what a session held: a run (full or small), else a plan record, else neither. */
 export type WorkStep = 'design' | 'plan' | 'implementation';
@@ -11,7 +12,8 @@ export type WorkQuery = FindingsQuery & { goal?: string };
 
 /**
  * A change as the Changes view lists it: its key, title, home project's name (null for "other project", a root no
- * stored run has), its other projects (the shown, named ones by name, every one in the count), path, stage, last activity and whole totals, units outside the period included.
+ * stored run has), its other projects (the shown, named ones by name, every one in the count), path, stage,
+ * last activity, whole totals (units outside the period included) and summary, null when it has none to show.
  */
 export type ChangeRow = {
   key: string;
@@ -26,6 +28,7 @@ export type ChangeRow = {
   sessions: number;
   findings: number | null;
   estimates: Estimates;
+  summary: SummaryFacts | null;
 };
 
 /** A goal's section (key and name null for "No goal"): open when a change of it was active this week, its totals the

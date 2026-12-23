@@ -239,6 +239,7 @@ export function registerRoutes(app: Hono<AppEnv>, deps: AppDeps): void {
         deps.now(),
         scopeFor(c, runs, sessions),
         storedAccounts(c.var.db),
+        summaryStore(c.var.db),
       ),
     );
   });
@@ -258,6 +259,7 @@ export function registerRoutes(app: Hono<AppEnv>, deps: AppDeps): void {
       labels,
       list,
       accounts: storedAccounts(c.var.db),
+      store: summaryStore(c.var.db),
     });
     // A hidden project's run is a 404, as if it weren't stored.
     return view ? c.json(view) : c.notFound();
@@ -471,6 +473,7 @@ export function registerRoutes(app: Hono<AppEnv>, deps: AppDeps): void {
         scope: scopeFor(c, runs, sessions),
         names: storedNames(runs),
         accounts: storedAccounts(c.var.db),
+        store: summaryStore(c.var.db),
       }),
     );
   });
@@ -488,6 +491,7 @@ export function registerRoutes(app: Hono<AppEnv>, deps: AppDeps): void {
       scope,
       names: storedNames(runs),
       accounts: storedAccounts(c.var.db),
+      store: summaryStore(c.var.db),
     });
     return view ? c.json(view) : c.notFound();
   });
@@ -502,6 +506,7 @@ export function registerRoutes(app: Hono<AppEnv>, deps: AppDeps): void {
       scope,
       names: storedNames(runs),
       accounts: storedAccounts(c.var.db),
+      store: summaryStore(c.var.db),
     });
     return view ? c.json(view) : c.notFound();
   });

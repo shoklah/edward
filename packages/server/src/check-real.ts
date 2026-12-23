@@ -28,6 +28,7 @@ import { loadConfig } from './config.ts';
 import { importReport } from './db/import.ts';
 import { openDb } from './db/open.ts';
 import { listUnits, setSeenAt, setShowing, type StoredUnit } from './db/read.ts';
+import { summaryStore } from './db/summaries.ts';
 import { goalKey, projectKey, runKey, sessionKey } from './keys.ts';
 import { runReporter } from './reporter.ts';
 import { contextSums } from './views/context.ts';
@@ -398,9 +399,10 @@ else {
     const unitParts = (unit: StoredUnit<RunEntry | SessionEntry>) => unitPcts(unit.merged);
     const estimateParts = (estimates: Estimates | undefined) => estimates?.byAccount ?? [];
     const names = storedNames(storedRuns);
+    const store = summaryStore(db);
     const goalParts = (goal: string) =>
       estimateParts(
-        goalView({ runs: storedRuns, sessions: storedSessions, key: goalKey(goal), scope: null, names, accounts })
+        goalView({ runs: storedRuns, sessions: storedSessions, key: goalKey(goal), scope: null, names, accounts, store })
           ?.estimates,
       );
     const workParts = {

@@ -19,7 +19,8 @@ import { importReport } from '../src/db/import.ts';
 import { changeKey, goalKey, projectKey, runKey, sessionKey } from '../src/keys.ts';
 import { listUnits, setShowing } from '../src/db/read.ts';
 import { labelInputs, saveBatch } from '../src/db/labels.ts';
-import { accountsView, runView, skillOutcomeLabel, storedBranches, storedSessionRoots } from '../src/views/runs.ts';
+import { savePages, type SummaryStore } from '../src/db/summaries.ts';
+import { accountsView, runsList, runView, skillOutcomeLabel, storedBranches, storedSessionRoots } from '../src/views/runs.ts';
 import { modelSums } from '../src/views/models.ts';
 import { runPageView } from '../src/views/run.ts';
 import { forbiddenStrings, leaks, scopeOf } from '../src/views/scope.ts';
@@ -639,6 +640,7 @@ describe("the run's surroundings", () => {
       labels: new Map(),
       list: null,
       accounts: [],
+      store: { changes: [], stored: new Set(), text: () => '' },
     });
     expect(view!.related.map((r) => r.key)).toEqual([keys[3], keys[0], keys[5], keys[1], keys[2]]);
   });
@@ -992,6 +994,60 @@ describe('titles, changes and goals', () => {
     const { forbidden: hidden, shown } = forbidden();
     expect(leaks(list, hidden, shown)).toEqual([]);
     expect(leaks(page, hidden, shown)).toEqual([]);
+  });
+});
+
+describe("a run's summary", () => {
+  // report-work's units, by their stored keys.
+  const TIDEPOOL = '/Users/example/Work/tidepool-api';
+  const PLAN_RECORD = '51120289e82db399';
+  const WEBHOOKS_RUN = '2e10cc2ee4d14576';
+  const { summary } = fixture('report-work').runs.find((r: any) => r.key === WEBHOOKS_RUN);
+  const SUMMARY = { of: 'run', key: WEBHOOKS_RUN, arrived: true, writtenAt: summary.written_at, link: summary.link };
+
+  beforeEach(() => {
+    db.$client.close();
+    db = dbWith('report-work');
+    savePages(db, fixture('summary-pages'), NOW);
+  });
+
+  /** A run's summary in the Runs view and on its page, neither holding a hash. */
+  async function summaries(key: string) {
+    const list = await runs();
+    const page = await run(key);
+    for (const body of [list, page]) expect(JSON.stringify(body)).not.toContain('"hash"');
+    return [list.runs.find((r) => r.key === key)!.summary, page.summary];
+  }
+
+  test("is on the run's row and page, and null for a plan record", async () => {
+    expect(await summaries(WEBHOOKS_RUN)).toEqual([SUMMARY, SUMMARY]);
+    expect(await summaries(PLAN_RECORD)).toEqual([null, null]);
+  });
+
+  test('has no link in showing mode', async () => {
+    setShowing(db, [projectKey(TIDEPOOL)]);
+    const shown = { ...SUMMARY, link: null };
+    expect(await summaries(WEBHOOKS_RUN)).toEqual([shown, shown]);
+  });
+
+  test("reads a page's text only for a run the view lists", () => {
+    const stored = listUnits(db, 'run');
+    const scope = scopeOf([projectKey(TIDEPOOL)], storedBranches(stored), {}, [], new Map());
+    const read: string[] = [];
+    const store: SummaryStore = {
+      changes: [],
+      stored: new Set([summary.hash]),
+      text: (hash) => {
+        read.push(hash);
+        return '';
+      },
+    };
+    const list = (path: 'small' | 'full') =>
+      runsList(stored, [], [], { weeks: 4, warnings: false, path }, NOW, scope, [], store);
+    list('small');
+    expect(read).toEqual([]);
+    list('full');
+    expect(read).toEqual([summary.hash]);
   });
 });
 

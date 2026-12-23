@@ -42,6 +42,13 @@ export function changeSummary(change: Change, store: SummaryStore, scope: Scope 
   return ref ? factsOf(ref, 'change', change.key, store, scope) : null;
 }
 
+/** A summary's facts as a response carries them: without its page's hash. */
+export function summaryFacts(found: HashedSummary | null): SummaryFacts | null {
+  if (!found) return null;
+  const { hash, ...facts } = found;
+  return facts;
+}
+
 /**
  * A summary page's facts, its change's title (changeTitle) or its run's name (its headline, else its branch, masked),
  * with the hash of the page to serve, null when there is none; null for an unknown key, a change Work doesn't list or a
@@ -56,11 +63,10 @@ export function summaryView(input: {
   scope: Scope | null;
 }): { response: SummaryResponse; hash: string | null } | null {
   const { of, key, runs, sessions, store, scope } = input;
-  const answer = (title: string, found: HashedSummary | null) => {
-    if (!found) return { response: { of, title, summary: null }, hash: null };
-    const { hash, ...summary } = found;
-    return { response: { of, title, summary }, hash: summary.arrived ? hash : null };
-  };
+  const answer = (title: string, found: HashedSummary | null) => ({
+    response: { of, title, summary: summaryFacts(found) },
+    hash: found?.arrived ? found.hash : null,
+  });
   if (of === 'change') {
     const change = levels(runs, sessions).changes.find((c) => c.key === key);
     if (!change || !showSession(scope, change.home)) return null;
