@@ -30,6 +30,7 @@ function configWith(overrides: Partial<Config> = {}): Config {
     port: 4317,
     // The reporter stand-in ignores the extra `--changed-since` arguments.
     reporterCommand: ['sh', '-c', 'cat "$0"', fixturePath('report-work')],
+    pagesCommand: null,
     // Missing folders, so no trigger watches anything.
     runLog: join(dir, 'missing', 'workflow-log.jsonl'),
     projectsDir: join(dir, 'missing', 'projects'),

@@ -6,6 +6,8 @@ export type Config = {
   dataDir: string;
   port: number;
   reporterCommand: string[];
+  // Prints the summary pages whose hashes are appended to it; null for the reporter's own `--summary-pages`.
+  pagesCommand: string[] | null;
   runLog: string;
   projectsDir: string;
   reporterTimeoutMs: number;
@@ -50,6 +52,7 @@ export function loadConfig(dataDir?: string, file = 'config.json'): Config {
     dataDir,
     port: 4317,
     reporterCommand: [fallback.python, '-I', join(claude, 'scripts', 'workflow-report.py'), '--json'],
+    pagesCommand: null,
     runLog: join(claude, 'workflow-log.jsonl'),
     projectsDir: join(claude, 'projects'),
     reporterTimeoutMs: 120_000,
