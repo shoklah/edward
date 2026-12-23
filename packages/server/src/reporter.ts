@@ -7,7 +7,7 @@ import { getCursor } from './db/read.ts';
 import { missingHashes, savePages } from './db/summaries.ts';
 
 /** The most pages one page command is asked for. */
-const PAGES_PER_CALL = 20;
+export const PAGES_PER_CALL = 20;
 
 // On failure, `summary` is a fixed message for the kind of failure (no command, no stderr); `error` adds the command or
 // stderr's last line, which may hold a path or session ID.

@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { fixture, fixturePath } from '../../shared/test/fixture.ts';
 import { collectOnce, runCollector } from '../src/collector.ts';
 import type { Config } from '../src/config.ts';
+import { SUMMARY_MAX_BYTES } from '../src/db/summaries.ts';
 
 const AT = new Date('2026-11-18T09:00:00Z');
 const TOKEN = 'edw_test-token-0123456789';
@@ -44,8 +45,17 @@ function configWith(overrides: Partial<Config> = {}): Config {
 
 type Sent = { url: string; method: string; headers: Headers; body: unknown };
 
-/** A stub `fetch` that records each request and answers by path: the cursor `cursor`, the others `status`. */
-function stubFetch(answers: { cursor?: string | null; export?: number; failure?: number } = {}) {
+/** A stub `fetch` that records each request and answers by path: the cursor `cursor`, the missing pages `missing` (a
+ * 404 without one, as an older server), a page 204 unless `pages` says otherwise, the others `status`. */
+function stubFetch(
+  answers: {
+    cursor?: string | null;
+    export?: number;
+    failure?: number;
+    missing?: () => Response;
+    pages?: () => Response;
+  } = {},
+) {
   const sent: Sent[] = [];
   const fetch = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
     const url = String(input);
@@ -54,6 +64,8 @@ function stubFetch(answers: { cursor?: string | null; export?: number; failure?:
     if (path === '/api/collect/cursor') return Response.json({ cursor: answers.cursor ?? null });
     if (path === '/api/collect') return new Response(null, { status: answers.export ?? 204 });
     if (path === '/api/collect/failure') return new Response(null, { status: answers.failure ?? 204 });
+    if (path === '/api/collect/pages/missing' && answers.missing) return answers.missing();
+    if (path === '/api/collect/pages') return answers.pages?.() ?? new Response(null, { status: 204 });
     return new Response('not found', { status: 404 });
   });
   return { fetch: fetch as unknown as typeof globalThis.fetch, sent };
@@ -81,6 +93,7 @@ describe('collectOnce', () => {
     expect(sent.map((r) => `${r.method} ${r.url}`)).toEqual([
       `GET ${SERVER}/api/collect/cursor`,
       `POST ${SERVER}/api/collect`,
+      `GET ${SERVER}/api/collect/pages/missing`,
     ]);
     for (const request of sent) expect(request.headers.get('authorization')).toBe(`Bearer ${TOKEN}`);
     const post = sent[1];
@@ -156,6 +169,154 @@ describe('collectOnce', () => {
     expect(await collectOnce({ config: configWith(), token: TOKEN, fetch, now: () => AT })).toBeNull();
     expect(logs).toEqual(['collect: cursor failed (TypeError)']);
     expect(logs.join('\n')).not.toContain(TOKEN);
+  });
+});
+
+describe("collectOnce's summary pages", () => {
+  /** 25 invented hashes. */
+  const hashes = Array.from({ length: 25 }, (_, i) => i.toString(16).padStart(64, 'a'));
+  const [h1, h2] = hashes;
+  const missing = (pages: unknown) => () => Response.json({ pages });
+
+  /** A page command that logs each call's arguments, then prints `output`. */
+  function pagesStandIn(output: string): { config: Config; calls: () => string[][] } {
+    const dir = tempDir();
+    const callsFile = join(dir, 'calls.txt');
+    writeFileSync(join(dir, 'pages.json'), output);
+    const script = 'echo "$@" >> "$0"; cat "$(dirname "$0")/pages.json"';
+    return {
+      config: configWith({ pagesCommand: ['sh', '-c', script, callsFile] }),
+      calls: () =>
+        existsSync(callsFile)
+          ? readFileSync(callsFile, 'utf8').trim().split('\n').map((line) => line.split(' '))
+          : [],
+    };
+  }
+
+  /** The body of each page request, unzipped. */
+  const posted = (sent: Sent[]): unknown[] =>
+    sent
+      .filter((r) => r.method === 'POST' && new URL(r.url).pathname === '/api/collect/pages')
+      .map((r) => JSON.parse(gunzipSync(r.body as Uint8Array).toString('utf8')));
+
+  const collect = (config: Config, fetch: typeof globalThis.fetch) =>
+    collectOnce({ config, token: TOKEN, fetch, now: () => AT });
+
+  afterEach(() => {
+    expect(logs.join('\n')).not.toMatch(/[0-9a-f]{64}|<p>|--cache/);
+    expect(logs.join('\n')).not.toContain(TOKEN);
+  });
+
+  test('an older server, with no missing route, is sent no page', async () => {
+    const { fetch, sent } = stubFetch();
+    const { config, calls } = pagesStandIn('{}');
+    expect(await collect(config, fetch)).toEqual(AT);
+    expect(logs).toEqual(['collect: missing answered 404']);
+    expect(calls()).toEqual([]);
+    expect(posted(sent)).toEqual([]);
+  });
+
+  test('the missing pages are asked for 20 at a time, and each asked page returned is posted alone', async () => {
+    const { fetch, sent } = stubFetch({ missing: missing(hashes) });
+    const pages = { [h1]: '<p>one</p>', [h2]: '<p>two</p>', [hashes[22]]: '<p>three</p>' };
+    const { config, calls } = pagesStandIn(JSON.stringify({ pages }));
+    expect(await collect(config, fetch)).toEqual(AT);
+    expect(calls()).toEqual([hashes.slice(0, 20), hashes.slice(20)]);
+    expect(posted(sent)).toEqual(Object.entries(pages).map(([hash, html]) => ({ pages: { [hash]: html } })));
+    for (const { headers } of sent.slice(2)) expect(headers.get('authorization')).toBe(`Bearer ${TOKEN}`);
+    for (const { headers } of sent.slice(3)) {
+      expect(headers.get('content-encoding')).toBe('gzip');
+      expect(headers.get('content-type')).toBe('application/json');
+    }
+    expect(logs).toEqual([]);
+  });
+
+  test('only hashes reach the command line', async () => {
+    const { fetch } = stubFetch({ missing: missing(['--cache', 5, h1, null, [h2], `${h2}\n`, h2.toUpperCase()]) });
+    const { config, calls } = pagesStandIn('{"pages": {}}');
+    expect(await collect(config, fetch)).toEqual(AT);
+    expect(calls()).toEqual([[h1]]);
+  });
+
+  test('a refused or unsent page is logged, and the next still goes', async () => {
+    const pages = { [h1]: '<p>one</p>', [h2]: '<p>two</p>' };
+    const { config } = pagesStandIn(JSON.stringify({ pages }));
+    const refused = [new Response(null, { status: 413 })];
+    const first = stubFetch({
+      missing: missing([h1, h2]),
+      pages: () => refused.pop() ?? new Response(null, { status: 204 }),
+    });
+    expect(await collect(config, first.fetch)).toEqual(AT);
+    expect(posted(first.sent)).toHaveLength(2);
+
+    const offline = stubFetch({
+      missing: missing([h1, h2]),
+      pages: () => {
+        throw new TypeError(`fetch failed with ${TOKEN}`);
+      },
+    });
+    expect(await collect(config, offline.fetch)).toEqual(AT);
+    expect(posted(offline.sent)).toHaveLength(2);
+    expect(logs).toEqual([
+      'collect: pages answered 413',
+      'collect: pages failed (TypeError)',
+      'collect: pages failed (TypeError)',
+    ]);
+  });
+
+  test('a page past the size limit is not posted', async () => {
+    const { fetch, sent } = stubFetch({ missing: missing([h1, h2]) });
+    // Two bytes a character, so its length alone is within the limit.
+    const large = 'é'.repeat(SUMMARY_MAX_BYTES / 2 + 1);
+    const { config } = pagesStandIn(JSON.stringify({ pages: { [h1]: large, [h2]: '<p>two</p>' } }));
+    expect(await collect(config, fetch)).toEqual(AT);
+    expect(posted(sent)).toEqual([{ pages: { [h2]: '<p>two</p>' } }]);
+  });
+
+  test('a missing list of another shape reads as none', async () => {
+    const answers = [
+      () => new Response('not json'),
+      () => Response.json(null),
+      () => Response.json({}),
+      missing(h1),
+      () => Response.json({ pages: [h1] }, { status: 202 }),
+      () => {
+        throw new TypeError('offline');
+      },
+    ];
+    for (const answer of answers) {
+      const { fetch, sent } = stubFetch({ missing: answer });
+      const { config, calls } = pagesStandIn(JSON.stringify({ pages: { [h1]: '<p>one</p>' } }));
+      expect(await collect(config, fetch)).toEqual(AT);
+      expect(calls()).toEqual([]);
+      expect(posted(sent)).toEqual([]);
+    }
+  });
+
+  test('a page command output of another shape posts nothing', async () => {
+    for (const output of ['null', '5', '{}', '{"pages": null}', '{"pages": "x"}', `{"pages": {"${h1}": 5}}`]) {
+      const { fetch, sent } = stubFetch({ missing: missing([h1]) });
+      const { config, calls } = pagesStandIn(output);
+      expect(await collect(config, fetch)).toEqual(AT);
+      expect(calls()).toEqual([[h1]]);
+      expect(posted(sent)).toEqual([]);
+    }
+  });
+
+  test('a failed page command is logged by its status only, and the next batch still runs', async () => {
+    const { fetch, sent } = stubFetch({ missing: missing(hashes) });
+    const { config } = pagesStandIn('');
+    const output = JSON.stringify({ pages: { [hashes[22]]: '<p>three</p>' } });
+    const script = `[ $# -eq 20 ] && { echo "<p>out</p>"; echo "no page $1" >&2; exit 3; }; echo '${output}'`;
+    expect(await collect({ ...config, pagesCommand: ['sh', '-c', script, 'pages'] }, fetch)).toEqual(AT);
+    expect(logs).toEqual(['collect: pages failed (reporter exited with 3)']);
+    expect(posted(sent)).toEqual([{ pages: { [hashes[22]]: '<p>three</p>' } }]);
+  });
+
+  test('a page command that throws is logged by its error name', async () => {
+    const { fetch } = stubFetch({ missing: missing([h1]) });
+    expect(await collect(configWith({ pagesCommand: [''] }), fetch)).toEqual(AT);
+    expect(logs).toEqual(['collect: pages failed (TypeError)']);
   });
 });
 

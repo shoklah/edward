@@ -44,6 +44,7 @@ import {
   storedAccounts,
   type StoredUnit,
 } from './db/read.ts';
+import { missingHashes, savePages } from './db/summaries.ts';
 import {
   addInvite,
   addViewer,
@@ -495,43 +496,55 @@ export function registerRoutes(app: Hono<AppEnv>, deps: AppDeps): void {
 
   // Hosted, task 5: the collector's cursor, export and failure, into the token's own account file. An export whose
   // reporter ran with another cursor than the stored one (`X-Collector-Cursor`), or, while a cursor is stored, with
-  // another state id or none, is refused before anything is stored: one machine feeds an account.
+  // another state id or none, is refused before anything is stored: one machine feeds an account. Then the summary
+  // pages: the hashes the account lacks, and the pages the collector sends for them (savePages checks each).
   const { hosted } = deps;
   if (hosted) {
     // The middleware sets the caller on every hosted /api/collect* (a token), /api/account* and /api/view (a session)
     // request.
     const caller = (c: Context<AppEnv>) => c.var.account as Account;
     const collected = (c: Context<AppEnv>) => setLastCollect(hosted.accounts, caller(c).id, deps.now());
+    const collectLimit = bodyLimit({ maxSize: COLLECT_MAX_BODY, onError: (c) => c.body(null, 413) });
+    // A gzipped JSON body, or the status that refuses it.
+    const gzippedJson = async (c: Context<AppEnv>): Promise<{ json: unknown } | { refused: 400 | 413 }> => {
+      try {
+        const body = await unzip(Buffer.from(await c.req.arrayBuffer()), { maxOutputLength: COLLECT_MAX_JSON });
+        return { json: JSON.parse(body.toString('utf8')) };
+      } catch (error) {
+        return { refused: error instanceof RangeError ? 413 : 400 };
+      }
+    };
     app.get('/api/collect/cursor', (c) => c.json({ cursor: getCursor(c.var.db) }));
-    app.post(
-      '/api/collect',
-      bodyLimit({ maxSize: COLLECT_MAX_BODY, onError: (c) => c.body(null, 413) }),
-      async (c) => {
-        const at = deps.now();
-        let json: unknown;
-        try {
-          const body = await unzip(Buffer.from(await c.req.arrayBuffer()), { maxOutputLength: COLLECT_MAX_JSON });
-          json = JSON.parse(body.toString('utf8'));
-        } catch (error) {
-          if (error instanceof RangeError) return c.body(null, 413);
-          recordImportFailure(c.var.db, 'collect failed: body is not gzipped JSON', at);
-          return c.body(null, 400);
-        }
-        // The cursor the collector's reporter ran with, none when the header is absent; it must still be the stored one.
-        const sent = c.req.header('X-Collector-Cursor') ?? null;
-        const stored = getCursor(c.var.db);
-        const cursor = (json as { cursor?: unknown } | null)?.cursor;
-        const id = typeof cursor === 'string' ? splitCursor(cursor)?.id : undefined;
-        if (sent !== stored || (stored !== null && (id === undefined || id !== splitCursor(stored)?.id))) {
-          return c.json({ error: 'another machine feeds this account' }, 409);
-        }
-        if (!importJson(c.var.db, json, sent, at)) return c.body(null, 400);
-        collected(c);
-        hosted.requestLabels();
-        return c.body(null, 204);
-      },
-    );
+    app.post('/api/collect', collectLimit, async (c) => {
+      const at = deps.now();
+      const body = await gzippedJson(c);
+      if ('refused' in body) {
+        if (body.refused === 400) recordImportFailure(c.var.db, 'collect failed: body is not gzipped JSON', at);
+        return c.body(null, body.refused);
+      }
+      const { json } = body;
+      // The cursor the collector's reporter ran with, none when the header is absent; it must still be the stored one.
+      const sent = c.req.header('X-Collector-Cursor') ?? null;
+      const stored = getCursor(c.var.db);
+      const cursor = (json as { cursor?: unknown } | null)?.cursor;
+      const id = typeof cursor === 'string' ? splitCursor(cursor)?.id : undefined;
+      if (sent !== stored || (stored !== null && (id === undefined || id !== splitCursor(stored)?.id))) {
+        return c.json({ error: 'another machine feeds this account' }, 409);
+      }
+      if (!importJson(c.var.db, json, sent, at)) return c.body(null, 400);
+      collected(c);
+      hosted.requestLabels();
+      return c.body(null, 204);
+    });
     app.all('/api/collect', postOnly);
+    app.get('/api/collect/pages/missing', (c) => c.json({ pages: missingHashes(c.var.db) }));
+    app.post('/api/collect/pages', collectLimit, async (c) => {
+      const body = await gzippedJson(c);
+      if ('refused' in body) return c.body(null, body.refused);
+      savePages(c.var.db, body.json, deps.now());
+      return c.body(null, 204);
+    });
+    app.all('/api/collect/pages', postOnly);
     app.post('/api/collect/failure', async (c) => {
       const body = await c.req.json().catch(() => null);
       const error: unknown = body?.error;
