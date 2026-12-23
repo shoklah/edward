@@ -116,6 +116,21 @@ test('a copy keeps the ids its own url() references point to, renamed, so its gr
   expect(other.getAttribute('marker-end')).toBe('url(#outside)');
 });
 
+test('a copy leaves out every frame, which would load its page again, and keeps what follows it as it was', () => {
+  document.body.innerHTML = `
+    <main id="main">
+      <div class="glass"><iframe title="Summary"></iframe></div>
+      <select><option>a</option><option>b</option></select>
+    </main>`;
+  const main = document.querySelector('main')!;
+  main.querySelector('select')!.selectedIndex = 1;
+  const copy = pageCopy(main);
+  expect(copy.querySelector('iframe')).toBeNull();
+  expect(copy.querySelector('.glass')).not.toBeNull();
+  expect(copy.querySelector('select')!.selectedIndex).toBe(1);
+  expect(main.querySelector('iframe')).not.toBeNull();
+});
+
 test('clear drops every copy', () => {
   const el = document.body.appendChild(document.createElement('p'));
   for (const kind of ['page', 'items', 'prepare'] as const) attach(kind, [pageCopy(el)]);

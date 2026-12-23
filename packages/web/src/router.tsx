@@ -18,6 +18,7 @@ import { StepsPage } from './steps/StepsPage.tsx';
 import { WeeksPage } from './weeks/WeeksPage.tsx';
 import { ChangePage } from './work/ChangePage.tsx';
 import { GoalPage } from './work/GoalPage.tsx';
+import { SummaryPage } from './work/SummaryPage.tsx';
 import { WorkPage, type WorkView } from './work/WorkPage.tsx';
 
 // Every path inside the shell, the not-found and error pages too, except hosted mode's sign-in page, drawn bare.
@@ -80,6 +81,15 @@ const runRoute = createRoute({
     const { key } = runRoute.useParams();
     // Keyed by its key, as a goal's and a change's pages are, so the page never draws another run's data.
     return <RunPage key={key} runKey={key} />;
+  },
+});
+
+const runSummaryRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/runs/$key/summary',
+  component: function RunSummary() {
+    const { key } = runSummaryRoute.useParams();
+    return <SummaryPage key={key} of="run" unitKey={key} />;
   },
 });
 
@@ -181,6 +191,15 @@ const changeRoute = createRoute({
   },
 });
 
+const changeSummaryRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/work/changes/$key/summary',
+  component: function ChangeSummary() {
+    const { key } = changeSummaryRoute.useParams();
+    return <SummaryPage key={key} of="change" unitKey={key} />;
+  },
+});
+
 export const router = createRouter({
   // Inside the shell: an address no route answers, and a page that crashed while drawing.
   defaultNotFoundComponent: NotFoundPage,
@@ -189,6 +208,7 @@ export const router = createRouter({
     homeRoute,
     runsRoute,
     runRoute,
+    runSummaryRoute,
     findingsRoute,
     sessionsRoute,
     contextRoute,
@@ -202,6 +222,7 @@ export const router = createRouter({
     workRoute,
     goalRoute,
     changeRoute,
+    changeSummaryRoute,
     signInRoute,
     accountRoute,
     adminRoute,

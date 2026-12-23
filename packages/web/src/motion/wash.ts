@@ -12,8 +12,9 @@ import { drop, warm } from './water.ts';
 /** Where a copy's regions were scrolled, which only an attached one can be. */
 const scrolled = new WeakMap<Element, { left: number; top: number }>();
 
-/** A detached copy of `el` as the reader saw it, with no filter, drop of water or typed password, and no `id` but the ones
- * its own `url(#…)`s point to (a graph's arrowheads and gradients), renamed so none is on the page twice. */
+/** A detached copy of `el` as the reader saw it, with no filter, drop of water, typed password or frame (a copied one
+ * would load its page again and wash away blank), and no `id` but the ones its own `url(#…)`s point to (a graph's
+ * arrowheads and gradients), renamed so none is on the page twice. */
 function copyOf(el: HTMLElement): HTMLElement {
   const copy = el.cloneNode(true) as HTMLElement;
   const twins = [copy, ...copy.querySelectorAll('*')];
@@ -46,7 +47,7 @@ function copyOf(el: HTMLElement): HTMLElement {
     }
   }
   copy.style.filter = '';
-  for (const extra of copy.querySelectorAll('[data-drop] > [aria-hidden]')) extra.remove();
+  for (const extra of copy.querySelectorAll('[data-drop] > [aria-hidden], iframe')) extra.remove();
   return copy;
 }
 

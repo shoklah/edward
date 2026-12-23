@@ -26,7 +26,7 @@ test('the lens runs only when it is asked for in software', async ({ page }) => 
 
 // Every page fits the viewport at a phone's, a tablet's and a desktop's width: what is wider (a table, a chart grid)
 // scrolls inside its own region, never the page, and a region that scrolls can take the keyboard's focus (axe).
-const PAGES = ['/', '/work', '/work?view=runs', '/work?view=sessions', '/work/changes/6acb252ca65f81f8', '/work/goals/843fdb9f8959fb12', '/findings', '/context', '/compliance', '/steps', '/skills', '/kits', '/models', '/spend', '/weeks', '/nope'];
+const PAGES = ['/', '/work', '/work?view=runs', '/work?view=sessions', '/work/changes/6acb252ca65f81f8', '/work/changes/93550f5e88ff2028/summary', '/runs/2e10cc2ee4d14576/summary', '/work/goals/843fdb9f8959fb12', '/findings', '/context', '/compliance', '/steps', '/skills', '/kits', '/models', '/spend', '/weeks', '/nope'];
 // The heatmap cell a page's list waits on: Findings' and Compliance's lists show only once a cell is selected.
 const SELECT: Record<string, string> = {
   '/findings': 'Correctness, week of Nov 8: 3',
@@ -61,7 +61,8 @@ for (const width of [375, 768, 1440]) {
           .filter((el) => el.checkVisibility() && el.scrollWidth > el.clientWidth && !getComputedStyle(el).maskImage.startsWith('linear-gradient(to right'))
           .map((el) => el.getAttribute('aria-label')));
       for (const name of uncued) failures.push(`${path}: ${name} scrolls sideways with no edge cue`);
-      const { violations } = await new AxeBuilder({ page }).analyze();
+      // axe never returns on a page holding a frame sandboxed without scripts (a summary's).
+      const { violations } = await new AxeBuilder({ page }).exclude('iframe').analyze();
       for (const v of violations) failures.push(`${path}: ${v.id}`);
       // Secondary and status inks appear only on a panel: nothing in them has the backdrop as its nearest painted surface.
       const offenders = await page.evaluate(() =>

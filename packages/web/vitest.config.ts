@@ -20,6 +20,8 @@ export default mergeConfig(
           realpathSync(fileURLToPath(new URL('../../node_modules', import.meta.url))),
         ],
       },
+      // No test reaches a dashboard: a frame's page, which `mockApi` can't stub, is a 404 here, not the proxy's.
+      proxy: { '/api': { bypass: () => false } },
     },
     test: {
       name: 'web',
