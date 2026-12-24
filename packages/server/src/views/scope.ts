@@ -42,7 +42,7 @@ const HOME = /^.*?\/(?:Users|home)\/[^/]+|^(?:\/[^/]+){2}/;
 const ROLES = ['main', 'main on Fable', 'subagent', 'subagent on Fable'];
 
 // A name short enough to be part of ordinary words, as dev is of development.
-const SHORT_NAME = /^\w{1,4}$/;
+const SHORT_NAME = /^[a-z]{1,4}$/i;
 
 // The strings as one regex alternation, escaped and longest first, so a longer string wins where two start together;
 // a short name (SHORT_NAME) as a whole word only.

@@ -275,7 +275,8 @@ test('leaks finds a hidden name of four letters or fewer only as a whole word, a
   expect(leaks({ a: 'development', reporter: 'noneText' }, ['dev', 'repo', 'none'], [])).toEqual([]);
   expect(leaks({ a: 'on Dev', repo: 1, b: 'fix/none-left' }, ['dev', 'repo', 'none'], [])).toEqual(['dev', 'repo', 'none']);
   expect(leaks({ a: 'lanterns' }, ['lantern'], [])).toEqual(['lantern']);
-  // A path is no name, however short.
+  // Only letters make a short name.
+  expect(leaks({ a: 'app2x', b: 'v_2x' }, ['app2', 'v_2'], [])).toEqual(['app2', 'v_2']);
   expect(leaks({ a: '/a/bc' }, ['/a/b'], [])).toEqual(['/a/b']);
 });
 
