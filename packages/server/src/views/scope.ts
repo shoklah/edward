@@ -45,11 +45,11 @@ const ROLES = ['main', 'main on Fable', 'subagent', 'subagent on Fable'];
 const SHORT_NAME = /^\w{1,4}$/;
 
 // The strings as one regex alternation, escaped and longest first, so a longer string wins where two start together;
-// with `shortAsWords`, a short name (SHORT_NAME) as a whole word only.
-function anyOf(strings: string[], shortAsWords = false): string {
+// a short name (SHORT_NAME) as a whole word only.
+function anyOf(strings: string[]): string {
   const escaped = [...strings]
     .sort((a, b) => b.length - a.length)
-    .map((s) => (shortAsWords && SHORT_NAME.test(s) ? asWords([s]) : s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+    .map((s) => (SHORT_NAME.test(s) ? `\\b${s}\\b` : s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
   return `(?:${escaped.join('|')})`;
 }
 
@@ -172,7 +172,7 @@ export function leaks(json: unknown, forbidden: string[], shown: string[], words
   const original = new Map([...shown, ...forbidden].map((s) => [s.toLowerCase(), s]));
   const hidden = new Set(forbidden.map((s) => s.toLowerCase()));
   const strings = [...original.keys()];
-  const pattern = new RegExp(words ? asWords(strings) : anyOf(strings, true), 'gi');
+  const pattern = new RegExp(words ? asWords(strings) : anyOf(strings), 'gi');
   const found = textsOf(JSON.parse(JSON.stringify(json))).flatMap((text) => text.match(pattern) ?? []);
   const named = found.map((s) => s.toLowerCase()).filter((s) => hidden.has(s));
   return [...new Set(named)].map((s) => original.get(s)!);
