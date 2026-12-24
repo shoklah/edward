@@ -271,6 +271,23 @@ test("leaks skips the reporter's own advisor roles as a byRole's keys, and only 
   expect(leaks({ byRole: { implementer: 'main' } }, ['main'], [])).toEqual(['main']);
 });
 
+test('leaks finds a hidden name of four letters or fewer only as a whole word, a longer one inside words too', () => {
+  expect(leaks({ a: 'development', reporter: 'noneText' }, ['dev', 'repo', 'none'], [])).toEqual([]);
+  expect(leaks({ a: 'on Dev', repo: 1, b: 'fix/none-left' }, ['dev', 'repo', 'none'], [])).toEqual(['dev', 'repo', 'none']);
+  expect(leaks({ a: 'lanterns' }, ['lantern'], [])).toEqual(['lantern']);
+  // Only letters make a short name.
+  expect(leaks({ a: 'app2x', b: 'v_2x' }, ['app2', 'v_2'], [])).toEqual(['app2', 'v_2']);
+  expect(leaks({ a: '/a/bc' }, ['/a/b'], [])).toEqual(['/a/b']);
+});
+
+test("leaks skips the app's own kits lists' key and rule families, and only there", () => {
+  expect(leaks({ kits: [{ name: 'ui' }], rows: [{ family: 'kits' }] }, ['kits'], [])).toEqual([]);
+  expect(leaks({ kits: ['kits'] }, ['kits'], [])).toEqual(['kits']);
+  expect(leaks({ actual: { kits: 1 } }, ['kits'], [])).toEqual(['kits']);
+  expect(leaks({ goal: 'kits' }, ['kits'], [])).toEqual(['kits']);
+  expect(leaks({ family: 'lantern' }, ['lantern'], [])).toEqual(['lantern']);
+});
+
 test("leaks' whole words: only the matches maskText's word rule would mask, a shown name still winning", () => {
   const { forbidden, shown } = forbiddenStrings([LANTERN, WORK], PREFIX_BRANCHES, [WORK], [], []);
   expect(leaks({ lanterns: 'see lantern' }, forbidden, shown)).toEqual(['lantern']);

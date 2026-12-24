@@ -119,17 +119,18 @@ export function unitPcts(unit: EstimatedUnit): AccountPct[] {
 export type Estimates = { byAccount: AccountPct[]; notEstimated: number };
 
 /** Units' usage estimates summed per account (unitPcts), as the reporter's week_rows sums them; `notEstimated` is its
- * `pct_unknown`: a unit with no part, or a part whose all-models value is unknown, or whose Fable value is unknown on
- * an account whose `fable_limit` isn't false. */
+ * `pct_unknown`: a unit with no part and either plain value unknown, or with a part whose all-models value is unknown,
+ * or whose Fable value is unknown on an account whose `fable_limit` isn't false. */
 export function estimateSum(units: EstimatedUnit[], accounts: ReportAccount[]): Estimates {
   const sums = new Map<string | null, AccountPct>();
   const noFableLimit = (key: string | null) => accounts.some((a) => a.key === key && a.fable_limit === false);
   let notEstimated = 0;
   for (const unit of units) {
     const parts = unitPcts(unit);
-    if (parts.length === 0 || parts.some((p) => p.all === null || (p.fable === null && !noFableLimit(p.account)))) {
-      notEstimated += 1;
-    }
+    const unknown = parts.length
+      ? parts.some((p) => p.all === null || (p.fable === null && !noFableLimit(p.account)))
+      : unit.all_pct == null || unit.fable_pct == null;
+    if (unknown) notEstimated += 1;
     for (const part of parts) {
       const sum = sums.get(part.account) ?? { account: part.account, all: null, fable: null };
       sum.all = addKnown(sum.all, part.all);

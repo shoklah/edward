@@ -332,9 +332,9 @@ describe('importOnce', () => {
 describe('pagesCommand', () => {
   const hashes = ['a'.repeat(64), 'b'.repeat(64)];
 
-  test("is the reporter's with --summary-pages and the hashes", () => {
+  test("is the reporter's with --summary-pages in place of --json, which it refuses together, and the hashes", () => {
     const { config } = setup(['python3', 'report.py', '--json']);
-    expect(pagesCommand(config, hashes)).toEqual(['python3', 'report.py', '--json', '--summary-pages', ...hashes]);
+    expect(pagesCommand(config, hashes)).toEqual(['python3', 'report.py', '--summary-pages', ...hashes]);
   });
 
   test("is the config's own when it names one, followed by the hashes", () => {

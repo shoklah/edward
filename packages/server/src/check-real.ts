@@ -537,7 +537,7 @@ else {
     // A leak's kinds of hidden string, never the string itself.
     const kindsOf = (s: string) => (s === homedir() ? ['home folder'] : (strings.kinds.get(s) ?? [])).join(', ');
     // A leak found as a whole word in no response (leaks' words) is counted apart, since it may be part of a key or a
-    // word, as a folder named app is in appDiffers; it still fails. Each leak's line names its route, kinds and place.
+    // word, as a folder named patch is in dispatchGuard; it still fails. Each leak's line names its route, kinds and place.
     let [count, inside] = [0, 0];
     const lines = new Set<string>();
     for (const [i, body] of bodies.entries()) {
