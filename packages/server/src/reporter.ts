@@ -69,9 +69,11 @@ export function reporterCommand(config: Config, cursor: string | null): string[]
   return [...config.reporterCommand, '--changed-since', cursor ?? '0'];
 }
 
-/** The command that prints the pages of `hashes`: the config's own, else the reporter's with `--summary-pages`. */
+/** The command that prints the pages of `hashes`: the config's own, else the reporter's with
+ * `--summary-pages` in place of `--json`, since it refuses both together. */
 export function pagesCommand(config: Config, hashes: string[]): string[] {
-  return [...(config.pagesCommand ?? [...config.reporterCommand, '--summary-pages']), ...hashes];
+  const reporter = config.reporterCommand.filter((arg) => arg !== '--json');
+  return [...(config.pagesCommand ?? [...reporter, '--summary-pages']), ...hashes];
 }
 
 /**

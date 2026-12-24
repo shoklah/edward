@@ -10,6 +10,7 @@ import {
 } from '@cwd/shared';
 import { projectKey } from '../keys.ts';
 import { trimPaths } from '../text.ts';
+import { FAMILIES } from './compliance.ts';
 
 /**
  * Showing mode's scope: the shown project keys, each one's display name (its alias, else its folder name), the shown
@@ -40,9 +41,15 @@ const HOME = /^.*?\/(?:Users|home)\/[^/]+|^(?:\/[^/]+){2}/;
 // also "on Fable". Any other role is an agent type, which can name anything.
 const ROLES = ['main', 'main on Fable', 'subagent', 'subagent on Fable'];
 
-// The strings as one regex alternation, escaped and longest first, so a longer string wins where two start together.
-function anyOf(strings: string[]): string {
-  const escaped = [...strings].sort((a, b) => b.length - a.length).map((s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+// A name short enough to be part of ordinary words, as dev is of development.
+const SHORT_NAME = /^\w{1,4}$/;
+
+// The strings as one regex alternation, escaped and longest first, so a longer string wins where two start together;
+// with `shortAsWords`, a short name (SHORT_NAME) as a whole word only.
+function anyOf(strings: string[], shortAsWords = false): string {
+  const escaped = [...strings]
+    .sort((a, b) => b.length - a.length)
+    .map((s) => (shortAsWords && SHORT_NAME.test(s) ? asWords([s]) : s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
   return `(?:${escaped.join('|')})`;
 }
 
@@ -154,8 +161,8 @@ export function showWarning(scope: Scope | null, text: string): { text: string; 
 
 /**
  * The forbidden strings found in any key or string value of the JSON as it is sent, in any case as maskText masks, and
- * inside words included, but not those found only inside a shown string (forbiddenStrings) nor a byRole's keys that are
- * the reporter's own advisor roles (ROLES), which maskRole keeps: the leak check of the views' tests and check:real.
+ * inside words included but for a short name (SHORT_NAME), found as a whole word only; but not those found only inside a
+ * shown string (forbiddenStrings) nor the app's own words (textsOf): the leak check of the views' tests and check:real.
  * With `words`, only those found as whole words, by maskText's word rule, which check:real counts apart. Each is named
  * as given.
  */
@@ -165,7 +172,7 @@ export function leaks(json: unknown, forbidden: string[], shown: string[], words
   const original = new Map([...shown, ...forbidden].map((s) => [s.toLowerCase(), s]));
   const hidden = new Set(forbidden.map((s) => s.toLowerCase()));
   const strings = [...original.keys()];
-  const pattern = new RegExp(words ? asWords(strings) : anyOf(strings), 'gi');
+  const pattern = new RegExp(words ? asWords(strings) : anyOf(strings, true), 'gi');
   const found = textsOf(JSON.parse(JSON.stringify(json))).flatMap((text) => text.match(pattern) ?? []);
   const named = found.map((s) => s.toLowerCase()).filter((s) => hidden.has(s));
   return [...new Set(named)].map((s) => original.get(s)!);
@@ -226,14 +233,15 @@ export function summaryShown(scope: Scope | null, text: string): boolean {
   return [tagged, unescaped(tagged), readable(text, ''), readable(text, ' ')].every(passes);
 }
 
-// Every key and string value of a parsed JSON value, but a byRole's keys among ROLES.
-function textsOf(value: unknown, byRole = false): string[] {
-  if (typeof value === 'string') return [value];
+// Every key and string value of a parsed JSON value, `under` the key it is at, but the app's own words: a byRole's keys
+// among ROLES, which maskRole keeps, a `kits` list's key and a `family` among Compliance's FAMILIES.
+function textsOf(value: unknown, under = ''): string[] {
+  if (typeof value === 'string') return under === 'family' && FAMILIES.some((f) => f.family === value) ? [] : [value];
   if (Array.isArray(value)) return value.flatMap((item) => textsOf(item));
   if (value !== null && typeof value === 'object') {
     return Object.entries(value).flatMap(([key, item]) => [
-      ...(byRole && ROLES.includes(key) ? [] : [key]),
-      ...textsOf(item, key === 'byRole'),
+      ...((under === 'byRole' && ROLES.includes(key)) || (key === 'kits' && Array.isArray(item)) ? [] : [key]),
+      ...textsOf(item, key),
     ]);
   }
   return [];

@@ -466,10 +466,10 @@ describe('check:real', () => {
   });
 
   test('counts the leaks found only inside words apart, still failing, never printing a value', () => {
-    // A hidden session folder named app is inside response keys and words (appDiffers, "applied") as a whole word nowhere.
+    // A hidden session folder named patch is inside response keys (dispatchGuard) and as a whole word nowhere.
     const file = changed('report-v6', (raw) => {
       raw.sessions.find((s: { project?: string }) => s.project === '/Users/example/Scratch/lantern').project =
-        '/Users/example/Work/app';
+        '/Users/example/Work/patch';
     });
     const { stdout, stderr, status } = checkReal(['cat', file]);
     const [, leakCount, inside] = /^showing: (\d+) leaks \((\d+) inside words\)$/m.exec(stdout) ?? [];
@@ -477,19 +477,22 @@ describe('check:real', () => {
     expect(Number(inside)).toBe(Number(leakCount));
     // Each leak named by its route and kind, in a key here.
     expect(stdout).toContain('\nshowing leak: /api/steps?weeks=52: project folder name, in a key, inside a word\n');
-    for (const value of ['/Users/', 'app']) expect(`${stdout}${stderr}`).not.toContain(value);
+    for (const value of ['/Users/', 'patch']) expect(`${stdout}${stderr}`).not.toContain(value);
     expect(status).toBe(1);
   });
 
-  test("a hidden branch named main passes beside the kept advisor roles, which are no leak's place", () => {
-    const onMain = (raw: any) => {
-      raw.runs.find((r: any) => r.record.project.endsWith('/tidepool-api')).record.branch = 'main';
+  test("a hidden branch named as a kept advisor role passes beside it, and the role is no leak's place", () => {
+    const onBranch = (raw: any, branch: string) => {
+      raw.runs.find((r: any) => r.record.project.endsWith('/tidepool-api')).record.branch = branch;
     };
-    expect(checkReal(['cat', changed('report-v6', onMain)]).stdout).toContain('\nshowing: pass\n');
-    // An agent's name holding it inside a word leaks as a value, whatever the byRole's own key main.
+    for (const branch of ['main', 'subagent']) {
+      const file = changed('report-v6', (raw) => onBranch(raw, branch));
+      expect(checkReal(['cat', file]).stdout).toContain('\nshowing: pass\n');
+    }
+    // An agent's name holding it inside a word leaks as a value, whatever the byRole's own key subagent.
     const inAgent = changed('report-v6', (raw) => {
-      onMain(raw);
-      raw.runs[5].dispatches[1].agent = 'domain-checker';
+      onBranch(raw, 'subagent');
+      raw.runs[5].dispatches[1].agent = 'subagents-checker';
     });
     expect(checkReal(['cat', inAgent]).stdout).toContain(
       '\nshowing leak: /api/models?weeks=52: branch, in a value, inside a word\n',

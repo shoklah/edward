@@ -151,7 +151,7 @@ Everything the dashboard stores lives in `~/Library/Application Support/claude-w
 |---|---|
 | `port` | `4317` |
 | `reporterCommand` | `["/usr/bin/python3", "-I", "~/.claude/scripts/workflow-report.py", "--json"]` on macOS, `"python3"` in place of `"/usr/bin/python3"` on Linux, with `~` expanded; the dashboard appends `--changed-since <cursor>`, so an override must accept it and must not pass `--since` |
-| `pagesCommand` | the reporter's command with `--summary-pages`: prints the workflow's summary pages as `{"pages": {"<hash>": "<html>"}}`; the dashboard appends the hashes of the pages it lacks, after an import, and a failure leaves the import as it is |
+| `pagesCommand` | the reporter's command with `--summary-pages` in place of `--json`: prints the workflow's summary pages as `{"pages": {"<hash>": "<html>"}}`; the dashboard appends the hashes of the pages it lacks, after an import, and a failure leaves the import as it is |
 | `runLog` | `~/.claude/workflow-log.jsonl` (an import runs when it changes) |
 | `projectsDir` | `~/.claude/projects` (the session transcripts, checked every 15 minutes) |
 | `reporterTimeoutMs` | `120000` |
