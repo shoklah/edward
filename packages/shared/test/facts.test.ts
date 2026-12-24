@@ -167,8 +167,12 @@ describe('estimateSum', () => {
     expect(estimateSum([part('juniper', null, null)], accounts).notEstimated).toBe(1);
   });
 
-  test('a unit with an empty list counts as not estimated and adds nothing', () => {
-    expect(estimateSum([{ pct_by_account: [], all_pct: 5, fable_pct: 5 }], [])).toEqual({ byAccount: [], notEstimated: 1 });
+  test('a unit with an empty list adds nothing, and is not estimated only when one of its plain values is unknown', () => {
+    const sum = (all_pct: number | null, fable_pct: number | null) => estimateSum([{ pct_by_account: [], all_pct, fable_pct }], []);
+    expect(sum(0, 0)).toEqual({ byAccount: [], notEstimated: 0 });
+    expect(sum(null, null)).toEqual({ byAccount: [], notEstimated: 1 });
+    expect(sum(null, 0)).toEqual({ byAccount: [], notEstimated: 1 });
+    expect(sum(0, null)).toEqual({ byAccount: [], notEstimated: 1 });
   });
 });
 
