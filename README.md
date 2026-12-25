@@ -177,3 +177,11 @@ pnpm --filter @cwd/server dev:fixtures                      # the server on inve
 ```
 
 CI runs all of these on the invented fixtures.
+
+To show the app, in a screenshot or a demo, build it and serve the same fixtures with `report-history` added, invented runs over the weeks before the current one, so the charts, the findings and the goals have a past:
+
+```sh
+pnpm build && pnpm --filter @cwd/server dev:fixtures report-full report-later report-v6 report-v7 report-kits report-history report-work
+```
+
+The run to show is `/runs/97d6367dec7d9739`.
