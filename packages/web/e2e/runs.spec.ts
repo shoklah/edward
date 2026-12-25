@@ -3,8 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { pinClock } from './fixed-time.ts';
 
 // dev:fixtures' data: report-full, then report-later, which adds a Small run whose branch is HTML, then report-v6
-// and report-v7, which adds each unit's context, then report-work, which gives the newer runs their titles (the HTML
-// branch's run a title with markup).
+// and report-v7, which adds each unit's context, then report-work, which gives the newer runs their titles.
 const HTML_TEXT = '<img src=x onerror=alert(1)>';
 const FULL_TITLE = 'Queue edits offline and replay them on reconnect';
 
