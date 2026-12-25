@@ -3928,7 +3928,7 @@
         "inline": 0,
         "delegated": 0
       },
-      "headline": "Fix the sync log's <b>escaping</b>",
+      "headline": "Fix the sync log's escaping",
       "goal": null,
       "spec": null
     }

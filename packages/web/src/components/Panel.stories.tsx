@@ -26,6 +26,15 @@ export const Titles: Story = {
   },
 };
 
+/** A title with markup in it shows as text, never as markup. */
+export const MarkupTitle: Story = {
+  render: () => <PageTitle>{"Fix the sync log's <b>escaping</b>"}</PageTitle>,
+  play: async ({ canvas, canvasElement }) => {
+    await expect(canvas.getByRole('heading', { level: 1, name: "Fix the sync log's <b>escaping</b>" })).toBeVisible();
+    await expect(canvasElement.querySelector('b')).toBeNull();
+  },
+};
+
 /** A panel with its title and an aside beside it: a region named by its title. */
 export const PanelWithAside: Story = {
   args: { aside: <Button size="sm">Mark seen</Button> },

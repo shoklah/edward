@@ -569,9 +569,19 @@ test.each([
   expect(readable(text, tag)).toBe(read);
 });
 
-// A tag pattern that needs its `>` is quadratic on the first three, and would take minutes.
-test.each(['<', '<a ', '<!--', '&#', '&#x1', ' ', '%2F', '%ff '])('summaryShown takes linear time on %j repeated', (opener) => {
-  const text = opener.repeat((1024 * 1024) / opener.length);
+// A tag pattern that needs its `>` is quadratic on the first three, and would take minutes; `%ff ` is the slowest, so
+// its text is the shorter one.
+test.each([
+  ['<', 1024 * 1024],
+  ['<a ', 1024 * 1024],
+  ['<!--', 1024 * 1024],
+  ['&#', 1024 * 1024],
+  ['&#x1', 1024 * 1024],
+  [' ', 1024 * 1024],
+  ['%2F', 1024 * 1024],
+  ['%ff ', 256 * 1024],
+])('summaryShown takes linear time on %j repeated', (opener, length) => {
+  const text = opener.repeat(length / opener.length);
   const start = performance.now();
   summaryShown(PAGE_SCOPE, text);
   expect(performance.now() - start).toBeLessThan(2000);

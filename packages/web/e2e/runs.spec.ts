@@ -3,8 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { pinClock } from './fixed-time.ts';
 
 // dev:fixtures' data: report-full, then report-later, which adds a Small run whose branch is HTML, then report-v6
-// and report-v7, which adds each unit's context, then report-work, which gives the newer runs their titles (the HTML
-// branch's run a title with markup).
+// and report-v7, which adds each unit's context, then report-work, which gives the newer runs their titles.
 const HTML_TEXT = '<img src=x onerror=alert(1)>';
 const FULL_TITLE = 'Queue edits offline and replay them on reconnect';
 
@@ -128,21 +127,18 @@ test('a branch with HTML shows as text', async ({ page }) => {
     void dialog.dismiss();
   });
 
-  // The Runs view, in its default period: the title with markup as the link, the branch in the row it opens, both as
-  // text.
+  // The Runs view, in its default period: the branch in the row its title opens, as text.
   await page.goto('/work?view=runs');
-  const link = page.getByRole('link', { name: "Fix the sync log's <b>escaping</b>" });
+  const link = page.getByRole('link', { name: "Fix the sync log's escaping" });
   await expect(link).toBeVisible();
-  await page.getByRole('button', { name: "Details of Fix the sync log's <b>escaping</b>" }).click();
+  await page.getByRole('button', { name: "Details of Fix the sync log's escaping" }).click();
   await expect(page.getByRole('definition').filter({ hasText: HTML_TEXT })).toBeVisible();
   await expect(page.locator('img[src="x"]')).toHaveCount(0);
-  await expect(page.locator('main b')).toHaveCount(0);
 
-  // That run's page: its title with markup, and its branch among the header's facts, both as text.
+  // That run's page: its branch among the header's facts, as text.
   await link.click();
-  await expect(page.getByRole('heading', { name: "Fix the sync log's <b>escaping</b>", level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: "Fix the sync log's escaping", level: 1 })).toBeVisible();
   await expect(page.getByRole('definition').filter({ hasText: HTML_TEXT })).toBeVisible();
-  await expect(page.locator('main b')).toHaveCount(0);
   await expect(page.locator('img[src="x"]')).toHaveCount(0);
 
   // A finding's summary on the Full run, in the findings table.
