@@ -30,7 +30,7 @@ test('the path switch shows the Small path', async ({ page }) => {
 });
 
 // report-work gives report-later's new run its title: the feed names the run by it, and no warning shows the log's
-// "WARN:" prefix. A title with markup is RunLink's stories'.
+// "WARN:" prefix. A title with markup is RunLink's and PageTitle's stories'.
 test('the feed names a run by its title', async ({ page }) => {
   const feed = page.getByRole('region', { name: 'Since you last looked', exact: true });
   await expect(feed.getByRole('link', { name: "Fix the sync log's escaping" })).toBeVisible();
