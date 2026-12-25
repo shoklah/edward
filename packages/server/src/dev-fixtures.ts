@@ -7,6 +7,7 @@
 // hosted mode on `localhost:<port>` instead, the fixtures imported into account 1's file, and a stub GitHub that signs
 // in at once as account 1, `rowan-k`, the admin; account 2, `mika-ito`, invited, holds the same fixtures, keeps
 // lantern-notes as its one shown project and grants `rowan-k` a view.
+// README's Development has the command for showing the app, with a longer past.
 import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';

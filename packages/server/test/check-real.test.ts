@@ -357,6 +357,15 @@ describe('check:real', () => {
     expect(status).toBe(0);
   });
 
+  test("report-history's totals agree with its runs", () => {
+    const { stdout, status } = checkReal(['cat', fixturePath('report-history')]);
+    expect(stdout).toContain('\nreporter keys: 17 compared, 0 differ\n');
+    expect(stdout).toContain('\nphases: 17 compared, 0 differ\n');
+    expect(stdout).not.toMatch(/ [1-9]\d* differ/);
+    expect(stdout).toContain('\nshowing: pass\n');
+    expect(status).toBe(0);
+  });
+
   test("compares the kit reviews and their cost, summed over kits, with the scoreboard's, naming no kit", () => {
     const file = changed('report-kits', (raw) => {
       raw.totals.scoreboard.kit_review.ran += 1;
