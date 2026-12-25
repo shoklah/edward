@@ -313,16 +313,19 @@ test.describe('the page switch', () => {
         [...document.querySelectorAll<HTMLElement>('aside nav a')].find((a) => a.textContent === name)!.click();
         while (!document.querySelector('[data-copy="page"]')) await new Promise(requestAnimationFrame);
         // Stepped, all at once, since a machine with no GPU (CI) draws too few frames of its own.
-        const condensing = () => document.getAnimations().filter((a) => a.id === 'condense');
+        const all = document.getAnimations().filter((a) => a.id === 'condense');
+        for (const block of all) block.pause();
+        const end = Math.max(...all.map((a) => a.effect!.getComputedTiming().endTime as number));
         const sizes = [];
-        for (let all = condensing(); all.length > 0; all = condensing()) {
-          for (const block of all) block.pause();
-          const end = Math.max(...all.map((a) => a.effect!.getComputedTiming().endTime as number));
-          for (let ms = 0; ms < end; ms += 20) {
-            for (const block of all) block.currentTime = ms;
-            sizes.push(size());
-          }
-          for (const block of all) block.finish();
+        for (let ms = 0; ms < end; ms += 20) {
+          for (const block of all) block.currentTime = ms;
+          sizes.push(size());
+        }
+        // Then ended one by one: the page stays clipped until the last.
+        for (const block of all) {
+          sizes.push(size());
+          block.finish();
+          await new Promise(requestAnimationFrame);
         }
         while (document.querySelector('[data-copy="page"]')) await new Promise(requestAnimationFrame);
         return { sizes, rest: size() };
