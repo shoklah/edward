@@ -3,11 +3,11 @@
 // a fixed clock, a reporter that prints the last fixture again, a page command that prints summary-pages.json, no
 // triggers and the labeller off. Usage:
 // `pnpm --filter @cwd/server dev:fixtures [fixture...]` (default report-full report-later report-v6 report-v7
-// report-kits report-work); the port is the config's default unless PORT is set. To show the app, name report-history
-// (ten weeks of runs, all before the current one) just before report-work, as README's Development does. With
-// `DEV_MODE=hosted` it serves hosted mode on `localhost:<port>` instead, the fixtures imported into account 1's file,
-// and a stub GitHub that signs in at once as account 1, `rowan-k`, the admin; account 2, `mika-ito`, invited, holds the
-// same fixtures, keeps lantern-notes as its one shown project and grants `rowan-k` a view.
+// report-kits report-work); the port is the config's default unless PORT is set. With `DEV_MODE=hosted` it serves
+// hosted mode on `localhost:<port>` instead, the fixtures imported into account 1's file, and a stub GitHub that signs
+// in at once as account 1, `rowan-k`, the admin; account 2, `mika-ito`, invited, holds the same fixtures, keeps
+// lantern-notes as its one shown project and grants `rowan-k` a view.
+// README's Development has the command for showing the app, with a longer past.
 import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';

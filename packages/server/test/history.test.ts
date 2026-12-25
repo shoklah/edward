@@ -14,11 +14,19 @@ import { createApp } from '../src/app.ts';
 import { importReport } from '../src/db/import.ts';
 import { openDb, type Db } from '../src/db/open.ts';
 
-// What the screens show when report-history is served before report-work, the order README's command names: enough of
-// a past for each page to say something.
+// What the screens show on the fixtures README's command for showing the app names, in its order: enough of a past for
+// each page to say something.
 const PORT = 4317;
 const NOW = new Date('2026-11-12T12:00:00Z');
-const NAMES = ['report-kits', 'report-history', 'report-work'];
+const NAMES = [
+  'report-full',
+  'report-later',
+  'report-v6',
+  'report-v7',
+  'report-kits',
+  'report-history',
+  'report-work',
+];
 
 let dir: string;
 let db: Db;
@@ -30,7 +38,7 @@ beforeAll(() => {
     const raw = fixture(name);
     const loaded = loadReport(raw);
     if (!loaded.ok) throw new Error(`${name} does not load`);
-    importReport(db, loaded.report, { ...raw }, NOW);
+    importReport(db, loaded.report, { runs: raw.runs, sessions: raw.sessions, totals: raw.totals }, NOW);
   }
 });
 
@@ -50,11 +58,10 @@ test('Spend has a cost in at least eight of its twelve weeks, one clearly dearer
   const { weeks } = await get<SpendResponse>('/api/spend?weeks=12');
   const spent = weeks.filter((week) => (week.total ?? 0) > 1);
   expect(spent.length).toBeGreaterThanOrEqual(8);
-  const [dearest, second] = spent.map((week) => week.total!).sort((a, b) => b - a);
-  expect(dearest).toBeGreaterThan(second * 1.5);
-  const split = weeks.find((week) => week.total === dearest)!.groups;
+  const [dearest, second] = spent.sort((a, b) => b.total! - a.total!);
+  expect(dearest.total).toBeGreaterThan(second.total! * 1.5);
   for (const group of ['plan', 'implement', 'review', 'coordination'] as const) {
-    expect(split[group]).toBeGreaterThan(0);
+    expect(dearest.groups[group]).toBeGreaterThan(0);
   }
 });
 
